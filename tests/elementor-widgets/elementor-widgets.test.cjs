@@ -13,8 +13,8 @@ const widgetsIndexPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elem
 const widgetsSettingsPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'settings.php');
 const couponDisplayPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'widgets', 'coupon-display.php');
 const lotteryPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'coupon-lottery-module.php');
-const polandJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-poland-checkout', 'assets', 'checkout.js');
-const polandPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-poland-checkout', 'index.php');
+const checkoutFormJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-checkout-form', 'assets', 'checkout-form.js');
+const checkoutFormPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-checkout-form', 'index.php');
 
 function runScript(dom, filePath) {
     const code = fs.readFileSync(filePath, 'utf8');
@@ -160,7 +160,7 @@ test('coupon-lottery prevents double draw-again race, handles Escape, and cancel
     assert.equal(modal.hidden, true);
 });
 
-test('elementor-widgets CSS & PHP and poland-checkout enforce z-index, dark scope dialog, focus rings, and classic compat', () => {
+test('elementor-widgets CSS & PHP and checkout-form enforce z-index, dark scope dialog, focus rings, and classic compat', () => {
     const css = fs.readFileSync(widgetsCssPath, 'utf8');
     assert.match(css, /\.oyiso-scope-dialog\.oyiso-coupon-lottery__modal\s*\{[\s\S]*?z-index:\s*170010;/);
     assert.match(css, /\.oyiso-scope-dialog\[data-oyiso-scope-dialog\]\s*\{\s*z-index:\s*170015;/);
@@ -173,10 +173,10 @@ test('elementor-widgets CSS & PHP and poland-checkout enforce z-index, dark scop
     assert.match(lotteryPhp, /random_int\(0,\s*1000000\)/);
     assert.match(lotteryPhp, /\$max_steps\s*=\s*500;/);
 
-    const polandPhp = fs.readFileSync(polandPhpPath, 'utf8');
-    assert.match(polandPhp, /if\s*\(has_block\('woocommerce\/checkout'\)\)/);
-    const polandJs = fs.readFileSync(polandJsPath, 'utf8');
-    assert.match(polandJs, /oyiso-original-placeholder/);
+    const checkoutFormPhp = fs.readFileSync(checkoutFormPhpPath, 'utf8');
+    assert.match(checkoutFormPhp, /has_block\('woocommerce\/checkout'\)/);
+    const checkoutFormJs = fs.readFileSync(checkoutFormJsPath, 'utf8');
+    assert.match(checkoutFormJs, /oyiso-cf-split-classic/);
 });
 
 test('elementor-widgets supports per-widget toggle registry, scoped SVG IDs, dark fixes, and Info_Card polish', () => {

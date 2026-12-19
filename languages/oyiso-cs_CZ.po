@@ -898,3 +898,31 @@ msgstr "Nesprávný ověřovací kód. Zkuste to prosím znovu."
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr "Zadejte prosím platné telefonní číslo s předvolbou země, např. %s."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1048 src/plugin-extensions/woocommerce-checkout-form/index.php:999
+msgid "House number"
+msgstr "Číslo domu"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1858 src/plugin-extensions/woocommerce-checkout-form/index.php:1950
+msgid "House number is a required field."
+msgstr "Číslo domu je povinné pole."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1850 src/plugin-extensions/woocommerce-checkout-form/index.php:1947
+msgid "Please enter a street name."
+msgstr "Zadejte prosím název ulice."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1133 src/plugin-extensions/woocommerce-checkout-form/index.php:1865 src/plugin-extensions/woocommerce-checkout-form/index.php:1952
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Zadejte prosím platné číslo domu, např. 11 nebo 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1750 src/plugin-extensions/woocommerce-checkout-form/index.php:2110
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Zadejte prosím platné PSČ, např. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1047 src/plugin-extensions/woocommerce-checkout-form/index.php:995
+msgid "Street"
+msgstr "Ulice"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1000
+msgid "e.g. 11A"
+msgstr "např. 11A"
+

@@ -282,7 +282,7 @@ final class Oyiso_Admin_Settings
         }
         $checkoutFormActive = class_exists('Oyiso_WC_Checkout_Form')
             ? Oyiso_WC_Checkout_Form::hasActiveCustomization($values)
-            : (is_array($values['oyiso_wc_checkout_form_countries'] ?? null) && array_filter($values['oyiso_wc_checkout_form_countries']) !== []);
+            : $on('oyiso_wc_checkout_form_enabled');
         if ($maint_alerts) {
             $setBadge('shop/checkout-shipping', '维护中', 'warning');
         } elseif ($checkoutConfirm) {

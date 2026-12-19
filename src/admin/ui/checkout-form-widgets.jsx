@@ -5,11 +5,11 @@ import {
     ArrowDown,
     ArrowUp,
     ChevronDown,
-    Globe,
     Plus,
     RotateCcw,
     ShieldCheck,
     SlidersHorizontal,
+    Split,
     Trash2,
     Type,
 } from 'lucide-react';
@@ -141,10 +141,13 @@ function normalizeCoreRules(raw, definitions) {
         const placeholder = typeof entry.placeholder === 'string' ? entry.placeholder.slice(0, 160) : '';
         const supportsValidation = Boolean(def.supportsFormatValidation);
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
-        if (mode === 'default' && !label.trim() && !placeholder.trim() && !validateFormat) continue;
-        map[def.key] = supportsValidation
-            ? { mode, label, placeholder, validate_format: validateFormat }
-            : { mode, label, placeholder };
+        const supportsSplit = Boolean(def.supportsSplitHouseNumber);
+        const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
+        if (mode === 'default' && !label.trim() && !placeholder.trim() && !validateFormat && !splitHouseNumber) continue;
+        const item = { mode, label, placeholder };
+        if (supportsValidation) item.validate_format = validateFormat;
+        if (supportsSplit) item.split_house_number = splitHouseNumber;
+        map[def.key] = item;
     }
     return map;
 }
@@ -159,10 +162,15 @@ function serializeCoreRules(rules, definitions) {
         const placeholder = (entry.placeholder || '').trim();
         const supportsValidation = Boolean(def.supportsFormatValidation);
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
-        if (mode === 'default' && !label && !placeholder && !validateFormat) continue;
+        const supportsSplit = Boolean(def.supportsSplitHouseNumber);
+        const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
+        if (mode === 'default' && !label && !placeholder && !validateFormat && !splitHouseNumber) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation && validateFormat) {
             item.validate_format = true;
+        }
+        if (supportsSplit && splitHouseNumber) {
+            item.split_house_number = true;
         }
         out[def.key] = item;
     }
@@ -271,23 +279,6 @@ function serializeCustomFields(items) {
     })));
 }
 
-function normalizeCountries(raw, presets) {
-    const parsed = parseJsonOrValue(raw, []);
-    if (!Array.isArray(parsed)) return [];
-    const allowed = new Set(presets.map(p => p.code));
-    const seen = new Set();
-    const out = [];
-    for (const code of parsed) {
-        if (typeof code !== 'string') continue;
-        const upper = code.trim().toUpperCase();
-        if (allowed.has(upper) && !seen.has(upper)) {
-            seen.add(upper);
-            out.push(upper);
-        }
-    }
-    return out;
-}
-
 export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     const definitions = useMemo(
         () => (Array.isArray(field.widget_data?.fields) ? field.widget_data.fields : []),
@@ -329,13 +320,23 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     function updateField(key, patch) {
         const def = definitions.find(item => item.key === key);
         const supportsValidation = Boolean(def?.supportsFormatValidation);
-        const current = rules[key] || { mode: 'default', label: '', placeholder: '', validate_format: false };
+        const supportsSplit = Boolean(def?.supportsSplitHouseNumber);
+        const current = rules[key] || { mode: 'default', label: '', placeholder: '', validate_format: false, split_house_number: false };
         const updated = { ...current, ...patch };
         if (!supportsValidation || updated.mode === 'hidden') {
             updated.validate_format = false;
         }
+        if (!supportsSplit) {
+            updated.split_house_number = false;
+        }
         const next = { ...rules };
-        if (updated.mode === 'default' && !updated.label.trim() && !updated.placeholder.trim() && !updated.validate_format) {
+        if (
+            updated.mode === 'default'
+            && !updated.label.trim()
+            && !updated.placeholder.trim()
+            && !updated.validate_format
+            && !updated.split_house_number
+        ) {
             delete next[key];
         } else {
             next[key] = updated;
@@ -374,13 +375,17 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
 
             <div className="oyiso-cf-core-list" role="list">
                 {definitions.map(def => {
-                    const entry = rules[def.key] || { mode: 'default', label: '', placeholder: '', validate_format: false };
+                    const entry = rules[def.key] || { mode: 'default', label: '', placeholder: '', validate_format: false, split_house_number: false };
                     const isHidden = entry.mode === 'hidden';
                     const hasCopy = Boolean(entry.label.trim() || entry.placeholder.trim());
                     const hasFormatValidation = Boolean(def.supportsFormatValidation && !isHidden && entry.validate_format);
-                    const isCustomized = entry.mode !== 'default' || hasCopy || hasFormatValidation;
+                    const hasSplitHouseNumber = Boolean(def.supportsSplitHouseNumber && entry.split_house_number);
+                    const isCustomized = entry.mode !== 'default' || hasCopy || hasFormatValidation || hasSplitHouseNumber;
                     const copyOpen = !isHidden && Boolean(expandedKeys[def.key]);
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
+                    const formatTooltip = def.key === 'postcode'
+                        ? '按所选国家自动格式化并校验邮编（补齐澳洲 AU、罗马尼亚 RO 等 WC 未覆盖国家）'
+                        : '按所选国家自动补区号并校验国际手机号格式';
 
                     return (
                         <Collapsible.Root
@@ -397,8 +402,24 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     <code className="oyiso-cf-key-chip">{def.key}</code>
                                 </div>
                                 <div className="oyiso-cf-core-controls">
+                                    {def.supportsSplitHouseNumber ? (
+                                        <SettingsTooltip content="拆分为「街道」与「门牌号」两个输入框，提交时自动合并回标准街道地址">
+                                            <button
+                                                type="button"
+                                                className="oyiso-cf-copy-toggle oyiso-cf-split-toggle"
+                                                data-active={hasSplitHouseNumber ? 'true' : undefined}
+                                                aria-pressed={hasSplitHouseNumber}
+                                                aria-label={`切换${def.label}拆分门牌号`}
+                                                onClick={() => updateField(def.key, { split_house_number: !hasSplitHouseNumber })}
+                                            >
+                                                <Split size={13.5} strokeWidth={1.95} aria-hidden="true" />
+                                                <span>拆分门牌号</span>
+                                                {hasSplitHouseNumber ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
+                                            </button>
+                                        </SettingsTooltip>
+                                    ) : null}
                                     {def.supportsFormatValidation ? (
-                                        <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : '按所选国家自动补区号并校验国际手机号格式'}>
+                                        <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : formatTooltip}>
                                             <button
                                                 type="button"
                                                 className="oyiso-cf-copy-toggle oyiso-cf-validate-toggle"
@@ -800,73 +821,6 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                     })}
                 </div>
             )}
-        </div>
-    );
-}
-
-export function CheckoutFormCountriesWidget({ field, revertEpoch = 0 }) {
-    const presets = useMemo(
-        () => (Array.isArray(field.widget_data?.presets) ? field.widget_data.presets : []),
-        [field.widget_data]
-    );
-    const [selected, setSelected] = useState(() => normalizeCountries(field.value, presets));
-    const inputRef = useRef(null);
-    const serialized = useMemo(() => JSON.stringify(selected), [selected]);
-
-    useEffect(() => {
-        setSelected(normalizeCountries(field.value, presets));
-    }, [revertEpoch, field.value, presets]);
-
-    function toggleCountry(code, nextChecked) {
-        const set = new Set(selected);
-        if (nextChecked) set.add(code);
-        else set.delete(code);
-        const ordered = presets.map(p => p.code).filter(c => set.has(c));
-        setSelected(ordered);
-        if (inputRef.current) {
-            inputRef.current.value = JSON.stringify(ordered);
-            notifyChange(inputRef.current);
-        }
-    }
-
-    return (
-        <div className="oyiso-cf-widget oyiso-cf-countries-widget">
-            <input ref={inputRef} type="hidden" name={field.name} value={serialized} />
-            <div className="oyiso-cf-country-list">
-                {presets.map(preset => {
-                    const active = selected.includes(preset.code);
-                    return (
-                        <div
-                            key={preset.code}
-                            className="oyiso-cf-country-card"
-                            data-active={active ? 'true' : undefined}
-                        >
-                            <div className="oyiso-cf-country-badge" aria-hidden="true">
-                                <Globe size={13.5} strokeWidth={1.9} />
-                                <span>{preset.code}</span>
-                            </div>
-                            <div className="oyiso-cf-country-info">
-                                <div className="oyiso-cf-country-name">{preset.name}</div>
-                                {Array.isArray(preset.tags) && preset.tags.length > 0 ? (
-                                    <div className="oyiso-cf-country-tags">
-                                        {preset.tags.map(tag => (
-                                            <span key={tag} className="oyiso-cf-tag">{tag}</span>
-                                        ))}
-                                    </div>
-                                ) : null}
-                            </div>
-                            <Switch.Root
-                                className="oyiso-switch"
-                                checked={active}
-                                aria-label={`启用${preset.name}结账预设`}
-                                onCheckedChange={next => toggleCountry(preset.code, next)}
-                            >
-                                <Switch.Thumb className="oyiso-switch-thumb" />
-                            </Switch.Root>
-                        </div>
-                    );
-                })}
-            </div>
         </div>
     );
 }

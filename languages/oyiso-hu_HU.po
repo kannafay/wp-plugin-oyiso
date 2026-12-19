@@ -898,3 +898,31 @@ msgstr "Hibás ellenőrző kód. Kérjük, próbálja újra."
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr "Kérjük, adjon meg érvényes telefonszámot országkóddal, pl. %s."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1048 src/plugin-extensions/woocommerce-checkout-form/index.php:999
+msgid "House number"
+msgstr "Házszám"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1858 src/plugin-extensions/woocommerce-checkout-form/index.php:1950
+msgid "House number is a required field."
+msgstr "A házszám megadása kötelező."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1850 src/plugin-extensions/woocommerce-checkout-form/index.php:1947
+msgid "Please enter a street name."
+msgstr "Kérjük, adja meg az utcanevet."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1133 src/plugin-extensions/woocommerce-checkout-form/index.php:1865 src/plugin-extensions/woocommerce-checkout-form/index.php:1952
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Kérjük, adjon meg érvényes házszámot, pl. 11 vagy 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1750 src/plugin-extensions/woocommerce-checkout-form/index.php:2110
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Kérjük, adjon meg érvényes irányítószámot, pl. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1047 src/plugin-extensions/woocommerce-checkout-form/index.php:995
+msgid "Street"
+msgstr "Utca"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1000
+msgid "e.g. 11A"
+msgstr "pl. 11A"
+

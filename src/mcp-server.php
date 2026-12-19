@@ -268,7 +268,7 @@ final class Oyiso_MCP_Server
                 'mcpName' => 'oyiso-list-dynamic-options',
                 'abilityName' => 'oyiso/list-dynamic-options',
                 'title' => '查询站点动态可选项',
-                'description' => '获取当前站点动态选项列表（支持评论的内容类型、已启用的运输方式、商品属性、缩略图规格、结账定制国家及商品目录列），便于精准构造设置参数。',
+                'description' => '获取当前站点动态选项列表（支持评论的内容类型、已启用的运输方式、商品属性、缩略图规格及商品目录列），便于精准构造设置参数。',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => (object) [],
@@ -648,9 +648,6 @@ final class Oyiso_MCP_Server
         if (class_exists('Oyiso_WC_Post_Product_Cards')) {
             $data['post_product_cards_templates'] = Oyiso_WC_Post_Product_Cards::getTemplateDefinitions();
             $data['post_product_cards_placements'] = Oyiso_WC_Post_Product_Cards::getPlacementLabels();
-        }
-        if (function_exists('oyiso_wc_checkout_form_get_country_options')) {
-            $data['checkout_countries'] = oyiso_wc_checkout_form_get_country_options();
         }
         if (class_exists('Oyiso_WC_Checkout_Form')) {
             $data['checkout_core_fields'] = array_values(Oyiso_WC_Checkout_Form::coreFieldDefinitions());

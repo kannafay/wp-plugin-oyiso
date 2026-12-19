@@ -254,9 +254,6 @@ final class Oyiso_Settings_REST
         $productTableFields = class_exists('Oyiso_WC_Product_Table')
             ? array_keys(Oyiso_WC_Product_Table::getOptionalFieldOptions())
             : ['cover', 'link', 'brand', 'type', 'regular_price', 'sale_price', 'specs', 'stock_status'];
-        $checkoutCountries = function_exists('oyiso_wc_checkout_form_get_country_options')
-            ? array_keys(oyiso_wc_checkout_form_get_country_options())
-            : ['PL'];
 
         $schema['oyiso_wc_product_table_enabled'] = ['type' => 'bool', 'group' => 'wc_admin', 'label' => '商品目录', 'default' => false];
         $schema[self::PRODUCT_TABLE_OPTIONS] = [
@@ -381,7 +378,6 @@ final class Oyiso_Settings_REST
         $schema['oyiso_wc_checkout_form_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '结账表单定制', 'default' => false];
         $schema[self::CHECKOUT_FORM_CORE_FIELDS] = ['type' => 'checkout_core_fields', 'group' => 'wc_checkout_shipping', 'label' => '结账核心字段规则', 'default' => []];
         $schema[self::CHECKOUT_FORM_CUSTOM_FIELDS] = ['type' => 'checkout_custom_fields', 'group' => 'wc_checkout_shipping', 'label' => '结账额外自定义字段', 'default' => []];
-        $schema['oyiso_wc_checkout_form_countries'] = ['type' => 'string_list', 'group' => 'wc_checkout_shipping', 'label' => '结账表单定制国家', 'enum' => $checkoutCountries, 'default' => []];
 
         // 消息通知非敏感开关与格式
         $schema['woo_notify'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '事件消息通知', 'default' => false];
@@ -537,9 +533,6 @@ final class Oyiso_Settings_REST
         }
         if ($key === self::CHECKOUT_FORM_CUSTOM_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
             return Oyiso_WC_Checkout_Form::sanitizeCustomFields($options[$key] ?? []);
-        }
-        if ($key === 'oyiso_wc_checkout_form_countries' && class_exists('Oyiso_WC_Checkout_Form')) {
-            return Oyiso_WC_Checkout_Form::getEnabledCountries($options);
         }
 
         $type = $spec['type'];
@@ -869,9 +862,13 @@ final class Oyiso_Settings_REST
                 }
                 $entryVars = get_object_vars($entry);
                 $supportsValidation = !empty($defs[$fieldKey]['supportsFormatValidation']);
+                $supportsSplit = !empty($defs[$fieldKey]['supportsSplitHouseNumber']);
                 $allowedEntryKeys = ['mode' => true, 'label' => true, 'placeholder' => true];
                 if ($supportsValidation) {
                     $allowedEntryKeys['validate_format'] = true;
+                }
+                if ($supportsSplit) {
+                    $allowedEntryKeys['split_house_number'] = true;
                 }
                 foreach (array_keys($entryVars) as $k) {
                     if (!isset($allowedEntryKeys[$k])) {
@@ -900,6 +897,12 @@ final class Oyiso_Settings_REST
                         return new WP_Error('oyiso_settings_invalid_value', 'validate_format 必须为布尔值。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.validate_format']);
                     }
                     $entryNormalized['validate_format'] = $entryVars['validate_format'];
+                }
+                if ($supportsSplit && array_key_exists('split_house_number', $entryVars)) {
+                    if (!is_bool($entryVars['split_house_number'])) {
+                        return new WP_Error('oyiso_settings_invalid_value', 'split_house_number 必须为布尔值。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.split_house_number']);
+                    }
+                    $entryNormalized['split_house_number'] = $entryVars['split_house_number'];
                 }
                 $normalized[$fieldKey] = $entryNormalized;
             }

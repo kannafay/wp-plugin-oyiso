@@ -8,7 +8,7 @@
 *   **商品目录**：生成独立无主题/无 SEO 干扰的商品目录页（默认路径 `/catalog`），支持公开/管理员/密钥访问控制、可变商品树形展开、规格查看、批量导出与导入。
 *   **变体拆分与快捷运维**：支持可变商品拆分预览、按需勾选拆分，以及后台快速属性、行内改价（显式保存/还原）、封面自动匹配、单个/批量 SKU 生成与不分页加载。
 *   **前台变体色块与合规弹窗**：支持详情页与商品卡片变体色块/选规格弹窗、主图切换、缺货样式与加购行为配置，以及面向首次访客的年龄验证（18+/21+）与 GDPR Cookie 同意弹窗（8 套模板、明暗主题与 SEO 爬虫放行）。
-*   **结账与配送**：支持下单维护拦截与下单前二次确认弹窗（8 套模板与明暗主题）、运输方式维护规则、波兰等国家结账表单定制。
+*   **结账与配送**：支持下单维护拦截与下单前二次确认弹窗（8 套模板与明暗主题）、运输方式维护规则、结账表单定制（核心字段显隐与文案、门牌号拆分、国际手机号与邮编校验、额外自定义字段）。
 *   **订单通知与归档**：支持新订单 Telegram / 企业微信推送与邮件 HTML 截图归档管理。
 
 ### 内容、扩展与 AI 助手
@@ -61,7 +61,7 @@
 | 结账弹窗配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`mode`（`block` 下单维护拦截 / `confirm` 下单前二次确认）、`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`（HEX 色值）、`title`、`message`、`button`、`confirm_title`、`confirm_message`、`confirm_button`、`confirm_cancel_button` |
 | 运输维护开关 | `oyiso_wc_shipping_maintenance_enabled` | 布尔值 |
 | 运输维护规则 | `oyiso_wc_shipping_maintenance_rules` | 对象数组：`{ method, enabled, mode: "hide"\|"disabled", message }` |
-| 结账表单定制 | `oyiso_wc_checkout_form_enabled`、`oyiso_wc_checkout_form_core_fields`、`oyiso_wc_checkout_form_custom_fields`、`oyiso_wc_checkout_form_countries` | 开关为布尔值；核心字段为字段规则对象（`phone` 支持 `validate_format` 国际格式校验）、额外字段为自定义字段数组、国家预设为国家代码数组（如 `["PL"]`） |
+| 结账表单定制 | `oyiso_wc_checkout_form_enabled`、`oyiso_wc_checkout_form_core_fields`、`oyiso_wc_checkout_form_custom_fields` | 开关为布尔值；核心字段为字段规则对象（`address_1` 支持 `split_house_number` 拆分门牌号、`phone` 与 `postcode` 支持 `validate_format` 全国家格式校验）、额外字段为自定义字段数组 |
 | 订单通知开关与格式 | `woo_notify`、`woo_new_order_email_html_archive`、`woo_new_order_email_image_format` | 前两项为布尔值，图片格式为 `png`/`jpeg`（密钥与接收端不通过 API 暴露） |
 
 #### 编辑器、扩展与浏览量

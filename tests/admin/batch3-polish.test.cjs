@@ -70,14 +70,14 @@ test('editor-switcher supports ArrowDown/ArrowUp/Escape keyboard navigation and 
     assert.equal(document.activeElement, caret, 'Escape closes menu and restores focus to trigger');
 });
 
-test('poland-checkout leaves phone untouched and restores original non-Polish address labels cleanly', t => {
-    const script = fs.readFileSync(path.join(root, 'src/plugin-extensions/woocommerce-poland-checkout/assets/checkout.js'), 'utf8');
+test('checkout-form applies universal split-address class and blur formatting without mutating phone label', async t => {
+    const script = fs.readFileSync(path.join(root, 'src/plugin-extensions/woocommerce-checkout-form/assets/checkout-form.js'), 'utf8');
     const dom = new JSDOM(`<!doctype html><html><body>
         <div class="woocommerce-billing-fields__field-wrapper">
-            <p id="billing_country_field"><select id="billing_country"><option value="US" selected>US</option><option value="PL">PL</option></select></p>
-            <p id="billing_address_1_field"><label>Street address <abbr class="required">*</abbr></label><input id="billing_address_1" placeholder="House number and street name" /></p>
+            <p id="billing_country_field"><select id="billing_country"><option value="PL" selected>PL</option><option value="CZ">CZ</option><option value="AU">AU</option></select></p>
+            <p id="billing_address_1_field"><label>Street <abbr class="required">*</abbr></label><input id="billing_address_1" placeholder="Street name" /></p>
             <p id="billing_address_2_field" class="form-row-wide"><input id="billing_address_2" /></p>
-            <p id="billing_oyiso_house_number_field"><label>Numer domu</label><input id="billing_oyiso_house_number" /></p>
+            <p id="billing_oyiso_house_number_field"><label>House number</label><input id="billing_oyiso_house_number" /></p>
             <p id="billing_postcode_field" class="form-row-wide"><input id="billing_postcode" /></p>
             <p id="billing_city_field" class="form-row-wide"><input id="billing_city" /></p>
             <p id="billing_phone_field"><label>Phone <span class="optional">(optional)</span></label><input id="billing_phone" /></p>
@@ -123,7 +123,7 @@ test('poland-checkout leaves phone untouched and restores original non-Polish ad
                 ev.split(/\s+/).forEach(name => {
                     els.forEach(e => e.addEventListener(name, evt => {
                         if (!matchSel || evt.target?.matches?.(matchSel)) handler.call(evt.target, evt);
-                    }));
+                    }, true));
                 });
                 return api;
             },
@@ -132,25 +132,45 @@ test('poland-checkout leaves phone untouched and restores original non-Polish ad
         return api;
     };
     window.jQuery = $;
-    vm.runInContext(script, dom.getInternalVMContext(), { filename: 'checkout.js' });
+    window.oyisoCheckoutForm = {
+        addressSplit: true,
+        phoneValidation: true,
+        phoneRules: {
+            AU: { d: '61', t: '0', min: 9, max: 9, ex: '+61 412 345 678' },
+            PL: { d: '48', t: '', min: 9, max: 9, ex: '+48 512 345 678' },
+        },
+        postcodeValidation: true,
+        postcodeRules: {
+            PL: { f: 'pl', p: '^\\d{2}-\\d{3}$', ex: '00-001' },
+            CZ: { f: 'cz', p: '^\\d{3} \\d{2}$', ex: '110 00' },
+        },
+    };
+    vm.runInContext(script, dom.getInternalVMContext(), { filename: 'checkout-form.js' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    const wrapper = document.querySelector('.woocommerce-billing-fields__field-wrapper');
+    assert.ok(wrapper.classList.contains('oyiso-cf-split-classic'), 'split address must mark Classic billing wrapper');
 
     const phoneLabel = () => document.querySelector('#billing_phone_field label').innerHTML;
-    const addrLabel = () => document.querySelector('#billing_address_1_field label').innerHTML;
-    assert.match(phoneLabel(), /\(optional\)/, 'non-Polish country preserves English (optional) phone label');
+    assert.match(phoneLabel(), /\(optional\)/, 'checkout-form must leave phone field label untouched');
 
-    // Switch to PL -> street switches to Ulica while phone label remains untouched
+    const postcode = document.getElementById('billing_postcode');
+    postcode.value = '00001';
+    postcode.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(postcode.value, '00-001', 'PL postcode blur should format 00001 to 00-001');
+
     const country = document.getElementById('billing_country');
-    country.value = 'PL';
-    country.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.match(addrLabel(), /Ulica/);
-    assert.match(phoneLabel(), /\(optional\)/, 'Poland preset must leave phone field label untouched');
-    assert.doesNotMatch(phoneLabel(), /opcjonalnie/);
+    country.value = 'CZ';
+    postcode.value = '11000';
+    postcode.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(postcode.value, '110 00', 'CZ postcode blur should format 11000 to 110 00');
 
-    // Switch back to US -> original English address label & placeholder restored verbatim
-    country.value = 'US';
-    country.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.match(addrLabel(), /Street address/);
-    assert.equal(document.getElementById('billing_address_1').getAttribute('placeholder'), 'House number and street name');
+    country.value = 'AU';
+    const phone = document.getElementById('billing_phone');
+    phone.value = '0412 345 678';
+    phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phone.value, '+61412345678', 'AU phone blur should normalize to +61412345678');
+    assert.match(phoneLabel(), /\(optional\)/, 'phone label remains untouched after country change');
 });
 
 test('Batch 3 CSS & PHP contracts: mobile sticky top, live-card exclusion, z-index & admin-default product table', () => {

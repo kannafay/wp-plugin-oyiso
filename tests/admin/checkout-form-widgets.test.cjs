@@ -18,7 +18,7 @@ function flush() {
     return new Promise(resolve => setTimeout(resolve, 35));
 }
 
-function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countriesValue = [] } = {}) {
+function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [] } = {}) {
     const schema = {
         version: '2.0.0',
         overview: {},
@@ -30,7 +30,7 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
             },
         ],
         tabs: [
-            { key: 'cf-tabs', titles: ['核心字段', '额外字段', '国家预设'], icons: ['fas fa-sliders-h', 'fas fa-list-ul', 'fas fa-globe'] },
+            { key: 'cf-tabs', titles: ['核心字段', '额外字段'], icons: ['fas fa-sliders-h', 'fas fa-list-ul'] },
         ],
         fields: [
             {
@@ -56,6 +56,8 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
                         { key: 'first_name', label: '名字', group: 'address', modes: ['default', 'optional', 'required'], supportsPlaceholder: true },
                         { key: 'company', label: '公司名称', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true },
                         { key: 'phone', label: '联系电话', group: 'contact', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
+                        { key: 'address_1', label: '街道地址', group: 'address', modes: ['default', 'optional', 'required'], supportsPlaceholder: true, supportsSplitHouseNumber: true },
+                        { key: 'postcode', label: '邮政编码', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
                         { key: 'order_comments', label: '订单备注', group: 'order', modes: ['default', 'optional', 'hidden'], supportsPlaceholder: true },
                     ],
                 },
@@ -73,21 +75,6 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
                     namespace: 'oyiso-checkout',
                     maxFields: 20,
                     reservedKeys: ['street', 'house-number'],
-                },
-            },
-            {
-                key: 'ctrl-countries',
-                id: 'oyiso_wc_checkout_form_countries',
-                name: 'oyiso[oyiso_wc_checkout_form_countries]',
-                type: 'widget',
-                widget: 'checkout-form-countries',
-                title: '',
-                value: countriesValue,
-                default: [],
-                widget_data: {
-                    presets: [
-                        { code: 'PL', name: '波兰（PL）', summary: '波兰预设', tags: ['街道/门牌号拆分', 'XX-XXX 邮编'] },
-                    ],
                 },
             },
         ],
@@ -126,11 +113,6 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
                                                     <div class="oyiso-settings-tab-content" id="cf-tabs-panel-1" data-settings-tab="cf-tabs" data-tab-index="1" hidden>
                                                         <div class="oyiso-setting oyiso-setting-widget" data-setting-id="oyiso_wc_checkout_form_custom_fields">
                                                             <div class="oyiso-setting-body"><div data-setting-control="ctrl-custom"></div></div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="oyiso-settings-tab-content" id="cf-tabs-panel-2" data-settings-tab="cf-tabs" data-tab-index="2" hidden>
-                                                        <div class="oyiso-setting oyiso-setting-widget" data-setting-id="oyiso_wc_checkout_form_countries">
-                                                            <div class="oyiso-setting-body"><div data-setting-control="ctrl-countries"></div></div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -238,6 +220,30 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(validateBtn.disabled, true);
     assert.equal(JSON.parse(coreInput.value).phone.validate_format, undefined);
 
+    // Toggle address_1 split_house_number and postcode validate_format
+    const splitBtn = document.querySelector('[aria-label="切换街道地址拆分门牌号"]');
+    assert.ok(splitBtn, 'address_1 row should render 拆分门牌号 button');
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'false');
+    splitBtn.click();
+    await flush();
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, true);
+
+    const postcodeValidateBtn = document.querySelector('[aria-label="切换邮政编码格式校验"]');
+    assert.ok(postcodeValidateBtn, 'postcode row should render 格式校验 button');
+    postcodeValidateBtn.click();
+    await flush();
+    assert.equal(postcodeValidateBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(JSON.parse(coreInput.value).postcode.validate_format, true);
+
+    // Hiding postcode disables and clears postcode format validation
+    const postcodeGroup = document.querySelector('[aria-label="邮政编码显示状态"]');
+    const postcodeHideBtn = [...postcodeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '隐藏');
+    postcodeHideBtn.click();
+    await flush();
+    assert.equal(postcodeValidateBtn.disabled, true);
+    assert.equal(JSON.parse(coreInput.value).postcode.validate_format, undefined);
+
     // Revert button should appear and restore empty rules
     const revertBtn = document.querySelector('.oyiso-settings-revert');
     assert.ok(revertBtn, 'Revert button should become visible after edits');
@@ -299,34 +305,23 @@ test('CheckoutFormCustomFieldsWidget adds quick templates, reorders, deletes, an
     assert.equal(list[0].key, 'vat_id');
 });
 
-test('CheckoutFormCountriesWidget toggles Poland preset and serializes array cleanly', async t => {
-    const { document } = mountCheckoutFormSettings(t, { countriesValue: ['PL'] });
-    await flush();
-
-    const countriesInput = document.querySelector('input[name="oyiso[oyiso_wc_checkout_form_countries]"]');
-    assert.ok(countriesInput);
-    assert.equal(countriesInput.value, '["PL"]');
-
-    const plSwitch = document.querySelector('[aria-label="启用波兰（PL）结账预设"]');
-    assert.ok(plSwitch);
-    plSwitch.click();
-    await flush();
-    assert.equal(countriesInput.value, '[]');
-
-    plSwitch.click();
-    await flush();
-    assert.equal(countriesInput.value, '["PL"]');
-});
-
-test('checkout-form.js formats international phones on Classic blur and validates Blocks checkout across countries', async t => {
+test('checkout-form.js formats phones/postcodes, syncs split address, and validates Blocks checkout across countries', async t => {
     const checkoutFormJs = read('src/plugin-extensions/woocommerce-checkout-form/assets/checkout-form.js');
     const dom = new JSDOM(`<!doctype html><html><body>
         <form class="checkout">
-            <select id="billing_country"><option value="AU" selected>AU</option><option value="HU">HU</option><option value="PL">PL</option></select>
-            <input id="billing_phone" value="" />
+            <div class="woocommerce-billing-fields__field-wrapper">
+                <select id="billing_country"><option value="AU" selected>AU</option><option value="HU">HU</option><option value="PL">PL</option><option value="CZ">CZ</option><option value="RO">RO</option></select>
+                <input id="billing_address_1" value="" />
+                <input id="billing_oyiso_house_number" value="" />
+                <input id="billing_postcode" value="" />
+                <input id="billing_phone" value="" />
+            </div>
         </form>
         <div class="wp-block-woocommerce-checkout">
             <div class="wc-block-components-address-form" id="billing">
+                <input id="billing-oyiso-checkout-street" value="" />
+                <input id="billing-oyiso-checkout-house-number" value="" />
+                <input id="billing-postcode" value="" />
                 <input id="billing-phone" value="" />
             </div>
         </div>
@@ -343,6 +338,8 @@ test('checkout-form.js formats international phones on Classic blur and validate
             length: els.length,
             0: els[0],
             val(v) { if (v === undefined) return els[0]?.value ?? ''; els.forEach(e => { e.value = v; }); return api; },
+            addClass(cls) { cls.split(/\s+/).filter(Boolean).forEach(c => els.forEach(e => e.classList.add(c))); return api; },
+            closest(sub) { return $(els.map(e => e.closest(sub)).filter(Boolean)); },
             on(ev, matchSel, fn) {
                 const handler = typeof matchSel === 'function' ? matchSel : fn;
                 const selector = typeof matchSel === 'string' ? matchSel : null;
@@ -358,7 +355,17 @@ test('checkout-form.js formats international phones on Classic blur and validate
         return api;
     };
 
-    const customerData = { billingAddress: { country: 'AU', phone: '' }, shippingAddress: { country: 'AU', phone: '' } };
+    const customerData = {
+        billingAddress: {
+            country: 'AU',
+            address_1: '',
+            postcode: '',
+            phone: '',
+            'oyiso-checkout/street': 'George St',
+            'oyiso-checkout/house-number': '12A',
+        },
+        shippingAddress: { country: 'AU', address_1: '', postcode: '', phone: '' },
+    };
     const validationErrors = {};
     let checkoutValidator = null;
     const listeners = [];
@@ -394,6 +401,9 @@ test('checkout-form.js formats international phones on Classic blur and validate
         blocksCheckoutEvents: { checkoutEvents: { onCheckoutValidation(fn) { checkoutValidator = fn; } } },
     };
     window.oyisoCheckoutForm = {
+        addressSplit: true,
+        streetFieldKey: 'oyiso-checkout/street',
+        houseFieldKey: 'oyiso-checkout/house-number',
         phoneValidation: true,
         phoneRules: {
             AU: { d: '61', t: '0', min: 9, max: 9, ex: '+61 412 345 678' },
@@ -402,13 +412,27 @@ test('checkout-form.js formats international phones on Classic blur and validate
         },
         phoneErrorTemplate: 'Please enter a valid phone number with country code, e.g. %s.',
         defaultPhoneExample: '+1 555 234 5678',
+        postcodeValidation: true,
+        postcodeRules: {
+            AU: { f: 'plain', p: '^\\d{4}$', ex: '2000' },
+            PL: { f: 'pl', p: '^\\d{2}-\\d{3}$', ex: '00-001' },
+            CZ: { f: 'cz', p: '^\\d{3} \\d{2}$', ex: '110 00' },
+            RO: { f: 'plain', p: '^\\d{6}$', ex: '010011' },
+        },
+        postcodeErrorTemplate: 'Please enter a valid postcode, e.g. %s.',
+        defaultPostcodeExample: '10001',
     };
 
     window.eval(checkoutFormJs);
     await flush();
 
-    // Classic blur normalization for AU and HU
+    // Blocks split address automatically merges street + house number into address_1
+    assert.equal(customerData.billingAddress.address_1, 'George St 12A', 'Blocks split address must sync street + house into address_1');
+    assert.ok(document.body.classList.contains('oyiso-cf-split-billing'), 'Blocks split address must add body layout class');
+
+    // Classic blur normalization for AU phone, HU phone, PL postcode, CZ postcode
     const phoneInput = document.getElementById('billing_phone');
+    const postcodeInput = document.getElementById('billing_postcode');
     const countrySelect = document.getElementById('billing_country');
     phoneInput.value = '0412 345 678';
     phoneInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
@@ -419,16 +443,35 @@ test('checkout-form.js formats international phones on Classic blur and validate
     phoneInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
     assert.equal(phoneInput.value, '+36201234567', 'Classic HU blur should strip 06 trunk and normalize to +36201234567');
 
-    // Blocks checkout validation rejects bad AU phone with AU example, then clears when fixed
+    countrySelect.value = 'PL';
+    postcodeInput.value = '00001';
+    postcodeInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(postcodeInput.value, '00-001', 'Classic PL postcode blur should format 00001 to 00-001');
+
+    countrySelect.value = 'CZ';
+    postcodeInput.value = '11000';
+    postcodeInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(postcodeInput.value, '110 00', 'Classic CZ postcode blur should format 11000 to 110 00');
+
+    // Blocks checkout validation rejects bad AU phone & bad AU postcode with AU examples, then clears when fixed
     const blockPhone = document.getElementById('billing-phone');
+    const blockPostcode = document.getElementById('billing-postcode');
     blockPhone.value = '12345';
     customerData.billingAddress.phone = '12345';
+    blockPostcode.value = '200';
+    customerData.billingAddress.postcode = '200';
     const invalidRes = checkoutValidator();
     assert.equal(invalidRes?.type, 'error');
     assert.match(invalidRes.validationErrors.billing_phone.message, /\+61 412 345 678/);
+    assert.match(invalidRes.validationErrors.billing_postcode.message, /2000/);
 
     blockPhone.value = '0412 345 678';
     blockPhone.dispatchEvent(new window.Event('focusout', { bubbles: true }));
     assert.equal(customerData.billingAddress.phone, '+61412345678');
     assert.equal(validationErrors.billing_phone, undefined, 'valid formatted phone must clear validation error');
+
+    blockPostcode.value = ' 2000 ';
+    blockPostcode.dispatchEvent(new window.Event('focusout', { bubbles: true }));
+    assert.equal(customerData.billingAddress.postcode, '2000');
+    assert.equal(validationErrors.billing_postcode, undefined, 'valid AU postcode must clear validation error');
 });

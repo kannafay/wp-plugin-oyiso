@@ -2,21 +2,35 @@
     'use strict';
 
     var cfg = window.oyisoCheckoutForm || {};
+    var addressSplit = Boolean(cfg.addressSplit);
+    var streetKey = cfg.streetFieldKey || 'oyiso-checkout/street';
+    var houseKey = cfg.houseFieldKey || 'oyiso-checkout/house-number';
+
     var phoneEnabled = Boolean(cfg.phoneValidation);
     var phoneRules = (cfg.phoneRules && typeof cfg.phoneRules === 'object') ? cfg.phoneRules : {};
-    var errorTemplate = typeof cfg.phoneErrorTemplate === 'string' && cfg.phoneErrorTemplate
+    var phoneErrorTemplate = typeof cfg.phoneErrorTemplate === 'string' && cfg.phoneErrorTemplate
         ? cfg.phoneErrorTemplate
         : 'Please enter a valid phone number with country code, e.g. %s.';
-    var defaultExample = typeof cfg.defaultPhoneExample === 'string' && cfg.defaultPhoneExample
+    var defaultPhoneExample = typeof cfg.defaultPhoneExample === 'string' && cfg.defaultPhoneExample
         ? cfg.defaultPhoneExample
         : '+1 555 234 5678';
+
+    var postcodeEnabled = Boolean(cfg.postcodeValidation);
+    var postcodeRules = (cfg.postcodeRules && typeof cfg.postcodeRules === 'object') ? cfg.postcodeRules : {};
+    var postcodeErrorTemplate = typeof cfg.postcodeErrorTemplate === 'string' && cfg.postcodeErrorTemplate
+        ? cfg.postcodeErrorTemplate
+        : 'Please enter a valid postcode, e.g. %s.';
+    var defaultPostcodeExample = typeof cfg.defaultPostcodeExample === 'string' && cfg.defaultPostcodeExample
+        ? cfg.defaultPostcodeExample
+        : '10001';
 
     var cartStore = wc && wc.wcBlocksData && wc.wcBlocksData.cartStore;
     var validationStore = wc && wc.wcBlocksData && wc.wcBlocksData.validationStore;
     var checkoutEvents = wc && wc.blocksCheckoutEvents && wc.blocksCheckoutEvents.checkoutEvents;
     var lastOwnedErrors = {};
+    var syncingBlocks = false;
 
-    function getRule(country) {
+    function getPhoneRule(country) {
         var code = String(country || '').trim().toUpperCase();
         return code && Object.prototype.hasOwnProperty.call(phoneRules, code) ? phoneRules[code] : null;
     }
@@ -28,7 +42,7 @@
             compact = '+' + compact.slice(2);
         }
 
-        var rule = getRule(country);
+        var rule = getPhoneRule(country);
         if (compact.charAt(0) === '+') {
             if (rule && rule.t && compact.indexOf('+' + rule.d) === 0) {
                 var rest = compact.slice(1 + rule.d.length);
@@ -82,7 +96,7 @@
     function isValidPhone(value, country) {
         var normalized = normalizePhone(value, country);
         if (!normalized) return false;
-        var rule = getRule(country);
+        var rule = getPhoneRule(country);
 
         if (normalized.charAt(0) === '+') {
             if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {
@@ -102,10 +116,81 @@
         return /^\d{7,15}$/.test(normalized);
     }
 
-    function getErrorMessage(country) {
-        var rule = getRule(country);
-        var example = (rule && rule.ex) ? rule.ex : defaultExample;
-        return errorTemplate.replace('%s', example);
+    function getPhoneError(country) {
+        var rule = getPhoneRule(country);
+        var example = (rule && rule.ex) ? rule.ex : defaultPhoneExample;
+        return phoneErrorTemplate.replace('%s', example);
+    }
+
+    function getPostcodeRule(country) {
+        var code = String(country || '').trim().toUpperCase();
+        return code && Object.prototype.hasOwnProperty.call(postcodeRules, code) ? postcodeRules[code] : null;
+    }
+
+    function normalizePostcode(value, country) {
+        var trimmed = String(value || '').trim().replace(/\s+/g, ' ');
+        if (!trimmed) return '';
+        var upper = trimmed.toUpperCase();
+        var rule = getPostcodeRule(country);
+        if (!rule) return upper;
+
+        var compact = upper.replace(/\s+/g, '');
+        switch (rule.f) {
+            case 'pl':
+                return /^\d{5}$/.test(compact) ? compact.slice(0, 2) + '-' + compact.slice(2) : compact;
+            case 'cz': {
+                var clean = compact.replace(/^(?:CZ|SK|SE)-?/, '');
+                return /^\d{5}$/.test(clean) ? clean.slice(0, 3) + ' ' + clean.slice(3) : clean;
+            }
+            case 'pt': {
+                var ptDigits = compact.replace(/-/g, '');
+                return /^\d{7}$/.test(ptDigits) ? ptDigits.slice(0, 4) + '-' + ptDigits.slice(4) : compact;
+            }
+            case 'nl':
+                return /^[1-9]\d{3}[A-Z]{2}$/.test(compact) ? compact.slice(0, 4) + ' ' + compact.slice(4) : upper;
+            case 'ie':
+                return /^[A-Z0-9]{7}$/.test(compact) ? compact.slice(0, 3) + ' ' + compact.slice(3) : upper;
+            case 'ca':
+                return /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compact) ? compact.slice(0, 3) + ' ' + compact.slice(3) : upper;
+            case 'us':
+                return /^\d{9}$/.test(compact) ? compact.slice(0, 5) + '-' + compact.slice(5) : compact;
+            case 'jp': {
+                var jpDigits = compact.replace(/-/g, '');
+                return /^\d{7}$/.test(jpDigits) ? jpDigits.slice(0, 3) + '-' + jpDigits.slice(3) : compact;
+            }
+            case 'br': {
+                var brDigits = compact.replace(/-/g, '');
+                return /^\d{8}$/.test(brDigits) ? brDigits.slice(0, 5) + '-' + brDigits.slice(5) : compact;
+            }
+            case 'gb':
+                return /^[A-Z0-9]{5,7}$/.test(compact) ? compact.slice(0, -3) + ' ' + compact.slice(-3) : upper;
+            default:
+                return compact;
+        }
+    }
+
+    function isValidPostcode(value, country) {
+        var trimmed = String(value || '').trim();
+        if (!trimmed || /[^A-Za-z0-9\s-]/.test(trimmed)) return false;
+        var normalized = normalizePostcode(trimmed, country);
+        var rule = getPostcodeRule(country);
+        if (rule) {
+            if (rule.p === 'GB') {
+                return /^(?:GIR\s?0AA|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})$/.test(normalized);
+            }
+            try {
+                return new RegExp(rule.p).test(normalized);
+            } catch (e) {
+                return true;
+            }
+        }
+        return /^[A-Z0-9][A-Z0-9\s-]{1,10}[A-Z0-9]$/.test(normalized);
+    }
+
+    function getPostcodeError(country) {
+        var rule = getPostcodeRule(country);
+        var example = (rule && rule.ex) ? rule.ex : defaultPostcodeExample;
+        return postcodeErrorTemplate.replace('%s', example);
     }
 
     function applyOrderNoteCopy() {
@@ -126,55 +211,125 @@
         }
     }
 
-    function validateBlockPhones(show, onlyGroup) {
+    function updateClassicSplitLayout() {
+        if (!addressSplit || !$) return;
+        ['billing', 'shipping'].forEach(function (group) {
+            var $house = $('#' + group + '_oyiso_house_number_field');
+            if (!$house.length) return;
+            $house.closest('.woocommerce-billing-fields__field-wrapper, .woocommerce-shipping-fields__field-wrapper')
+                .addClass('oyiso-cf-split-classic');
+            var $apartment = $('#' + group + '_address_2_field');
+            if ($apartment.length) {
+                $apartment.removeClass('form-row-wide form-row-first').addClass('form-row-last');
+            }
+        });
+    }
+
+    function openOptionalAddress2() {
+        if (!addressSplit) return;
+        ['billing', 'shipping'].forEach(function (group) {
+            if (!document.body.classList.contains('oyiso-cf-split-' + group)) return;
+            var toggle = document.querySelector('#' + group + ' .wc-block-components-address-form__address_2-toggle');
+            if (toggle) toggle.click();
+        });
+    }
+
+    function syncBlockValidationField(group, field, enabled, isValidFn, errorFn, show, customer, validation, actions, errors) {
+        if (!enabled) return;
+        var input = document.getElementById(group + '-' + field);
+        var address = customer && customer[group + 'Address'];
+        var errorId = group + '_' + field;
+        var current = validation.getValidationError(errorId);
+        var country = address && address.country ? address.country : '';
+        var raw = show && input ? input.value : (address && address[field]);
+        var trimmed = String(raw || '').trim();
+
+        if (!input || input.disabled || !trimmed || isValidFn(trimmed, country)) {
+            if (current && lastOwnedErrors[errorId] && current.message === lastOwnedErrors[errorId]) {
+                actions.clearValidationError(errorId);
+                delete lastOwnedErrors[errorId];
+            }
+            return;
+        }
+
+        var message = errorFn(country);
+        var hidden = show ? false : (!current || current.hidden);
+        errors[errorId] = { message: message, hidden: hidden };
+        lastOwnedErrors[errorId] = message;
+        if (!current || current.message !== message || current.hidden !== hidden) {
+            var payload = {};
+            payload[errorId] = errors[errorId];
+            actions.setValidationErrors(payload);
+        }
+    }
+
+    function validateBlockFields(show, onlyGroup, onlyField) {
         var errors = {};
-        if (!phoneEnabled || !validationStore || !cartStore || !wp || !wp.data) return errors;
+        if ((!phoneEnabled && !postcodeEnabled) || !validationStore || !cartStore || !wp || !wp.data) return errors;
         var customer = wp.data.select(cartStore).getCustomerData();
         var validation = wp.data.select(validationStore);
         var actions = wp.data.dispatch(validationStore);
 
         ['billing', 'shipping'].forEach(function (group) {
             if (onlyGroup && group !== onlyGroup) return;
-            var input = document.getElementById(group + '-phone');
-            var address = customer && customer[group + 'Address'];
-            var errorId = group + '_phone';
-            var current = validation.getValidationError(errorId);
-            var country = address && address.country ? address.country : '';
-            var raw = show && input ? input.value : (address && address.phone);
-            var trimmed = String(raw || '').trim();
-
-            if (!input || input.disabled || !trimmed || isValidPhone(trimmed, country)) {
-                if (current && lastOwnedErrors[errorId] && current.message === lastOwnedErrors[errorId]) {
-                    actions.clearValidationError(errorId);
-                    delete lastOwnedErrors[errorId];
-                }
-                return;
+            if (!onlyField || onlyField === 'phone') {
+                syncBlockValidationField(group, 'phone', phoneEnabled, isValidPhone, getPhoneError, show, customer, validation, actions, errors);
             }
-
-            var message = getErrorMessage(country);
-            var hidden = show ? false : (!current || current.hidden);
-            errors[errorId] = { message: message, hidden: hidden };
-            lastOwnedErrors[errorId] = message;
-            if (!current || current.message !== message || current.hidden !== hidden) {
-                var payload = {};
-                payload[errorId] = errors[errorId];
-                actions.setValidationErrors(payload);
+            if (!onlyField || onlyField === 'postcode') {
+                syncBlockValidationField(group, 'postcode', postcodeEnabled, isValidPostcode, getPostcodeError, show, customer, validation, actions, errors);
             }
         });
         return errors;
     }
 
-    function boot() {
-        applyOrderNoteCopy();
+    function syncBlocks() {
+        if (syncingBlocks || !cartStore || !wp || !wp.data) return;
+        var cart = wp.data.select(cartStore).getCustomerData();
+        if (!cart) return;
 
-        var checkoutRoot = document.querySelector('.wp-block-woocommerce-checkout') || document.body;
-        if ((cfg.orderNoteLabel || cfg.orderNotePlaceholder) && checkoutRoot && typeof MutationObserver === 'function') {
-            new MutationObserver(applyOrderNoteCopy).observe(checkoutRoot, { childList: true, subtree: true });
+        if (addressSplit) {
+            syncingBlocks = true;
+            try {
+                ['billing', 'shipping'].forEach(function (group) {
+                    var address = cart[group + 'Address'];
+                    if (!address) return;
+                    var hasSplit = typeof address[streetKey] === 'string' && typeof address[houseKey] === 'string';
+                    document.body.classList.toggle('oyiso-cf-split-' + group, hasSplit);
+                    if (!hasSplit) return;
+                    var combined = (address[streetKey].trim() + ' ' + address[houseKey].trim()).trim();
+                    if (combined !== address.address_1) {
+                        var action = group === 'billing' ? 'setBillingAddress' : 'setShippingAddress';
+                        wp.data.dispatch(cartStore)[action]({ address_1: combined });
+                    }
+                });
+            } finally {
+                syncingBlocks = false;
+            }
+            openOptionalAddress2();
         }
 
-        if (!phoneEnabled) return;
+        validateBlockFields(false);
+    }
 
-        if ($) {
+    function boot() {
+        applyOrderNoteCopy();
+        updateClassicSplitLayout();
+
+        var checkoutRoot = document.querySelector('.wp-block-woocommerce-checkout') || document.body;
+        if ((addressSplit || cfg.orderNoteLabel || cfg.orderNotePlaceholder) && checkoutRoot && typeof MutationObserver === 'function') {
+            new MutationObserver(function () {
+                applyOrderNoteCopy();
+                openOptionalAddress2();
+            }).observe(checkoutRoot, { childList: true, subtree: true });
+        }
+
+        if (!$) return;
+
+        if (addressSplit) {
+            $(document.body).on('country_to_state_changed updated_checkout', updateClassicSplitLayout);
+        }
+
+        if (phoneEnabled) {
             $(document).on('blur', '#billing_phone, #shipping_phone', function () {
                 var group = this.id.split('_')[0];
                 var country = $('#' + group + '_country').val() || '';
@@ -183,36 +338,56 @@
                     $(this).val(formatted).trigger('change');
                 }
             });
+        }
 
-            if (cartStore && wp && wp.data) {
-                validateBlockPhones(false);
-                wp.data.subscribe(function () {
-                    validateBlockPhones(false);
-                }, cartStore);
-
-                if (checkoutEvents) {
-                    checkoutEvents.onCheckoutValidation(function () {
-                        var errors = validateBlockPhones(true);
-                        if (Object.keys(errors).length) {
-                            return { type: 'error', validationErrors: errors };
-                        }
-                    });
+        if (postcodeEnabled) {
+            $(document).on('blur', '#billing_postcode, #shipping_postcode', function () {
+                var group = this.id.split('_')[0];
+                var country = $('#' + group + '_country').val() || '';
+                var formatted = normalizePostcode(this.value, country);
+                if (formatted !== this.value) {
+                    $(this).val(formatted).trigger('change');
                 }
+            });
+        }
 
+        if (cartStore && wp && wp.data && (addressSplit || phoneEnabled || postcodeEnabled)) {
+            syncBlocks();
+            wp.data.subscribe(syncBlocks, cartStore);
+
+            if (checkoutEvents && (phoneEnabled || postcodeEnabled)) {
+                checkoutEvents.onCheckoutValidation(function () {
+                    var errors = validateBlockFields(true);
+                    if (Object.keys(errors).length) {
+                        return { type: 'error', validationErrors: errors };
+                    }
+                });
+            }
+
+            if (phoneEnabled || postcodeEnabled) {
                 $(document).on('focusout', '.wc-block-components-address-form input', function () {
                     var formEl = this.closest('.wc-block-components-address-form');
                     var group = formEl && formEl.id;
                     if (group !== 'billing' && group !== 'shipping') return;
-                    if (this.id !== group + '-phone') return;
+                    var field = '';
+                    if (phoneEnabled && this.id === group + '-phone') field = 'phone';
+                    else if (postcodeEnabled && this.id === group + '-postcode') field = 'postcode';
+                    if (!field) return;
+
                     var customer = wp.data.select(cartStore).getCustomerData();
                     var address = customer && customer[group + 'Address'];
                     var country = address && address.country ? address.country : '';
-                    var formatted = normalizePhone(this.value, country);
+                    var formatted = field === 'phone'
+                        ? normalizePhone(this.value, country)
+                        : normalizePostcode(this.value, country);
+
                     if (formatted !== this.value) {
                         var setter = group === 'billing' ? 'setBillingAddress' : 'setShippingAddress';
-                        wp.data.dispatch(cartStore)[setter]({ phone: formatted });
+                        var patch = {};
+                        patch[field] = formatted;
+                        wp.data.dispatch(cartStore)[setter](patch);
                     }
-                    validateBlockPhones(true, group);
+                    validateBlockFields(true, group, field);
                 });
             }
         }

@@ -898,3 +898,31 @@ msgstr "Cod de verificare incorect. Vă rugăm să încercați din nou."
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr "Vă rugăm să introduceți un număr de telefon valid cu prefix de țară, de ex. %s."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1048 src/plugin-extensions/woocommerce-checkout-form/index.php:999
+msgid "House number"
+msgstr "Număr casă"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1858 src/plugin-extensions/woocommerce-checkout-form/index.php:1950
+msgid "House number is a required field."
+msgstr "Numărul casei este un câmp obligatoriu."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1850 src/plugin-extensions/woocommerce-checkout-form/index.php:1947
+msgid "Please enter a street name."
+msgstr "Vă rugăm să introduceți numele străzii."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1133 src/plugin-extensions/woocommerce-checkout-form/index.php:1865 src/plugin-extensions/woocommerce-checkout-form/index.php:1952
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Vă rugăm să introduceți un număr de casă valid, de ex. 11 sau 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1750 src/plugin-extensions/woocommerce-checkout-form/index.php:2110
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Vă rugăm să introduceți un cod poștal valid, de ex. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1047 src/plugin-extensions/woocommerce-checkout-form/index.php:995
+msgid "Street"
+msgstr "Stradă"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1000
+msgid "e.g. 11A"
+msgstr "de ex. 11A"
+

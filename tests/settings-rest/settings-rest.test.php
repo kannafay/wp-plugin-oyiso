@@ -318,7 +318,10 @@ try {
         && $legacyData['opt-editor-post'] === 'classic'
         && $legacyData['opt-editor-page'] === 'block'
         && $legacyData['oyiso_wc_checkout_form_enabled'] === true
-        && $legacyData['oyiso_wc_checkout_form_countries'] === ['PL'], 'REST GET must resolve legacy 1.x Gutenberg and Poland checkout options cleanly.');
+        && ($legacyData['oyiso_wc_checkout_form_core_fields']['address_1']['split_house_number'] ?? false) === true
+        && ($legacyData['oyiso_wc_checkout_form_core_fields']['postcode']['validate_format'] ?? false) === true
+        && ($legacyData['oyiso_wc_checkout_form_core_fields']['phone']['mode'] ?? '') === 'required'
+        && ($legacyData['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true, 'REST GET must resolve legacy 1.x Gutenberg and Poland checkout options cleanly.');
 
     remove_filter('map_meta_cap', $denyUnfilteredHtml, 10);
 } finally {

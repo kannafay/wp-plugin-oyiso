@@ -898,3 +898,31 @@ msgstr "Nieprawidłowy kod weryfikacyjny. Spróbuj ponownie."
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr "Podaj prawidłowy numer telefonu z numerem kierunkowym, np. %s."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1048 src/plugin-extensions/woocommerce-checkout-form/index.php:999
+msgid "House number"
+msgstr "Numer domu"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1858 src/plugin-extensions/woocommerce-checkout-form/index.php:1950
+msgid "House number is a required field."
+msgstr "Numer domu jest wymaganym polem."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1850 src/plugin-extensions/woocommerce-checkout-form/index.php:1947
+msgid "Please enter a street name."
+msgstr "Podaj nazwę ulicy."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1133 src/plugin-extensions/woocommerce-checkout-form/index.php:1865 src/plugin-extensions/woocommerce-checkout-form/index.php:1952
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Podaj prawidłowy numer domu, np. 11 lub 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1750 src/plugin-extensions/woocommerce-checkout-form/index.php:2110
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Podaj prawidłowy kod pocztowy, np. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1047 src/plugin-extensions/woocommerce-checkout-form/index.php:995
+msgid "Street"
+msgstr "Ulica"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1000
+msgid "e.g. 11A"
+msgstr "np. 11A"
+

@@ -10,14 +10,17 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
         public const OPTION_ENABLED = 'oyiso_wc_checkout_form_enabled';
         public const OPTION_CORE_FIELDS = 'oyiso_wc_checkout_form_core_fields';
         public const OPTION_CUSTOM_FIELDS = 'oyiso_wc_checkout_form_custom_fields';
+        /** Legacy option key kept for automatic 1.x / early-2.0 migration. */
         public const OPTION_COUNTRIES = 'oyiso_wc_checkout_form_countries';
 
         public const FIELD_NAMESPACE = 'oyiso-checkout';
+        public const STREET_FIELD = 'oyiso-checkout/street';
+        public const HOUSE_FIELD = 'oyiso-checkout/house-number';
         public const MAX_CUSTOM_FIELDS = 20;
         public const MAX_SELECT_OPTIONS = 50;
         public const MAX_TEXT_VALUE_LENGTH = 500;
 
-        /** Reserved keys under oyiso-checkout/* used by country presets. */
+        /** Reserved keys under oyiso-checkout/* used by address split. */
         private const RESERVED_KEYS = ['street', 'house-number'];
 
         /** @var list<string> */
@@ -47,16 +50,18 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             add_filter('render_block_woocommerce/checkout-order-note-block', [__CLASS__, 'filterOrderNoteBlock'], 20);
             add_filter('render_block_woocommerce/checkout', [__CLASS__, 'filterCheckoutBlock'], 20);
 
-            add_action('woocommerce_init', [__CLASS__, 'registerBlockCustomFields'], 20);
+            add_action('woocommerce_init', [__CLASS__, 'registerBlockFields'], 20);
+            add_filter('woocommerce_get_default_value_for_' . self::STREET_FIELD, [__CLASS__, 'defaultStreet'], 10, 3);
+            add_filter('woocommerce_get_default_value_for_' . self::HOUSE_FIELD, [__CLASS__, 'defaultHouse'], 10, 3);
             add_filter('woocommerce_checkout_get_value', [__CLASS__, 'checkoutValue'], 25, 2);
-            add_filter('woocommerce_checkout_posted_data', [__CLASS__, 'normalizeClassicPostedPhone'], 20);
-            add_action('woocommerce_after_checkout_validation', [__CLASS__, 'validateClassicPhone'], 20, 2);
+            add_filter('woocommerce_checkout_posted_data', [__CLASS__, 'normalizeClassicPostedData'], 20);
+            add_action('woocommerce_after_checkout_validation', [__CLASS__, 'validateClassicRules'], 20, 2);
             add_action('woocommerce_after_checkout_validation', [__CLASS__, 'validateClassicCustomFields'], 25, 2);
-            add_action('woocommerce_checkout_create_order', [__CLASS__, 'saveClassicCustomFields'], 10, 2);
-            add_action('woocommerce_checkout_update_customer', [__CLASS__, 'saveClassicCustomFields'], 10, 2);
-            add_action('woocommerce_store_api_cart_update_customer_from_request', [__CLASS__, 'handleStoreCustomerPhone'], 10, 2);
-            add_action('woocommerce_store_api_checkout_update_customer_from_request', [__CLASS__, 'handleStoreCustomerPhone'], 10, 2);
-            add_action('woocommerce_store_api_checkout_update_order_from_request', [__CLASS__, 'handleStoreOrderPhone'], 10, 2);
+            add_action('woocommerce_checkout_create_order', [__CLASS__, 'saveClassicFields'], 10, 2);
+            add_action('woocommerce_checkout_update_customer', [__CLASS__, 'saveClassicFields'], 10, 2);
+            add_action('woocommerce_store_api_cart_update_customer_from_request', [__CLASS__, 'handleStoreCustomer'], 10, 2);
+            add_action('woocommerce_store_api_checkout_update_customer_from_request', [__CLASS__, 'handleStoreCustomer'], 10, 2);
+            add_action('woocommerce_store_api_checkout_update_order_from_request', [__CLASS__, 'handleStoreOrder'], 10, 2);
             add_action('wp_enqueue_scripts', [__CLASS__, 'enqueueFrontendAssets'], 30);
         }
 
@@ -109,6 +114,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     'group' => 'address',
                     'modes' => ['default', 'optional', 'required'],
                     'supportsPlaceholder' => true,
+                    'supportsSplitHouseNumber' => true,
                 ],
                 'address_2' => [
                     'key' => 'address_2',
@@ -137,6 +143,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     'group' => 'address',
                     'modes' => ['default', 'optional', 'required', 'hidden'],
                     'supportsPlaceholder' => true,
+                    'supportsFormatValidation' => true,
                 ],
                 'order_comments' => [
                     'key' => 'order_comments',
@@ -146,33 +153,6 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     'supportsPlaceholder' => true,
                 ],
             ];
-        }
-
-        /**
-         * Country localization preset definitions.
-         *
-         * @return array<string, array{code: string, name: string, summary: string, tags: list<string>}>
-         */
-        public static function countryPresets(): array
-        {
-            return [
-                'PL' => [
-                    'code' => 'PL',
-                    'name' => '波兰（PL）',
-                    'summary' => '拆分街道与门牌号，并自动格式化及校验波兰 XX-XXX 邮政编码。',
-                    'tags' => ['街道/门牌号拆分', 'XX-XXX 邮编'],
-                ],
-            ];
-        }
-
-        /** @return array<string, string> */
-        public static function countryOptions(): array
-        {
-            $out = [];
-            foreach (self::countryPresets() as $code => $preset) {
-                $out[$code] = $preset['name'];
-            }
-            return $out;
         }
 
         /** @return array<string, array{mode: string, label: string, placeholder: string}> */
@@ -196,14 +176,6 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 'namespace' => self::FIELD_NAMESPACE,
                 'maxFields' => self::MAX_CUSTOM_FIELDS,
                 'reservedKeys' => self::RESERVED_KEYS,
-            ];
-        }
-
-        /** @return array<string, mixed> */
-        public static function countriesWidgetData(): array
-        {
-            return [
-                'presets' => array_values(self::countryPresets()),
             ];
         }
 
@@ -231,50 +203,12 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             }
 
             // Backward compatibility before migration runs.
-            if (array_key_exists(self::OPTION_COUNTRIES, $opts)) {
-                return self::sanitizeCountries($opts[self::OPTION_COUNTRIES]) !== [];
-            }
-
-            $legacyGroup = $opts['oyiso_wc_checkout_form_options'] ?? [];
-            if (is_array($legacyGroup) && array_key_exists('oyiso_wc_poland_checkout_enabled', $legacyGroup)) {
-                return self::isTruthy($legacyGroup['oyiso_wc_poland_checkout_enabled']);
-            }
-
-            return !empty($opts['oyiso_wc_poland_checkout_enabled']);
+            return self::hasLegacyPolandEnabled($opts);
         }
 
         /**
          * @param array<string, mixed>|null $options
-         * @return list<string>
-         */
-        public static function getEnabledCountries(?array $options = null): array
-        {
-            $opts = self::readOptions($options);
-            if (array_key_exists(self::OPTION_COUNTRIES, $opts)) {
-                return self::sanitizeCountries($opts[self::OPTION_COUNTRIES]);
-            }
-
-            $legacyGroup = $opts['oyiso_wc_checkout_form_options'] ?? [];
-            if (is_array($legacyGroup) && array_key_exists('oyiso_wc_poland_checkout_enabled', $legacyGroup)) {
-                return self::isTruthy($legacyGroup['oyiso_wc_poland_checkout_enabled']) ? ['PL'] : [];
-            }
-
-            return !empty($opts['oyiso_wc_poland_checkout_enabled']) ? ['PL'] : [];
-        }
-
-        /** @param array<string, mixed>|null $options */
-        public static function isCountryPresetEnabled(string $countryCode, ?array $options = null): bool
-        {
-            $code = strtoupper(trim($countryCode));
-            if ($code === '' || !self::isEnabled($options)) {
-                return false;
-            }
-            return in_array($code, self::getEnabledCountries($options), true);
-        }
-
-        /**
-         * @param array<string, mixed>|null $options
-         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool}>
+         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool, split_house_number?: bool}>
          */
         public static function getCoreFieldRules(?array $options = null): array
         {
@@ -283,24 +217,47 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 return self::sanitizeCoreFields($opts[self::OPTION_CORE_FIELDS]);
             }
 
-            // Backward compatibility before migration runs for 1.x Poland checkout installs.
-            if (!array_key_exists(self::OPTION_COUNTRIES, $opts) && self::hasLegacyPolandEnabled($opts)) {
-                return [
-                    'phone' => [
-                        'mode' => 'required',
-                        'label' => '',
-                        'placeholder' => '',
-                        'validate_format' => true,
-                    ],
-                ];
+            // Backward compatibility before migration runs for 1.x / early-2.0 Poland checkout installs.
+            if (self::hasLegacyPolandEnabled($opts)) {
+                return self::legacyPolandCoreFieldDefaults();
             }
 
             return [];
         }
 
-        /** @param array<string, mixed> $opts */
-        private static function hasLegacyPolandEnabled(array $opts): bool
+        /**
+         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool, split_house_number?: bool}>
+         */
+        public static function legacyPolandCoreFieldDefaults(): array
         {
+            return [
+                'address_1' => [
+                    'mode' => 'default',
+                    'label' => '',
+                    'placeholder' => '',
+                    'split_house_number' => true,
+                ],
+                'postcode' => [
+                    'mode' => 'default',
+                    'label' => '',
+                    'placeholder' => '',
+                    'validate_format' => true,
+                ],
+                'phone' => [
+                    'mode' => 'required',
+                    'label' => '',
+                    'placeholder' => '',
+                    'validate_format' => true,
+                ],
+            ];
+        }
+
+        /** @param array<string, mixed> $opts */
+        public static function hasLegacyPolandEnabled(array $opts): bool
+        {
+            if (array_key_exists(self::OPTION_COUNTRIES, $opts)) {
+                return self::sanitizeCountries($opts[self::OPTION_COUNTRIES]) !== [];
+            }
             $legacyGroup = $opts['oyiso_wc_checkout_form_options'] ?? [];
             if (is_array($legacyGroup) && array_key_exists('oyiso_wc_poland_checkout_enabled', $legacyGroup)) {
                 return self::isTruthy($legacyGroup['oyiso_wc_poland_checkout_enabled']);
@@ -319,6 +276,30 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             return is_array($phone)
                 && ($phone['mode'] ?? 'default') !== 'hidden'
                 && !empty($phone['validate_format']);
+        }
+
+        /** @param array<string, mixed>|null $options */
+        public static function isPostcodeValidationEnabled(?array $options = null): bool
+        {
+            if (!self::isEnabled($options)) {
+                return false;
+            }
+            $rules = self::getCoreFieldRules($options);
+            $postcode = $rules['postcode'] ?? null;
+            return is_array($postcode)
+                && ($postcode['mode'] ?? 'default') !== 'hidden'
+                && !empty($postcode['validate_format']);
+        }
+
+        /** @param array<string, mixed>|null $options */
+        public static function isAddressSplitEnabled(?array $options = null): bool
+        {
+            if (!self::isEnabled($options)) {
+                return false;
+            }
+            $rules = self::getCoreFieldRules($options);
+            $address1 = $rules['address_1'] ?? null;
+            return is_array($address1) && !empty($address1['split_house_number']);
         }
 
         /**
@@ -380,15 +361,16 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 return false;
             }
             return self::getCoreFieldRules($options) !== []
-                || self::getActiveCustomFields($options) !== []
-                || self::getEnabledCountries($options) !== [];
+                || self::getActiveCustomFields($options) !== [];
         }
 
         /**
+         * Legacy helper used only to detect early-2.0 country preset selections during migration.
+         *
          * @param mixed $value
          * @return list<string>
          */
-        public static function sanitizeCountries(mixed $value): array
+        private static function sanitizeCountries(mixed $value): array
         {
             if (is_string($value)) {
                 $decoded = json_decode($value, true);
@@ -402,12 +384,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 return [];
             }
 
-            $supported = self::countryOptions();
             $countries = [];
             foreach ($value as $country) {
                 if (is_string($country)) {
                     $code = strtoupper(trim($country));
-                    if (isset($supported[$code]) && !in_array($code, $countries, true)) {
+                    if ($code === 'PL' && !in_array($code, $countries, true)) {
                         $countries[] = $code;
                     }
                 }
@@ -417,7 +398,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
         /**
          * @param mixed $value
-         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool}>
+         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool, split_house_number?: bool}>
          */
         public static function sanitizeCoreFields(mixed $value): array
         {
@@ -448,8 +429,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 $validateFormat = $supportsValidation
                     && $mode !== 'hidden'
                     && self::isTruthy($raw['validate_format'] ?? false);
+                $supportsSplit = !empty($def['supportsSplitHouseNumber']);
+                $splitHouseNumber = $supportsSplit
+                    && self::isTruthy($raw['split_house_number'] ?? false);
 
-                if ($mode === 'default' && $label === '' && $placeholder === '' && !$validateFormat) {
+                if ($mode === 'default' && $label === '' && $placeholder === '' && !$validateFormat && !$splitHouseNumber) {
                     continue;
                 }
                 $entry = [
@@ -459,6 +443,9 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 ];
                 if ($supportsValidation && $validateFormat) {
                     $entry['validate_format'] = true;
+                }
+                if ($supportsSplit && $splitHouseNumber) {
+                    $entry['split_house_number'] = true;
                 }
                 $result[$key] = $entry;
             }
@@ -591,7 +578,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                         return sprintf('额外字段「%s」的标识仅支持小写字母、数字、下划线和短横线（1-32 位）。', $label);
                     }
                     if (in_array($rawKey, self::RESERVED_KEYS, true)) {
-                        return sprintf('额外字段标识 "%s" 为国家预设保留字，请换一个标识。', $rawKey);
+                        return sprintf('额外字段标识 "%s" 为系统内置保留字，请换一个标识。', $rawKey);
                     }
                     if (isset($seenKeys[$rawKey])) {
                         return sprintf('额外字段标识 "%s" 重复，请保证每个字段标识唯一。', $rawKey);
@@ -851,11 +838,16 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 $existing = is_array($locale[$key] ?? null) ? $locale[$key] : [];
                 $locale[$key] = array_replace($existing, $patch);
             }
+            if (self::isAddressSplitEnabled()) {
+                $locale['address_1'] = array_replace(is_array($locale['address_1'] ?? null) ? $locale['address_1'] : [], ['priority' => 46]);
+                $locale[self::STREET_FIELD] = ['priority' => 40];
+                $locale[self::HOUSE_FIELD] = ['priority' => 45];
+            }
             return $locale;
         }
 
         /**
-         * Applies core field overrides to country locales (priority 20, before country presets at priority 30).
+         * Applies core field overrides to country locales.
          *
          * @param array<string, mixed> $locales
          * @return array<string, mixed>
@@ -875,6 +867,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 if ($patch !== []) {
                     $patches[$key] = $patch;
                 }
+            }
+            if (self::isAddressSplitEnabled()) {
+                $patches['address_1'] = array_replace($patches['address_1'] ?? [], ['priority' => 46]);
+                $patches[self::STREET_FIELD] = ['priority' => 40];
+                $patches[self::HOUSE_FIELD] = ['priority' => 45];
             }
             if ($patches === []) {
                 return $locales;
@@ -961,6 +958,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             }
 
             $rules = self::getCoreFieldRules();
+            $splitAddress = self::isAddressSplitEnabled();
+            $address1Rule = $rules['address_1'] ?? [];
+            $address1Required = ($address1Rule['mode'] ?? 'default') !== 'optional';
+            $customStreetLabel = is_string($address1Rule['label'] ?? null) ? trim($address1Rule['label']) : '';
+
             foreach (['billing', 'shipping'] as $group) {
                 if (!isset($fields[$group]) || !is_array($fields[$group])) {
                     continue;
@@ -986,6 +988,23 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                         }
                     }
                 }
+
+                if ($splitAddress) {
+                    $addrKey = $group . '_address_1';
+                    if (isset($fields[$group][$addrKey]) && is_array($fields[$group][$addrKey]) && $customStreetLabel === '') {
+                        $fields[$group][$addrKey]['label'] = function_exists('oyiso_t') ? oyiso_t('Street') : 'Street';
+                    }
+                    $fields[$group][$group . '_oyiso_house_number'] = [
+                        'type' => 'text',
+                        'label' => function_exists('oyiso_t') ? oyiso_t('House number') : 'House number',
+                        'placeholder' => function_exists('oyiso_t') ? oyiso_t('e.g. 11A') : 'e.g. 11A',
+                        'required' => $address1Required,
+                        'class' => ['form-row-first', 'oyiso-cf-house-number'],
+                        'priority' => 55,
+                        'autocomplete' => 'off',
+                        'custom_attributes' => ['maxlength' => '20'],
+                    ];
+                }
             }
 
             if (isset($rules['order_comments']) && isset($fields['order']) && is_array($fields['order'])) {
@@ -1008,6 +1027,113 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
         // ------------------------------------------------------------------
         // Additional Custom Fields (Blocks API + Classic Parity)
         // ------------------------------------------------------------------
+
+        public static function registerBlockFields(): void
+        {
+            self::registerBlockAddressSplitFields();
+            self::registerBlockCustomFields();
+        }
+
+        public static function registerBlockAddressSplitFields(): void
+        {
+            if (!self::isAddressSplitEnabled() || !function_exists('woocommerce_register_additional_checkout_field')) {
+                return;
+            }
+            $rules = self::getCoreFieldRules();
+            $address1Rule = $rules['address_1'] ?? [];
+            $required = ($address1Rule['mode'] ?? 'default') !== 'optional';
+            $streetLabel = is_string($address1Rule['label'] ?? null) && trim($address1Rule['label']) !== ''
+                ? trim($address1Rule['label'])
+                : (function_exists('oyiso_t') ? oyiso_t('Street') : 'Street');
+            $houseLabel = function_exists('oyiso_t') ? oyiso_t('House number') : 'House number';
+
+            $defs = [
+                self::STREET_FIELD => [
+                    'label' => $streetLabel,
+                    'index' => 40,
+                    'autocomplete' => 'address-line1',
+                    'validate_callback' => null,
+                ],
+                self::HOUSE_FIELD => [
+                    'label' => $houseLabel,
+                    'index' => 45,
+                    'autocomplete' => 'off',
+                    'validate_callback' => [__CLASS__, 'validateHouseNumber'],
+                ],
+            ];
+
+            foreach ($defs as $id => $meta) {
+                try {
+                    woocommerce_register_additional_checkout_field([
+                        'id' => $id,
+                        'label' => $meta['label'],
+                        'location' => 'address',
+                        'type' => 'text',
+                        'required' => $required,
+                        'index' => $meta['index'],
+                        'show_in_order_confirmation' => false,
+                        'attributes' => [
+                            'autocomplete' => $meta['autocomplete'],
+                            'maxLength' => $id === self::HOUSE_FIELD ? '20' : (string) self::MAX_TEXT_VALUE_LENGTH,
+                            'data-oyiso-address-split' => $id,
+                        ],
+                        'sanitize_callback' => [__CLASS__, 'sanitizeSubmittedText'],
+                        'validate_callback' => $meta['validate_callback'],
+                    ]);
+                } catch (Throwable) {
+                    // Skip gracefully if already registered.
+                }
+            }
+        }
+
+        /** @param scalar|null $value */
+        public static function defaultStreet($value, string $group, WC_Data $object): string
+        {
+            return $value !== null ? self::sanitizeSubmittedText($value) : self::addressParts($object, $group)['street'];
+        }
+
+        /** @param scalar|null $value */
+        public static function defaultHouse($value, string $group, WC_Data $object): string
+        {
+            return $value !== null ? self::sanitizeSubmittedText($value) : self::addressParts($object, $group)['house'];
+        }
+
+        /** @return array{street: string, house: string} */
+        public static function addressParts(WC_Data $object, string $group): array
+        {
+            if (!in_array($group, ['billing', 'shipping'], true) || !($object instanceof WC_Customer || $object instanceof WC_Order)) {
+                return ['street' => '', 'house' => ''];
+            }
+            $getter = 'get_' . $group . '_address_1';
+            $full = self::sanitizeSubmittedText($object->$getter());
+            $house = self::sanitizeSubmittedText($object->get_meta('_wc_' . $group . '/' . self::HOUSE_FIELD, true));
+            $street = self::sanitizeSubmittedText($object->get_meta('_wc_' . $group . '/' . self::STREET_FIELD, true));
+            if ($street !== '' && self::joinAddress($street, $house) === $full) {
+                return ['street' => $street, 'house' => $house];
+            }
+            if (preg_match('/^(.+?)\s+(\d[\p{L}\p{N}\/.-]*)$/u', $full, $matches)) {
+                return ['street' => $matches[1], 'house' => $matches[2]];
+            }
+            return ['street' => $full, 'house' => ''];
+        }
+
+        public static function joinAddress(string $street, string $house): string
+        {
+            return trim($street . ' ' . $house);
+        }
+
+        public static function validateHouseNumber(string $value): WP_Error|bool
+        {
+            $trimmed = trim($value);
+            return $trimmed === '' || preg_match('/^\d[\p{L}\p{N} \/.-]{0,19}$/uD', $trimmed)
+                ? true
+                : new WP_Error(
+                    'oyiso_invalid_house_number',
+                    function_exists('oyiso_t')
+                        ? oyiso_t('Please enter a valid house number, e.g. 11 or 11A.')
+                        : 'Please enter a valid house number, e.g. 11 or 11A.'
+                );
+        }
 
         public static function registerBlockCustomFields(): void
         {
@@ -1123,6 +1249,17 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 return $value;
             }
 
+            if (self::isAddressSplitEnabled()) {
+                foreach (['billing', 'shipping'] as $group) {
+                    if ($input === $group . '_address_1') {
+                        return self::addressParts(WC()->customer, $group)['street'];
+                    }
+                    if ($input === $group . '_oyiso_house_number') {
+                        return self::addressParts(WC()->customer, $group)['house'];
+                    }
+                }
+            }
+
             foreach (self::getActiveCustomFields() as $field) {
                 $fieldId = self::FIELD_NAMESPACE . '/' . $field['key'];
                 if ($field['location'] === 'address') {
@@ -1194,6 +1331,25 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     $errors->add($postKey . '_validation', sprintf(__('Please provide a valid %s', 'woocommerce'), esc_html($label)), ['id' => $postKey]);
                 }
             }
+        }
+
+        /** @param array<string, mixed> $data */
+        public static function saveClassicFields(WC_Order|WC_Customer $object, array $data): void
+        {
+            if (!self::isEnabled()) {
+                return;
+            }
+            if (self::isAddressSplitEnabled()) {
+                $hasSeparateShipping = !empty($data['ship_to_different_address']);
+                $groups = $hasSeparateShipping ? ['billing', 'shipping'] : ['billing'];
+                foreach ($groups as $group) {
+                    if (array_key_exists($group . '_oyiso_street', $data) || array_key_exists($group . '_oyiso_house_number', $data)) {
+                        $object->update_meta_data('_wc_' . $group . '/' . self::STREET_FIELD, self::sanitizeSubmittedText($data[$group . '_oyiso_street'] ?? ''));
+                        $object->update_meta_data('_wc_' . $group . '/' . self::HOUSE_FIELD, self::sanitizeSubmittedText($data[$group . '_oyiso_house_number'] ?? ''));
+                    }
+                }
+            }
+            self::saveClassicCustomFields($object, $data);
         }
 
         /** @param array<string, mixed> $data */
@@ -1431,26 +1587,225 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             return sprintf('Please enter a valid phone number with country code, e.g. %s.', $example);
         }
 
+        // ------------------------------------------------------------------
+        // Universal International Postcode Normalization & Validation
+        // ------------------------------------------------------------------
+
+        /**
+         * Postcode formatting & validation rules covering major countries (including AU, RO, NZ, etc. missing in WC).
+         *
+         * @return array<string, array{format: string, pattern: string, example: string}>
+         */
+        public static function postcodeCountryRules(): array
+        {
+            return [
+                'PL' => ['format' => 'pl', 'pattern' => '/^\d{2}-\d{3}$/D', 'example' => '00-000'],
+                'AU' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '2000'],
+                'RO' => ['format' => 'digits', 'pattern' => '/^\d{6}$/D', 'example' => '010011'],
+                'CZ' => ['format' => 'cz', 'pattern' => '/^\d{3}\s\d{2}$/D', 'example' => '110 00'],
+                'SK' => ['format' => 'cz', 'pattern' => '/^\d{3}\s\d{2}$/D', 'example' => '811 01'],
+                'HU' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1051'],
+                'DE' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '10115'],
+                'AT' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1010'],
+                'CH' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '8001'],
+                'FR' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '75001'],
+                'IT' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '00100'],
+                'ES' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '28001'],
+                'PT' => ['format' => 'pt', 'pattern' => '/^\d{4}-\d{3}$/D', 'example' => '1000-001'],
+                'NL' => ['format' => 'nl', 'pattern' => '/^[1-9]\d{3}\s[A-Z]{2}$/D', 'example' => '1012 AB'],
+                'BE' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1000'],
+                'LU' => ['format' => 'upper', 'pattern' => '/^(?:L-?)?\d{4}$/D', 'example' => '1234'],
+                'SE' => ['format' => 'cz', 'pattern' => '/^\d{3}\s\d{2}$/D', 'example' => '111 22'],
+                'NO' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '0150'],
+                'DK' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1050'],
+                'FI' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '00100'],
+                'GR' => ['format' => 'cz', 'pattern' => '/^\d{3}\s\d{2}$/D', 'example' => '105 57'],
+                'BG' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1000'],
+                'HR' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '10000'],
+                'SI' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1000'],
+                'LT' => ['format' => 'upper', 'pattern' => '/^(?:LT-?)?\d{5}$/D', 'example' => '01100'],
+                'LV' => ['format' => 'upper', 'pattern' => '/^(?:LV-?)?\d{4}$/D', 'example' => 'LV-1050'],
+                'EE' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '10111'],
+                'UA' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '01001'],
+                'CY' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1010'],
+                'IS' => ['format' => 'digits', 'pattern' => '/^\d{3}$/D', 'example' => '101'],
+                'IE' => ['format' => 'ie', 'pattern' => '/^[A-Z0-9]{3}\s[A-Z0-9]{4}$/D', 'example' => 'D02 AF30'],
+                'GB' => ['format' => 'gb', 'pattern' => 'GB', 'example' => 'SW1A 1AA'],
+                'US' => ['format' => 'us', 'pattern' => '/^\d{5}(?:-\d{4})?$/D', 'example' => '10001'],
+                'CA' => ['format' => 'ca', 'pattern' => '/^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\s\d[ABCEGHJ-NPRSTV-Z]\d$/D', 'example' => 'M5V 2T6'],
+                'NZ' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1010'],
+                'SG' => ['format' => 'digits', 'pattern' => '/^\d{6}$/D', 'example' => '018956'],
+                'MY' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '50000'],
+                'JP' => ['format' => 'jp', 'pattern' => '/^\d{3}-\d{4}$/D', 'example' => '100-0001'],
+                'KR' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '03000'],
+                'CN' => ['format' => 'digits', 'pattern' => '/^\d{6}$/D', 'example' => '100000'],
+                'TW' => ['format' => 'digits', 'pattern' => '/^\d{3}(?:\d{2,3})?$/D', 'example' => '100'],
+                'IL' => ['format' => 'digits', 'pattern' => '/^\d{5}(?:\d{2})?$/D', 'example' => '6100001'],
+                'TR' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '34000'],
+                'ZA' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '2000'],
+                'BR' => ['format' => 'br', 'pattern' => '/^\d{5}-\d{3}$/D', 'example' => '01001-000'],
+                'MX' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '01000'],
+                'IN' => ['format' => 'digits', 'pattern' => '/^\d{6}$/D', 'example' => '110001'],
+                'TH' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '10110'],
+                'VN' => ['format' => 'digits', 'pattern' => '/^\d{5,6}$/D', 'example' => '100000'],
+                'PH' => ['format' => 'digits', 'pattern' => '/^\d{4}$/D', 'example' => '1000'],
+                'ID' => ['format' => 'digits', 'pattern' => '/^\d{5}$/D', 'example' => '10110'],
+            ];
+        }
+
+        public static function normalizePostcode(string $value, string $country = ''): string
+        {
+            $trimmed = trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
+            if ($trimmed === '') {
+                return '';
+            }
+            $upper = strtoupper($trimmed);
+            $code = strtoupper(trim($country));
+            $rules = self::postcodeCountryRules();
+            $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+            if ($rule === null) {
+                return $upper;
+            }
+
+            $compact = preg_replace('/\s+/u', '', $upper) ?? $upper;
+            switch ($rule['format']) {
+                case 'pl':
+                    return preg_match('/^\d{5}$/D', $compact) ? substr($compact, 0, 2) . '-' . substr($compact, 2) : $compact;
+                case 'cz':
+                    $clean = preg_replace('/^(?:CZ|SK|SE)-?/D', '', $compact) ?? $compact;
+                    return preg_match('/^\d{5}$/D', $clean) ? substr($clean, 0, 3) . ' ' . substr($clean, 3) : $clean;
+                case 'pt':
+                    $digits = str_replace('-', '', $compact);
+                    return preg_match('/^\d{7}$/D', $digits) ? substr($digits, 0, 4) . '-' . substr($digits, 4) : $compact;
+                case 'nl':
+                    return preg_match('/^[1-9]\d{3}[A-Z]{2}$/D', $compact) ? substr($compact, 0, 4) . ' ' . substr($compact, 4) : $upper;
+                case 'ie':
+                    return preg_match('/^[A-Z0-9]{7}$/D', $compact) ? substr($compact, 0, 3) . ' ' . substr($compact, 3) : $upper;
+                case 'ca':
+                    return preg_match('/^[A-Z]\d[A-Z]\d[A-Z]\d$/D', $compact) ? substr($compact, 0, 3) . ' ' . substr($compact, 3) : $upper;
+                case 'us':
+                    return preg_match('/^\d{9}$/D', $compact) ? substr($compact, 0, 5) . '-' . substr($compact, 5) : $compact;
+                case 'jp':
+                    $digits = str_replace('-', '', $compact);
+                    return preg_match('/^\d{7}$/D', $digits) ? substr($digits, 0, 3) . '-' . substr($digits, 3) : $compact;
+                case 'br':
+                    $digits = str_replace('-', '', $compact);
+                    return preg_match('/^\d{8}$/D', $digits) ? substr($digits, 0, 5) . '-' . substr($digits, 5) : $compact;
+                case 'gb':
+                    if (preg_match('/^[A-Z0-9]{5,7}$/D', $compact)) {
+                        return substr($compact, 0, -3) . ' ' . substr($compact, -3);
+                    }
+                    return $upper;
+                case 'digits':
+                case 'upper':
+                default:
+                    return $compact;
+            }
+        }
+
+        public static function isValidPostcode(string $value, string $country = ''): bool
+        {
+            $trimmed = trim($value);
+            if ($trimmed === '' || preg_match('/[^A-Za-z0-9\s-]/u', $trimmed)) {
+                return false;
+            }
+
+            $code = strtoupper(trim($country));
+            $normalized = self::normalizePostcode($trimmed, $code);
+            $rules = self::postcodeCountryRules();
+            $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+
+            if ($rule !== null) {
+                if ($rule['pattern'] === 'GB') {
+                    if (class_exists('WC_Validation')) {
+                        return WC_Validation::is_gb_postcode($normalized);
+                    }
+                    return (bool) preg_match('/^(?:GIR\s?0AA|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})$/D', $normalized);
+                }
+                return (bool) preg_match($rule['pattern'], $normalized);
+            }
+
+            if (class_exists('WC_Validation') && $code !== '') {
+                if (!WC_Validation::is_postcode($normalized, $code)) {
+                    return false;
+                }
+            }
+            return (bool) preg_match('/^[A-Z0-9][A-Z0-9\s-]{1,10}[A-Z0-9]$/D', $normalized);
+        }
+
+        public static function postcodeExampleForCountry(string $country = ''): string
+        {
+            $code = strtoupper(trim($country));
+            $rules = self::postcodeCountryRules();
+            if ($code !== '' && isset($rules[$code])) {
+                return $rules[$code]['example'];
+            }
+            return '10001';
+        }
+
+        public static function postcodeErrorMessage(string $country = ''): string
+        {
+            $example = self::postcodeExampleForCountry($country);
+            if (function_exists('oyiso_t_sprintf')) {
+                return oyiso_t_sprintf('Please enter a valid postcode, e.g. %s.', $example);
+            }
+            return sprintf('Please enter a valid postcode, e.g. %s.', $example);
+        }
+
+        // ------------------------------------------------------------------
+        // Classic & Blocks Checkout Processing (Address Split + Postcode + Phone)
+        // ------------------------------------------------------------------
+
         /**
          * @param array<string, mixed> $data
          * @return array<string, mixed>
          */
         public static function normalizeClassicPostedPhone(array $data): array
         {
-            if (!self::isPhoneValidationEnabled()) {
+            return self::normalizeClassicPostedData($data);
+        }
+
+        /**
+         * @param array<string, mixed> $data
+         * @return array<string, mixed>
+         */
+        public static function normalizeClassicPostedData(array $data): array
+        {
+            if (!self::isEnabled()) {
                 return $data;
             }
+            $splitAddress = self::isAddressSplitEnabled();
+            $validatePostcode = self::isPostcodeValidationEnabled();
+            $validatePhone = self::isPhoneValidationEnabled();
+            if (!$splitAddress && !$validatePostcode && !$validatePhone) {
+                return $data;
+            }
+
             foreach (['billing', 'shipping'] as $group) {
-                $raw = $data[$group . '_phone'] ?? '';
-                if (!is_scalar($raw)) {
-                    continue;
-                }
-                $trimmed = trim(sanitize_text_field((string) $raw));
-                if ($trimmed === '') {
-                    continue;
-                }
                 $country = is_scalar($data[$group . '_country'] ?? null) ? trim((string) $data[$group . '_country']) : '';
-                $data[$group . '_phone'] = self::normalizePhone($trimmed, $country);
+
+                if ($splitAddress) {
+                    $street = self::sanitizeSubmittedText($data[$group . '_address_1'] ?? '');
+                    $house = self::sanitizeSubmittedText($data[$group . '_oyiso_house_number'] ?? '');
+                    $data[$group . '_oyiso_street'] = $street;
+                    $data[$group . '_address_1'] = self::joinAddress($street, $house);
+                }
+
+                if ($validatePostcode) {
+                    $rawPostcode = is_scalar($data[$group . '_postcode'] ?? null) ? trim(sanitize_text_field((string) $data[$group . '_postcode'])) : '';
+                    $formattedPostcode = $rawPostcode !== '' ? self::normalizePostcode($rawPostcode, $country) : '';
+                    $data[$group . '_oyiso_postcode'] = $formattedPostcode;
+                    if ($formattedPostcode !== '') {
+                        $data[$group . '_postcode'] = $formattedPostcode;
+                    }
+                }
+
+                if ($validatePhone) {
+                    $rawPhone = is_scalar($data[$group . '_phone'] ?? null) ? trim(sanitize_text_field((string) $data[$group . '_phone'])) : '';
+                    if ($rawPhone !== '') {
+                        $data[$group . '_phone'] = self::normalizePhone($rawPhone, $country);
+                    }
+                }
             }
             return $data;
         }
@@ -1458,9 +1813,24 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
         /** @param array<string, mixed> $data */
         public static function validateClassicPhone(array $data, WP_Error $errors): void
         {
-            if (!self::isPhoneValidationEnabled()) {
+            self::validateClassicRules($data, $errors);
+        }
+
+        /** @param array<string, mixed> $data */
+        public static function validateClassicRules(array $data, WP_Error $errors): void
+        {
+            if (!self::isEnabled()) {
                 return;
             }
+            $splitAddress = self::isAddressSplitEnabled();
+            $validatePostcode = self::isPostcodeValidationEnabled();
+            $validatePhone = self::isPhoneValidationEnabled();
+            if (!$splitAddress && !$validatePostcode && !$validatePhone) {
+                return;
+            }
+
+            $rules = self::getCoreFieldRules();
+            $address1Required = ($rules['address_1']['mode'] ?? 'default') !== 'optional';
             $needsShipping = !empty($data['ship_to_different_address'])
                 && (!function_exists('WC') || !WC() || !WC()->cart || WC()->cart->needs_shipping_address());
 
@@ -1468,39 +1838,93 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 if ($group === 'shipping' && !$needsShipping) {
                     continue;
                 }
-                $raw = $data[$group . '_phone'] ?? '';
-                $phone = is_scalar($raw) ? trim(sanitize_text_field((string) $raw)) : '';
-                if ($phone === '') {
-                    continue;
-                }
                 $country = is_scalar($data[$group . '_country'] ?? null) ? trim((string) $data[$group . '_country']) : '';
-                if (!self::isValidPhone($phone, $country)) {
-                    $field = $group . '_phone';
-                    $code = $field . '_validation';
-                    $errors->remove($code);
-                    $errors->add($code, self::phoneErrorMessage($country), ['id' => $field]);
+
+                if ($splitAddress) {
+                    $street = self::sanitizeSubmittedText($data[$group . '_oyiso_street'] ?? '');
+                    $house = self::sanitizeSubmittedText($data[$group . '_oyiso_house_number'] ?? '');
+                    if ($address1Required && $street === '') {
+                        self::addFieldError(
+                            $errors,
+                            $group . '_address_1',
+                            function_exists('oyiso_t') ? oyiso_t('Please enter a street name.') : 'Please enter a street name.',
+                            true
+                        );
+                    }
+                    if ($address1Required && $house === '') {
+                        self::addFieldError(
+                            $errors,
+                            $group . '_oyiso_house_number',
+                            function_exists('oyiso_t') ? oyiso_t('House number is a required field.') : 'House number is a required field.',
+                            true
+                        );
+                    } elseif ($house !== '' && self::validateHouseNumber($house) instanceof WP_Error) {
+                        self::addFieldError(
+                            $errors,
+                            $group . '_oyiso_house_number',
+                            function_exists('oyiso_t') ? oyiso_t('Please enter a valid house number, e.g. 11 or 11A.') : 'Please enter a valid house number, e.g. 11 or 11A.'
+                        );
+                    }
+                }
+
+                if ($validatePostcode) {
+                    $rawPostcode = $data[$group . '_oyiso_postcode'] ?? $data[$group . '_postcode'] ?? '';
+                    $postcode = is_scalar($rawPostcode) ? trim(sanitize_text_field((string) $rawPostcode)) : '';
+                    if ($postcode !== '' && !self::isValidPostcode($postcode, $country)) {
+                        self::addFieldError($errors, $group . '_postcode', self::postcodeErrorMessage($country));
+                    }
+                }
+
+                if ($validatePhone) {
+                    $rawPhone = $data[$group . '_phone'] ?? '';
+                    $phone = is_scalar($rawPhone) ? trim(sanitize_text_field((string) $rawPhone)) : '';
+                    if ($phone !== '' && !self::isValidPhone($phone, $country)) {
+                        self::addFieldError($errors, $group . '_phone', self::phoneErrorMessage($country));
+                    }
                 }
             }
         }
 
-        /** @param WP_REST_Request<array<string, mixed>> $request */
-        public static function handleStoreCustomerPhone(WC_Customer $customer, WP_REST_Request $request): void
+        private static function addFieldError(WP_Error $errors, string $field, string $message, bool $required = false): void
         {
-            self::handleStorePhone($customer, $request, false);
+            $code = $field . ($required ? '_required' : '_validation');
+            if ($required) {
+                $errors->remove($field . '_validation');
+                if ($errors->get_error_messages($code) !== []) {
+                    return;
+                }
+            }
+            $errors->remove($code);
+            $errors->add($code, $message, ['id' => $field]);
         }
 
         /** @param WP_REST_Request<array<string, mixed>> $request */
-        public static function handleStoreOrderPhone(WC_Order $order, WP_REST_Request $request): void
+        public static function handleStoreCustomer(WC_Customer $customer, WP_REST_Request $request): void
         {
-            self::handleStorePhone($order, $request, true);
+            self::handleStoreRequest($customer, $request, false);
         }
 
         /** @param WP_REST_Request<array<string, mixed>> $request */
-        private static function handleStorePhone(WC_Order|WC_Customer $object, WP_REST_Request $request, bool $validateOnCheckout): void
+        public static function handleStoreOrder(WC_Order $order, WP_REST_Request $request): void
         {
-            if (!self::isPhoneValidationEnabled()) {
+            self::handleStoreRequest($order, $request, true);
+        }
+
+        /** @param WP_REST_Request<array<string, mixed>> $request */
+        private static function handleStoreRequest(WC_Order|WC_Customer $object, WP_REST_Request $request, bool $validateOnCheckout): void
+        {
+            if (!self::isEnabled()) {
                 return;
             }
+            $splitAddress = self::isAddressSplitEnabled();
+            $validatePostcode = self::isPostcodeValidationEnabled();
+            $validatePhone = self::isPhoneValidationEnabled();
+            if (!$splitAddress && !$validatePostcode && !$validatePhone) {
+                return;
+            }
+
+            $rules = self::getCoreFieldRules();
+            $address1Required = ($rules['address_1']['mode'] ?? 'default') !== 'optional';
             $groups = ['billing', 'shipping'];
             $isCheckoutPost = $request->get_method() === 'POST' && str_ends_with($request->get_route(), '/checkout');
             if ($isCheckoutPost && function_exists('WC') && WC() && WC()->cart && !WC()->cart->needs_shipping()) {
@@ -1514,18 +1938,38 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     if (!is_array($address)) {
                         continue;
                     }
-                    $phone = is_scalar($address['phone'] ?? null) ? trim(sanitize_text_field((string) $address['phone'])) : '';
-                    if ($phone === '') {
-                        continue;
-                    }
                     $country = is_scalar($address['country'] ?? null) ? trim((string) $address['country']) : '';
-                    if (!self::isValidPhone($phone, $country)) {
-                        $messages[] = self::phoneErrorMessage($country);
+
+                    if ($splitAddress) {
+                        $street = self::sanitizeSubmittedText($address[self::STREET_FIELD] ?? '');
+                        $house = self::sanitizeSubmittedText($address[self::HOUSE_FIELD] ?? '');
+                        if ($address1Required && $street === '') {
+                            $messages[] = function_exists('oyiso_t') ? oyiso_t('Please enter a street name.') : 'Please enter a street name.';
+                        }
+                        if ($address1Required && $house === '') {
+                            $messages[] = function_exists('oyiso_t') ? oyiso_t('House number is a required field.') : 'House number is a required field.';
+                        } elseif ($house !== '' && self::validateHouseNumber($house) instanceof WP_Error) {
+                            $messages[] = function_exists('oyiso_t') ? oyiso_t('Please enter a valid house number, e.g. 11 or 11A.') : 'Please enter a valid house number, e.g. 11 or 11A.';
+                        }
+                    }
+
+                    if ($validatePostcode) {
+                        $postcode = is_scalar($address['postcode'] ?? null) ? trim(sanitize_text_field((string) $address['postcode'])) : '';
+                        if ($postcode !== '' && !self::isValidPostcode($postcode, $country)) {
+                            $messages[] = self::postcodeErrorMessage($country);
+                        }
+                    }
+
+                    if ($validatePhone) {
+                        $phone = is_scalar($address['phone'] ?? null) ? trim(sanitize_text_field((string) $address['phone'])) : '';
+                        if ($phone !== '' && !self::isValidPhone($phone, $country)) {
+                            $messages[] = self::phoneErrorMessage($country);
+                        }
                     }
                 }
                 if ($messages !== []) {
                     throw new Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
-                        'oyiso_invalid_phone',
+                        'oyiso_checkout_validation_error',
                         implode(' ', array_unique($messages)),
                         400
                     );
@@ -1534,17 +1978,40 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
             foreach ($groups as $group) {
                 $address = $request->get_param($group . '_address');
-                if (!is_array($address) || !isset($address['phone']) || !is_scalar($address['phone'])) {
-                    continue;
-                }
-                $phone = trim(sanitize_text_field((string) $address['phone']));
-                if ($phone === '') {
+                if (!is_array($address)) {
                     continue;
                 }
                 $country = is_scalar($address['country'] ?? null) ? trim((string) $address['country']) : '';
-                $setter = 'set_' . $group . '_phone';
-                if (method_exists($object, $setter)) {
-                    $object->$setter(self::normalizePhone($phone, $country));
+
+                if ($splitAddress && (array_key_exists(self::STREET_FIELD, $address) || array_key_exists(self::HOUSE_FIELD, $address))) {
+                    $street = self::sanitizeSubmittedText($address[self::STREET_FIELD] ?? '');
+                    $house = self::sanitizeSubmittedText($address[self::HOUSE_FIELD] ?? '');
+                    $setter = 'set_' . $group . '_address_1';
+                    if (method_exists($object, $setter)) {
+                        $object->$setter(self::joinAddress($street, $house));
+                    }
+                    $object->update_meta_data('_wc_' . $group . '/' . self::STREET_FIELD, $street);
+                    $object->update_meta_data('_wc_' . $group . '/' . self::HOUSE_FIELD, $house);
+                }
+
+                if ($validatePostcode && isset($address['postcode']) && is_scalar($address['postcode'])) {
+                    $postcode = trim(sanitize_text_field((string) $address['postcode']));
+                    if ($postcode !== '') {
+                        $setter = 'set_' . $group . '_postcode';
+                        if (method_exists($object, $setter)) {
+                            $object->$setter(self::normalizePostcode($postcode, $country));
+                        }
+                    }
+                }
+
+                if ($validatePhone && isset($address['phone']) && is_scalar($address['phone'])) {
+                    $phone = trim(sanitize_text_field((string) $address['phone']));
+                    if ($phone !== '') {
+                        $setter = 'set_' . $group . '_phone';
+                        if (method_exists($object, $setter)) {
+                            $object->$setter(self::normalizePhone($phone, $country));
+                        }
+                    }
                 }
             }
         }
@@ -1556,6 +2023,8 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             }
 
             $isBlocks = function_exists('has_block') && has_block('woocommerce/checkout');
+            $splitAddress = self::isAddressSplitEnabled();
+            $postcodeValidation = self::isPostcodeValidationEnabled();
             $phoneValidation = self::isPhoneValidationEnabled();
             $rules = self::getCoreFieldRules();
             $noteRule = $rules['order_comments'] ?? null;
@@ -1566,8 +2035,20 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 ? (string) ($noteRule['placeholder'] ?? '')
                 : '';
 
-            if (!$phoneValidation && $noteLabel === '' && $notePlaceholder === '') {
+            if (!$splitAddress && !$postcodeValidation && !$phoneValidation && $noteLabel === '' && $notePlaceholder === '') {
                 return;
+            }
+
+            if ($splitAddress) {
+                $cssPath = __DIR__ . '/assets/checkout-form.css';
+                if (is_readable($cssPath)) {
+                    wp_enqueue_style(
+                        'oyiso-checkout-form',
+                        plugins_url('assets/checkout-form.css', __FILE__),
+                        [],
+                        (string) filemtime($cssPath)
+                    );
+                }
             }
 
             $scriptPath = __DIR__ . '/assets/checkout-form.js';
@@ -1589,10 +2070,10 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 true
             );
 
-            $compactRules = [];
+            $compactPhoneRules = [];
             if ($phoneValidation) {
                 foreach (self::phoneCountryRules() as $code => $entry) {
-                    $compactRules[$code] = [
+                    $compactPhoneRules[$code] = [
                         'd' => $entry['dial'],
                         't' => $entry['trunk'],
                         'min' => $entry['min'],
@@ -1602,13 +2083,33 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 }
             }
 
+            $compactPostcodeRules = [];
+            if ($postcodeValidation) {
+                foreach (self::postcodeCountryRules() as $code => $entry) {
+                    $compactPostcodeRules[$code] = [
+                        'f' => $entry['format'],
+                        'p' => $entry['pattern'] === 'GB' ? 'GB' : (preg_replace('/^\/|\/D$/', '', $entry['pattern']) ?? $entry['pattern']),
+                        'ex' => $entry['example'],
+                    ];
+                }
+            }
+
             wp_localize_script($handle, 'oyisoCheckoutForm', [
+                'addressSplit' => $splitAddress,
+                'streetFieldKey' => self::STREET_FIELD,
+                'houseFieldKey' => self::HOUSE_FIELD,
                 'phoneValidation' => $phoneValidation,
-                'phoneRules' => $compactRules,
+                'phoneRules' => $compactPhoneRules,
                 'phoneErrorTemplate' => function_exists('oyiso_t')
                     ? oyiso_t('Please enter a valid phone number with country code, e.g. %s.')
                     : 'Please enter a valid phone number with country code, e.g. %s.',
                 'defaultPhoneExample' => '+1 555 234 5678',
+                'postcodeValidation' => $postcodeValidation,
+                'postcodeRules' => $compactPostcodeRules,
+                'postcodeErrorTemplate' => function_exists('oyiso_t')
+                    ? oyiso_t('Please enter a valid postcode, e.g. %s.')
+                    : 'Please enter a valid postcode, e.g. %s.',
+                'defaultPostcodeExample' => '10001',
                 'orderNoteLabel' => $noteLabel,
                 'orderNotePlaceholder' => $notePlaceholder,
             ]);
