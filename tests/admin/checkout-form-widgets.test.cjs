@@ -190,8 +190,9 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     const validateBtn = document.querySelector('[aria-label="切换联系电话格式校验"]');
     assert.ok(validateBtn, 'phone row should render 格式校验 button');
     assert.equal(validateBtn.getAttribute('aria-pressed'), 'false');
-    const phoneFormatPanel = document.querySelector('.oyiso-cf-phone-format-panel');
-    assert.ok(phoneFormatPanel, 'phone row should mount animated 号码格式 Collapsible panel');
+    const phoneFormatPanels = document.querySelectorAll('.oyiso-cf-phone-format-panel');
+    assert.equal(phoneFormatPanels.length, 1, 'phone row should mount exactly one 号码格式 Collapsible panel');
+    const phoneFormatPanel = phoneFormatPanels[0];
     assert.equal(phoneFormatPanel.hidden, true, 'phone format panel starts hidden when validation is off');
     validateBtn.click();
     await flush();

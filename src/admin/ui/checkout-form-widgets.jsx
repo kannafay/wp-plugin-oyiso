@@ -623,30 +623,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     <code className="oyiso-cf-key-chip">{def.key}</code>
                                 </div>
                                 <div className="oyiso-cf-core-controls">
-                                    {def.supportsPhoneFormat ? (
-                                <Collapsible.Root open={hasFormatValidation}>
-                                    <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-phone-format-panel" keepMounted>
-                                        <div className="oyiso-settings-collapsible-clip">
-                                            <div className="oyiso-cf-split-scope">
-                                                <div className="oyiso-cf-split-scope-head">
-                                                    <span className="oyiso-cf-split-scope-label">号码格式</span>
-                                                    <SettingsSegmentedControl
-                                                        size="sm"
-                                                        ariaLabel="手机号校验与输出格式"
-                                                        value={phoneFormat}
-                                                        onValueChange={nextFormat => updateField(def.key, { phone_format: nextFormat })}
-                                                        items={[
-                                                            { value: 'international', label: '国际格式' },
-                                                            { value: 'local', label: '本地格式' },
-                                                        ]}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </Collapsible.Panel>
-                                </Collapsible.Root>
-                            ) : null}
-                            {def.supportsSplitHouseNumber ? (
+                                    {def.supportsSplitHouseNumber ? (
                                         <SettingsTooltip content="拆分为「街道」与「门牌号」两个输入框，提交时自动合并回标准街道地址">
                                             <button
                                                 type="button"
