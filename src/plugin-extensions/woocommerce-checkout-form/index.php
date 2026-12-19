@@ -498,8 +498,18 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             if (!self::isEnabled($options)) {
                 return false;
             }
-            return self::getCoreFieldRules($options) !== []
-                || self::getActiveCustomFields($options) !== [];
+            foreach (self::getCoreFieldRules($options) as $rule) {
+                if (
+                    ($rule['mode'] ?? 'default') !== 'default'
+                    || ($rule['label'] ?? '') !== ''
+                    || ($rule['placeholder'] ?? '') !== ''
+                    || !empty($rule['validate_format'])
+                    || !empty($rule['split_house_number'])
+                ) {
+                    return true;
+                }
+            }
+            return self::getActiveCustomFields($options) !== [];
         }
 
         /**
@@ -570,11 +580,18 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 $supportsSplit = !empty($def['supportsSplitHouseNumber']);
                 $splitHouseNumber = $supportsSplit
                     && self::isTruthy($raw['split_house_number'] ?? false);
-                $splitCountries = ($supportsSplit && $splitHouseNumber)
+                $splitCountries = $supportsSplit
                     ? self::sanitizeSplitCountries($raw['split_countries'] ?? [])
                     : [];
 
-                if ($mode === 'default' && $label === '' && $placeholder === '' && !$validateFormat && !$splitHouseNumber) {
+                if (
+                    $mode === 'default'
+                    && $label === ''
+                    && $placeholder === ''
+                    && !$validateFormat
+                    && !$splitHouseNumber
+                    && $splitCountries === []
+                ) {
                     continue;
                 }
                 $entry = [
@@ -585,8 +602,10 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 if ($supportsValidation && $validateFormat) {
                     $entry['validate_format'] = true;
                 }
-                if ($supportsSplit && $splitHouseNumber) {
-                    $entry['split_house_number'] = true;
+                if ($supportsSplit) {
+                    if ($splitHouseNumber) {
+                        $entry['split_house_number'] = true;
+                    }
                     if ($splitCountries !== []) {
                         $entry['split_countries'] = $splitCountries;
                     }

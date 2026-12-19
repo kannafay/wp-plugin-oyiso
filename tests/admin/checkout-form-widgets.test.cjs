@@ -236,15 +236,24 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, true);
     assert.equal(JSON.parse(coreInput.value).address_1.split_countries, undefined, 'default scope (全部国家) omits split_countries');
 
-    // Switch scope to 仅指定国家 and verify country combobox mounts cleanly
+    // Switch scope to 仅指定国家, verify persistence across toggling 拆分门牌号 off & back on
     const scopeGroup = document.querySelector('[aria-label="门牌号拆分生效国家范围"]');
     assert.ok(scopeGroup, 'split scope segmented control should render inside address_1 row');
     const selectedScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '仅指定国家');
     assert.ok(selectedScopeBtn);
     selectedScopeBtn.click();
     await flush();
-    const countryInput = document.querySelector('[aria-label="选择拆分门牌号的生效国家"]');
-    assert.ok(countryInput, 'selecting 仅指定国家 should render searchable country combobox');
+    assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), 'selecting 仅指定国家 should render searchable country combobox');
+
+    // Toggle 拆分门牌号 OFF then ON -> scope mode ("仅指定国家") must be preserved!
+    splitBtn.click();
+    await flush();
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'false');
+    splitBtn.click();
+    await flush();
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), 're-enabling 拆分门牌号 must retain 仅指定国家 mode');
+
     const allScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '全部国家');
     allScopeBtn.click();
     await flush();
@@ -271,6 +280,54 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     revertBtn.click();
     await flush();
     assert.equal(coreInput.value, '{}');
+});
+
+test('CheckoutFormCoreFieldsWidget preserves split_countries across split toggle off/on and scope switches', async t => {
+    const { document } = mountCheckoutFormSettings(t, {
+        coreValue: {
+            address_1: {
+                mode: 'default',
+                label: '',
+                placeholder: '',
+                split_house_number: true,
+                split_countries: ['PL', 'DE'],
+            },
+        },
+    });
+    await flush();
+
+    const coreInput = document.querySelector('input[name="oyiso[oyiso_wc_checkout_form_core_fields]"]');
+    const splitBtn = document.querySelector('[aria-label="切换街道地址拆分门牌号"]');
+    const summaryBadge = document.querySelector('.oyiso-cf-summary-badge');
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
+    assert.match(summaryBadge.textContent, /已自定义 1 项/);
+
+    // Turn off 拆分门牌号 -> retains split_countries, shows default summary badge
+    splitBtn.click();
+    await flush();
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
+    assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, undefined);
+    assert.match(summaryBadge.textContent, /全部沿用 WooCommerce 默认/);
+
+    // Turn back on -> PL & DE and 仅指定国家 are still selected
+    splitBtn.click();
+    await flush();
+    assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
+    assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'));
+
+    // Switch 仅指定国家 -> 全部国家 -> 仅指定国家 restores remembered countries
+    const scopeGroup = document.querySelector('[aria-label="门牌号拆分生效国家范围"]');
+    const allBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '全部国家');
+    const selectedBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '仅指定国家');
+    allBtn.click();
+    await flush();
+    assert.equal(JSON.parse(coreInput.value).address_1.split_countries, undefined);
+    selectedBtn.click();
+    await flush();
+    assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
 });
 
 test('CheckoutFormCustomFieldsWidget adds quick templates, reorders, deletes, and serializes options', async t => {

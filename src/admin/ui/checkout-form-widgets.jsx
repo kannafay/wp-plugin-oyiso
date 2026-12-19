@@ -162,8 +162,15 @@ function normalizeCoreRules(raw, definitions) {
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
-        const splitCountries = supportsSplit && splitHouseNumber ? normalizeSplitCountries(entry.split_countries) : [];
-        if (mode === 'default' && !label.trim() && !placeholder.trim() && !validateFormat && !splitHouseNumber) continue;
+        const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
+        if (
+            mode === 'default'
+            && !label.trim()
+            && !placeholder.trim()
+            && !validateFormat
+            && !splitHouseNumber
+            && splitCountries.length === 0
+        ) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation) item.validate_format = validateFormat;
         if (supportsSplit) {
@@ -187,14 +194,23 @@ function serializeCoreRules(rules, definitions) {
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
-        const splitCountries = supportsSplit && splitHouseNumber ? normalizeSplitCountries(entry.split_countries) : [];
-        if (mode === 'default' && !label && !placeholder && !validateFormat && !splitHouseNumber) continue;
+        const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
+        if (
+            mode === 'default'
+            && !label
+            && !placeholder
+            && !validateFormat
+            && !splitHouseNumber
+            && splitCountries.length === 0
+        ) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation && validateFormat) {
             item.validate_format = true;
         }
-        if (supportsSplit && splitHouseNumber) {
-            item.split_house_number = true;
+        if (supportsSplit) {
+            if (splitHouseNumber) {
+                item.split_house_number = true;
+            }
             if (splitCountries.length > 0) {
                 item.split_countries = splitCountries;
             }
@@ -390,6 +406,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         }
         return modes;
     });
+    const rememberedCountriesRef = useRef({});
     const [expandedKeys, setExpandedKeys] = useState(() => {
         const initial = normalizeCoreRules(field.value, definitions);
         const open = {};
@@ -406,15 +423,28 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         setRules(next);
         const open = {};
         const modes = {};
+        const remembered = {};
         for (const [k, v] of Object.entries(next)) {
             if (v.label || v.placeholder) open[k] = true;
-            if (Array.isArray(v.split_countries) && v.split_countries.length > 0) modes[k] = 'selected';
+            if (Array.isArray(v.split_countries) && v.split_countries.length > 0) {
+                modes[k] = 'selected';
+                remembered[k] = v.split_countries;
+            }
         }
+        rememberedCountriesRef.current = remembered;
         setExpandedKeys(open);
         setSplitScopeModes(modes);
     }, [revertEpoch, field.value, definitions]);
 
-    const customizedCount = Object.keys(rules).length;
+    const customizedCount = useMemo(() => definitions.reduce((count, def) => {
+        const entry = rules[def.key];
+        if (!entry) return count;
+        const isHidden = entry.mode === 'hidden';
+        const hasCopy = Boolean((entry.label || '').trim() || (entry.placeholder || '').trim());
+        const hasValidation = Boolean(def.supportsFormatValidation && !isHidden && entry.validate_format);
+        const hasSplit = Boolean(def.supportsSplitHouseNumber && entry.split_house_number);
+        return entry.mode !== 'default' || hasCopy || hasValidation || hasSplit ? count + 1 : count;
+    }, 0), [definitions, rules]);
 
     function commit(nextRules) {
         setRules(nextRules);
@@ -441,11 +471,15 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         if (!supportsValidation || updated.mode === 'hidden') {
             updated.validate_format = false;
         }
-        if (!supportsSplit || !updated.split_house_number) {
+        if (!supportsSplit) {
             updated.split_house_number = false;
             updated.split_countries = [];
         } else {
+            updated.split_house_number = Boolean(updated.split_house_number);
             updated.split_countries = normalizeSplitCountries(updated.split_countries);
+            if (updated.split_countries.length > 0) {
+                rememberedCountriesRef.current[key] = updated.split_countries;
+            }
         }
         const next = { ...rules };
         if (
@@ -454,6 +488,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             && !updated.placeholder.trim()
             && !updated.validate_format
             && !updated.split_house_number
+            && updated.split_countries.length === 0
         ) {
             delete next[key];
         } else {
@@ -462,16 +497,22 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         if (updated.mode === 'hidden') {
             setExpandedKeys(prev => (prev[key] ? { ...prev, [key]: false } : prev));
         }
-        if (!updated.split_house_number) {
-            setSplitScopeModes(prev => (prev[key] ? { ...prev, [key]: 'all' } : prev));
-        }
         commit(next);
     }
 
     function changeSplitScopeMode(key, nextMode) {
         setSplitScopeModes(prev => ({ ...prev, [key]: nextMode }));
         if (nextMode === 'all') {
+            const currentCountries = rules[key]?.split_countries || [];
+            if (currentCountries.length > 0) {
+                rememberedCountriesRef.current[key] = currentCountries;
+            }
             updateField(key, { split_countries: [] });
+        } else if (nextMode === 'selected') {
+            const cached = rememberedCountriesRef.current[key] || [];
+            if (cached.length > 0 && !(rules[key]?.split_countries?.length)) {
+                updateField(key, { split_countries: cached });
+            }
         }
         inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
     }
@@ -482,6 +523,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     }
 
     function resetAll() {
+        rememberedCountriesRef.current = {};
         setExpandedKeys({});
         setSplitScopeModes({});
         commit({});

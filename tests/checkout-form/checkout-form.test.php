@@ -217,6 +217,14 @@ try {
     $check(Oyiso_WC_Checkout_Form::isAddressSplitForCountry('PL') && Oyiso_WC_Checkout_Form::isAddressSplitForCountry('DE'), 'Country-scoped split must match PL and DE.');
     $check(!Oyiso_WC_Checkout_Form::isAddressSplitForCountry('AU') && !Oyiso_WC_Checkout_Form::isAddressSplitForCountry('US'), 'Country-scoped split must not match AU or US.');
 
+    // Turning split_house_number off must disable runtime splitting & active customization while retaining split_countries
+    $retainedSplit = Oyiso_WC_Checkout_Form::sanitizeCoreFields([
+        'address_1' => ['mode' => 'default', 'label' => '', 'placeholder' => '', 'split_house_number' => false, 'split_countries' => ['PL', 'DE']],
+    ]);
+    $check(($retainedSplit['address_1']['split_countries'] ?? []) === ['PL', 'DE'] && empty($retainedSplit['address_1']['split_house_number']), 'Disabling split_house_number must retain saved split_countries.');
+    $inactiveOpts = ['oyiso_wc_checkout_form_enabled' => true, 'oyiso_wc_checkout_form_core_fields' => $retainedSplit];
+    $check(!Oyiso_WC_Checkout_Form::isAddressSplitEnabled($inactiveOpts) && !Oyiso_WC_Checkout_Form::hasActiveCustomization($inactiveOpts), 'Retained split_countries alone must stay inactive when split_house_number is off.');
+
     $scopedLocales = apply_filters('woocommerce_get_country_locale', ['US' => [], 'PL' => []]);
     $check(($scopedLocales['PL']['address_1']['label'] ?? '') === 'Street', 'PL must receive Street label when in split_countries.');
     $check(!isset($scopedLocales['US']['address_1']['label']), 'US must keep default WC Street address label when outside split_countries.');
