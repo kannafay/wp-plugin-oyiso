@@ -507,6 +507,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
     });
     prompt.addEventListener('input', () => resize());
     window.addEventListener('resize', () => resize());
+    panel.addEventListener('oyiso-agent-layout-sync', () => resize());
     if (window.ResizeObserver) {
         new ResizeObserver(() => {
             const rect = area.getBoundingClientRect();

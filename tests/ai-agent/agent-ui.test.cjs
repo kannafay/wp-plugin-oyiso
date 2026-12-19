@@ -4995,3 +4995,41 @@ test('sending a message preserves user/response nodes and reserves action bar sp
     assert.equal(savedUser.querySelector('.oyiso-agent-message-actions.is-placeholder'), null);
     assert.equal(savedUser.querySelectorAll('[data-agent-message-action]').length, 2, 'copy & edit actions appear in place');
 });
+
+test('panel open, close, layout switches, and reset do not dispatch synthetic window resize events', async t => {
+    const f = fixture(t, undefined, {}, geometry, { globalOnly: true });
+    await settle();
+    let windowResizes = 0;
+    f.window.addEventListener('resize', () => { windowResizes += 1; });
+
+    f.$('[data-agent-close]').click();
+    await settle();
+    f.$('#oyiso-agent-launcher').click();
+    await settle();
+    await chooseLayout(f, 'left');
+    await chooseLayout(f, 'right');
+    await chooseLayout(f, 'floating');
+    f.$('[data-agent-fullscreen-toggle]').click();
+    await settle();
+    f.$('[data-agent-fullscreen-toggle]').click();
+    await settle();
+    openSettings(f);
+    f.$('[data-agent-reset]').click();
+    await settle();
+
+    assert.equal(windowResizes, 0, 'internal panel layout sync must not fire synthetic window resize events');
+});
+
+test('sheet/fullscreen scroll-lock avoids body overflow:hidden and markdown tables disable nested vertical scroll', () => {
+    const css = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(css, /(^|[\s,}])body\.oyiso-agent-(sheet|fullscreen)-open[^{]*\{[^}]*overflow:\s*hidden/m);
+    assert.match(css, /html:has\(body\.oyiso-agent-sheet-open\),\s*html:has\(body\.oyiso-agent-fullscreen-open\)\s*\{\s*overflow:\s*hidden;/);
+    assert.match(css, /body\.oyiso-agent-sheet-open,\s*body\.oyiso-agent-fullscreen-open\s*\{[^}]*overflow:\s*visible;/);
+    const tableRule = css.match(/\.oyiso-agent-markdown-table\s*\{[^}]+\}/)?.[0] || '';
+    assert.ok(tableRule, 'markdown table wrapper rule exists');
+    assert.doesNotMatch(tableRule, /max-height:/);
+    assert.match(tableRule, /overflow-x:\s*auto/);
+    assert.match(tableRule, /overflow-y:\s*hidden/);
+    const thRule = css.match(/\.oyiso-agent-message-content th\s*\{[^}]+\}/)?.[0] || '';
+    assert.doesNotMatch(thRule, /position:\s*sticky/);
+});

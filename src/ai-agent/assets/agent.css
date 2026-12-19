@@ -1214,7 +1214,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     font-size: 12.5px;
     line-height: 1.65;
 }
-.oyiso-agent-markdown-table { max-width: 100%; max-height: 440px; overflow: auto; border: 1px solid var(--oyiso-border); border-radius: var(--oyiso-radius-md); background: var(--oyiso-bg); }
+.oyiso-agent-markdown-table { max-width: 100%; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--oyiso-border); border-radius: var(--oyiso-radius-md); background: var(--oyiso-bg); }
 .oyiso-agent-message-content table { width: 100%; border-collapse: collapse; font-size: 13px; overflow-wrap: break-word; }
 .oyiso-agent-message-content :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--oyiso-row-border); border-right: 1px solid var(--oyiso-row-border); text-align: left; vertical-align: top; }
 .oyiso-agent-message-content td { min-width: 72px; }
@@ -1223,7 +1223,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-message-content tbody tr:last-child td { border-bottom: 0; }
 .oyiso-agent-message-content tbody tr { transition: background-color 120ms ease; }
 .oyiso-agent-message-content tbody tr:hover td { background: #f9fbfe; }
-.oyiso-agent-message-content th { position: sticky; top: 0; z-index: 1; background: var(--oyiso-sidebar); color: var(--oyiso-sidebar-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.oyiso-agent-message-content th { background: var(--oyiso-sidebar); color: var(--oyiso-sidebar-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .oyiso-agent-message-content hr { margin: 14px 0; border: 0; border-top: 1px solid var(--oyiso-border); }
 .oyiso-agent-response-status { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: inherit; font-size: inherit; font-weight: 500; }
 .oyiso-agent-response-dot {
@@ -2943,11 +2943,15 @@ body.oyiso-agent-sheet-mode .oyiso-agent-layout-grid {
     display: none;
 }
 html:has(body.oyiso-agent-sheet-open),
-body.oyiso-agent-sheet-open,
-html:has(body.oyiso-agent-fullscreen-open),
-body.oyiso-agent-fullscreen-open {
+html:has(body.oyiso-agent-fullscreen-open) {
     overflow: hidden;
     overscroll-behavior: none;
+}
+body.oyiso-agent-sheet-open,
+body.oyiso-agent-fullscreen-open {
+    /* WordPress <=782px sets body { height: 100%; overflow-x: hidden; }, which clips
+       #wpwrap and clamps html.scrollTop to 0 as soon as html becomes overflow: hidden. */
+    overflow: visible;
 }
 
 @media (max-width: 782px) {

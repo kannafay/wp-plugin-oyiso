@@ -507,7 +507,7 @@
             }
         }
         if (active.target.hasPointerCapture?.(active.id)) active.target.releasePointerCapture(active.id);
-        if (active.type !== 'history') window.dispatchEvent(new Event('resize'));
+        if (active.type !== 'history' && (active.moved || cancelled)) panel.dispatchEvent(new Event('oyiso-agent-layout-sync'));
     }
 
     document.addEventListener('pointermove', event => {
@@ -611,7 +611,7 @@
             resizeWindow(rect, edge, horizontal ? delta : 0, horizontal ? 0 : delta);
             save(':window', JSON.stringify(windowState));
         }
-        window.dispatchEvent(new Event('resize'));
+        panel.dispatchEvent(new Event('oyiso-agent-layout-sync'));
     }));
     heading.addEventListener('keydown', event => {
         const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -621,7 +621,7 @@
         const step = event.shiftKey ? 40 : 10;
         moveWindow(applyGeometry(), delta[0] * step, delta[1] * step);
         save(':window', JSON.stringify(windowState));
-        window.dispatchEvent(new Event('resize'));
+        panel.dispatchEvent(new Event('oyiso-agent-layout-sync'));
     });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || !gesture) return;
@@ -643,6 +643,7 @@
     }
     window.addEventListener('resize', sync);
     panel.addEventListener('oyiso-agent-launcher-visibility', sync);
+    panel.addEventListener('oyiso-agent-layout-sync', sync);
     if (window.ResizeObserver) new ResizeObserver(() => { if (!gesture && !panel.hidden) applyGeometry(); }).observe(heading);
     if (panelHistory) {
         panelHistory.addEventListener('pointerdown', event => {
@@ -683,7 +684,7 @@
         windowState = null;
         historyWidth = null;
         try { localStorage.removeItem(key + ':width'); localStorage.removeItem(key + ':window'); localStorage.removeItem(key + ':history-width'); } catch { /* Storage is optional. */ }
-        window.dispatchEvent(new Event('resize'));
+        panel.dispatchEvent(new Event('oyiso-agent-layout-sync'));
     });
     sync();
 })();

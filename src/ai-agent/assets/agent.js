@@ -166,8 +166,13 @@
         const width = `${Math.max(0, scroll.offsetWidth - scroll.clientWidth)}px`;
         if (panel.style.getPropertyValue('--oyiso-agent-scrollbar') !== width) panel.style.setProperty('--oyiso-agent-scrollbar', width);
     }
+    function syncLayout() {
+        panel.dispatchEvent(new Event('oyiso-agent-layout-sync'));
+    }
     window.addEventListener('resize', alignContent);
     window.addEventListener('resize', updateLayoutControls);
+    panel.addEventListener('oyiso-agent-layout-sync', alignContent);
+    panel.addEventListener('oyiso-agent-layout-sync', updateLayoutControls);
     if (window.ResizeObserver) new ResizeObserver(alignContent).observe(scroll);
 
     function syncModelSelection() {
@@ -287,7 +292,7 @@
         cancelFullscreenMotion?.();
         cancelFullscreenMotion = undefined;
         panel.classList.remove('is-fullscreen-transitioning');
-        if (syncGeometry) window.dispatchEvent(new Event('resize'));
+        if (syncGeometry) syncLayout();
     }
 
     function finishPanelMotion() {
@@ -304,7 +309,7 @@
             sheetBackdrop.hidden = !(panelOpen && panel.hasAttribute('data-agent-sheet'));
         }
         panel.hidden = !panelOpen;
-        window.dispatchEvent(new Event('resize'));
+        syncLayout();
     }
 
     function setPanel(open, focus = true, animate = true, motionOptions = null) {
@@ -367,7 +372,7 @@
                 : 250;
             const timeout = setTimeout(finishPanelMotion, fallbackMs);
             cancelPanelMotion = () => { clearTimeout(timeout); panel.removeEventListener('transitionend', ended); };
-            window.dispatchEvent(new Event('resize'));
+            syncLayout();
         } else {
             finishPanelMotion();
         }
@@ -420,7 +425,7 @@
         document.body.classList.toggle('oyiso-agent-floating', floating);
         store(':layout', floating ? 'floating' : 'docked');
         updateLayoutControls();
-        window.dispatchEvent(new Event('resize'));
+        syncLayout();
     }
 
     function setSide(left) {
@@ -430,7 +435,7 @@
         document.body.classList.toggle('oyiso-agent-dock-left', left);
         store(':side', left ? 'left' : 'right');
         updateLayoutControls();
-        window.dispatchEvent(new Event('resize'));
+        syncLayout();
     }
 
     function setFullscreen(open, animate = true) {
@@ -448,7 +453,7 @@
         shell.update({ fullscreen: open });
         store(':fullscreen', open ? '1' : '0');
         updateLayoutControls();
-        window.dispatchEvent(new Event('resize'));
+        syncLayout();
         if (!canAnimate) return;
         const targetRect = panel.getBoundingClientRect();
         if (!(targetRect.width > 0 && targetRect.height > 0)) return;
@@ -1478,6 +1483,9 @@
         if (event.target !== sheetBackdrop || !panelOpen) return;
         setPanel(false);
     });
+    sheetBackdrop?.addEventListener('wheel', event => {
+        if (panelOpen) event.preventDefault();
+    }, { passive: false });
     panel.addEventListener('oyiso-agent-sheet-dismiss', event => {
         if (!panelOpen) return;
         setPanel(false, true, true, event.detail || { fromDrag: true });
@@ -1488,7 +1496,9 @@
         if (cancelFullscreenMotion) finishFullscreenMotion(false);
         shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false });
     });
-    window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false }));
+    const closeTransientMenus = () => shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false });
+    window.addEventListener('resize', closeTransientMenus);
+    panel.addEventListener('oyiso-agent-layout-sync', closeTransientMenus);
     document.addEventListener('keydown', event => {
         const { settingsOpen, launcherMenuOpen, modelMenuOpen } = shell.getSnapshot();
         if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen || dialogs?.anyOpen()) return;
