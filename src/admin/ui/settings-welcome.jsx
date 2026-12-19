@@ -351,7 +351,7 @@ function buildCapabilities(menu) {
     return list;
 }
 
-function readInitialSelection(items, current, completed, defaultPresetKeys) {
+function readInitialSelection(items, current, shouldApplyPreset, defaultPresetKeys) {
     const base = {};
     const partial = {};
     for (const item of items) {
@@ -359,7 +359,7 @@ function readInitialSelection(items, current, completed, defaultPresetKeys) {
         base[item.key] = state.on;
         partial[item.key] = state.partial;
     }
-    if (!completed && defaultPresetKeys.length > 0) {
+    if (shouldApplyPreset && defaultPresetKeys.length > 0) {
         const values = { ...base };
         const touched = new Set();
         for (const key of defaultPresetKeys) {
@@ -383,6 +383,8 @@ export function SettingsWelcome({
     onDismiss,
 }) {
     const completed = Boolean(onboarding?.completed);
+    const hasExistingConfig = Boolean(onboarding?.hasExistingConfig);
+    const shouldApplyDefaultPreset = !completed && !hasExistingConfig;
     const hasWooCommerce = Boolean(onboarding?.hasWooCommerce);
     const hasAgentProviders = Boolean(onboarding?.hasAgentProviders);
 
@@ -398,7 +400,7 @@ export function SettingsWelcome({
     const [selection, setSelection] = useState(() => readInitialSelection(
         allItems,
         onboarding?.current,
-        completed,
+        shouldApplyDefaultPreset,
         presets[0]?.keys || []
     ));
     const [error, setError] = useState('');
@@ -416,7 +418,7 @@ export function SettingsWelcome({
                 setSelection(readInitialSelection(
                     allItems,
                     onboarding?.current,
-                    completed,
+                    shouldApplyDefaultPreset,
                     presets[0]?.keys || []
                 ));
             }
@@ -438,7 +440,7 @@ export function SettingsWelcome({
         }
         const timer = setTimeout(() => setMounted(false), 220);
         return () => clearTimeout(timer);
-    }, [open, allItems, onboarding?.current, completed, presets]);
+    }, [open, allItems, onboarding?.current, shouldApplyDefaultPreset, presets]);
 
     useEffect(() => {
         if (!mounted || typeof document === 'undefined') return undefined;
@@ -601,7 +603,9 @@ export function SettingsWelcome({
             ? '保存并进入设置'
             : completed
                 ? '返回设置页'
-                : '保持默认并进入';
+                : hasExistingConfig
+                    ? '保留当前配置并进入'
+                    : '保持默认并进入';
 
     const content = (
         <div
@@ -752,7 +756,9 @@ export function SettingsWelcome({
                                             选择要开启的功能
                                         </h1>
                                         <p className="oyiso-welcome-setup-desc">
-                                            可先选用推荐预设，再按站点需要微调开关。
+                                            {hasExistingConfig && !completed
+                                                ? '已保留您原有配置，可按需开启新功能或直接应用推荐预设。'
+                                                : '可先选用推荐预设，再按站点需要微调开关。'}
                                         </p>
                                     </div>
                                     <div className="oyiso-welcome-presets" role="group" aria-label="快速预设">

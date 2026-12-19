@@ -2319,6 +2319,88 @@ test('skipping fresh welcome onboarding persists completion with empty settings 
     assert.equal(f.document.querySelector('.oyiso-welcome-root'), null);
 });
 
+test('upgraded 1.x site triggers 2.x welcome onboarding, echoes existing switches without auto-applying preset, and only submits touched toggles', async t => {
+    const f = createFixture(t, {
+        extraSchema: {
+            onboarding: {
+                completed: false,
+                shouldShow: true,
+                hasExistingConfig: true,
+                hasWooCommerce: true,
+                hasAgentProviders: false,
+                current: {
+                    'opt-disable-pingback': true,
+                    'opt-disable-xmlrpc': false,
+                    'opt-disable-file-edit': false,
+                    'opt-limit-login': true,
+                },
+            },
+        },
+    });
+    await settle();
+
+    const dialog = f.document.querySelector('.oyiso-welcome-root');
+    assert.ok(dialog, 'upgraded 1.x site should auto-show 2.x welcome onboarding');
+
+    const startBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('开始快速配置'));
+    startBtn.click();
+    await settle();
+
+    const commercePreset = [...dialog.querySelectorAll('.oyiso-welcome-preset')].find(btn => btn.textContent.trim() === '电商推荐');
+    assert.equal(commercePreset?.getAttribute('data-active'), null, 'upgraded site must not auto-apply default recommended preset');
+
+    const securityRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('基础安全加固'));
+    assert.ok(securityRow && securityRow.textContent.includes('部分开启'), 'existing partial composite option should echo 部分开启');
+
+    const loginLimitRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('登录尝试限制'));
+    assert.equal(loginLimitRow?.getAttribute('data-enabled'), 'true', 'existing enabled option should echo on');
+
+    const swatchRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('变体色块与选规格'));
+    assert.equal(swatchRow?.getAttribute('data-enabled'), null, 'new 2.x feature should remain off until toggled');
+
+    const keepBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('保留当前配置并进入'));
+    assert.ok(keepBtn, 'unchanged upgraded onboarding should show 保留当前配置并进入');
+
+    // Toggle only one new 2.x feature
+    swatchRow.querySelector('.oyiso-welcome-item-title').click();
+    await settle();
+    assert.equal(swatchRow.getAttribute('data-enabled'), 'true');
+
+    const requests = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push({
+            operation: params.get('operation'),
+            settings: JSON.parse(params.get('settings') || '{}'),
+        });
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '初始配置已保存',
+                        errors: {},
+                        options: { oyiso_wc_variation_swatches_enabled: '1' },
+                        onboarding: { completed: true, shouldShow: false, hasExistingConfig: true, hasWooCommerce: true, hasAgentProviders: false, current: {} },
+                    },
+                };
+            },
+        };
+    };
+
+    const saveBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('保存并进入设置'));
+    assert.ok(saveBtn);
+    saveBtn.click();
+    await settle(260);
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].operation, 'complete_onboarding');
+    assert.deepEqual(requests[0].settings, { oyiso_wc_variation_swatches_enabled: '1' }, 'only the newly toggled feature must be sent');
+    assert.equal(f.document.querySelector('.oyiso-welcome-root'), null);
+});
+
 test('overview renders WooCommerce store sales card, switches periods, refreshes data, and displays plugin group statuses', async t => {
     const f = createFixture(t, {
         extraMenu: [

@@ -2629,7 +2629,7 @@ final class Oyiso_Admin_Settings
                 return true;
             }
         }
-        // Recognize legacy 1.x option keys so upgraded sites do not trigger first-run onboarding.
+        // Recognize legacy 1.x option keys so upgraded sites echo existing config in 2.x onboarding.
         foreach (['opt-gutenberg-post', 'opt-gutenberg-page', 'oyiso_wc_poland_checkout_enabled', 'oyiso_content_view_metrics_show_column'] as $legacyFlag) {
             if (array_key_exists($legacyFlag, $values) && self::isTruthyFlag($values[$legacyFlag])) {
                 return true;
@@ -2658,22 +2658,8 @@ final class Oyiso_Admin_Settings
     public static function onboardingState(array $values): array
     {
         $stored = get_option(self::ONBOARDING_OPTION, false);
-        if (is_array($stored)) {
-            $completed = !empty($stored['completed']);
-        } else {
-            $hasExistingOption = get_option(self::OPTION, false) !== false;
-            if ($hasExistingOption && self::hasConfiguredOptions($values)) {
-                $completed = true;
-                update_option(self::ONBOARDING_OPTION, [
-                    'completed' => true,
-                    'migrated' => true,
-                    'version' => self::pluginVersion(),
-                    'completed_at' => time(),
-                ], false);
-            } else {
-                $completed = false;
-            }
-        }
+        $completed = is_array($stored) && !empty($stored['completed']);
+        $hasExistingConfig = get_option(self::OPTION, false) !== false && self::hasConfiguredOptions($values);
 
         $quickOps = isset($values['oyiso_wc_variation_quick_ops']) && is_array($values['oyiso_wc_variation_quick_ops'])
             ? $values['oyiso_wc_variation_quick_ops']
@@ -2681,6 +2667,8 @@ final class Oyiso_Admin_Settings
         $viewOpts = isset($values['oyiso_content_view_metrics_options']) && is_array($values['oyiso_content_view_metrics_options'])
             ? $values['oyiso_content_view_metrics_options']
             : [];
+        $legacyViewShowCol = array_key_exists('oyiso_content_view_metrics_show_column', $values)
+            && self::isTruthyFlag($values['oyiso_content_view_metrics_show_column']);
         $providers = get_option('oyiso_agent_providers', []);
 
         $postEditorMode = class_exists('Oyiso_Post_Editor')
@@ -2701,6 +2689,7 @@ final class Oyiso_Admin_Settings
         return [
             'completed' => $completed,
             'shouldShow' => !$completed,
+            'hasExistingConfig' => $hasExistingConfig,
             'hasWooCommerce' => class_exists('WooCommerce'),
             'hasElementor' => $hasElementor,
             'hasSeopress' => $hasSeopress,
@@ -2730,9 +2719,15 @@ final class Oyiso_Admin_Settings
                 'opt-editor-post' => $postEditorMode,
                 'opt-editor-page' => $pageEditorMode,
                 'oyiso_content_view_metrics_options' => [
-                    'oyiso_content_view_metrics_post_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_post_show_column'] ?? false),
-                    'oyiso_content_view_metrics_product_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_product_show_column'] ?? false),
-                    'oyiso_content_view_metrics_page_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_page_show_column'] ?? false),
+                    'oyiso_content_view_metrics_post_show_column' => array_key_exists('oyiso_content_view_metrics_post_show_column', $viewOpts)
+                        ? self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_post_show_column'])
+                        : $legacyViewShowCol,
+                    'oyiso_content_view_metrics_product_show_column' => array_key_exists('oyiso_content_view_metrics_product_show_column', $viewOpts)
+                        ? self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_product_show_column'])
+                        : $legacyViewShowCol,
+                    'oyiso_content_view_metrics_page_show_column' => array_key_exists('oyiso_content_view_metrics_page_show_column', $viewOpts)
+                        ? self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_page_show_column'])
+                        : $legacyViewShowCol,
                 ],
                 'opt-elementor-widgets' => self::isTruthyFlag($values['opt-elementor-widgets'] ?? false),
                 'oyiso_seopress_remove_archive_links' => self::isTruthyFlag($values['oyiso_seopress_remove_archive_links'] ?? false),

@@ -201,8 +201,14 @@ try {
     $check(oyiso_get_enabled_wecom_webhook_keys() === [$legacyWecomKey], 'Legacy single WeCom key remains active after settings save.');
     $check(oyiso_get_wecom_webhook_group_default() === [], 'WeCom group default stays empty once wecom_webhooks key exists.');
 
-    // 8. Legacy 1.x option keys suppress first-run Welcome Onboarding after upgrading to 2.x
+    // 8. Upgrading from 1.x triggers 2.x Welcome Onboarding while flagging hasExistingConfig to echo existing settings
     delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
+    update_option('oyiso', []);
+    $freshState = Oyiso_Admin_Settings::onboardingState(Oyiso_Admin_Settings::options());
+    $check(
+        $freshState['shouldShow'] === true && $freshState['completed'] === false && $freshState['hasExistingConfig'] === false,
+        'Fresh install must show onboarding with hasExistingConfig=false.'
+    );
     foreach ([
         ['opt-gutenberg-post' => '1'],
         ['oyiso_wc_poland_checkout_enabled' => '1'],
@@ -210,8 +216,20 @@ try {
     ] as $legacyOptions) {
         update_option('oyiso', $legacyOptions);
         $state = Oyiso_Admin_Settings::onboardingState(Oyiso_Admin_Settings::options());
-        $check($state['shouldShow'] === false && $state['completed'] === true, 'Legacy 1.x options must suppress first-run onboarding.');
+        $check(
+            $state['shouldShow'] === true && $state['completed'] === false && $state['hasExistingConfig'] === true,
+            'Upgraded 1.x site must trigger 2.x onboarding with hasExistingConfig=true.'
+        );
     }
+    update_option('oyiso', ['oyiso_content_view_metrics_show_column' => '1']);
+    $legacyColState = Oyiso_Admin_Settings::onboardingState(Oyiso_Admin_Settings::options());
+    $check(
+        $legacyColState['hasExistingConfig'] === true
+        && ($legacyColState['current']['oyiso_content_view_metrics_options']['oyiso_content_view_metrics_post_show_column'] ?? false) === true
+        && ($legacyColState['current']['oyiso_content_view_metrics_options']['oyiso_content_view_metrics_product_show_column'] ?? false) === true
+        && ($legacyColState['current']['oyiso_content_view_metrics_options']['oyiso_content_view_metrics_page_show_column'] ?? false) === true,
+        'Legacy view metrics show_column flag must echo into onboarding current state.'
+    );
 
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
