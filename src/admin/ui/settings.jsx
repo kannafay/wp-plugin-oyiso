@@ -1690,6 +1690,9 @@ function Settings({ schema, config, form }) {
             page.style.top = '';
             page.style.left = '';
             page.style.right = '';
+            page.style.width = '';
+            page.style.maxWidth = '';
+            page.style.marginInline = '';
             page.style.pointerEvents = '';
             page.style.clipPath = '';
         };
@@ -1748,17 +1751,30 @@ function Settings({ schema, config, form }) {
         const padTop = Number.parseFloat(contentStyle?.paddingTop || '0') || 0;
         const padLeft = Number.parseFloat(contentStyle?.paddingLeft || '0') || 0;
         const padRight = Number.parseFloat(contentStyle?.paddingRight || '0') || 0;
+        const contentRect = content?.getBoundingClientRect?.();
+        const shownRect = shownPage.getBoundingClientRect?.();
+        const hasMeasuredBox = contentRect != null && shownRect != null && shownRect.width > 0;
+        const prevLeft = hasMeasuredBox ? (shownRect.left - contentRect.left) : padLeft;
+        const prevWidth = hasMeasuredBox ? shownRect.width : 0;
 
         for (const [id, page] of pages) {
             clearExitingStyles(page);
             page.hidden = id !== active && id !== shownId;
         }
 
-        // Pin outgoing page out of flow at its visual scroll position while incoming page enters immediately in lockstep with the sidebar slider.
+        // Pin outgoing page out of flow at its exact box and visual scroll position so full-width and constrained pages never jump width during crossfade.
         shownPage.style.position = 'absolute';
         shownPage.style.top = `${padTop - prevScrollTop}px`;
-        shownPage.style.left = `${padLeft}px`;
-        shownPage.style.right = `${padRight}px`;
+        if (prevWidth > 0) {
+            shownPage.style.left = `${prevLeft}px`;
+            shownPage.style.right = 'auto';
+            shownPage.style.width = `${prevWidth}px`;
+            shownPage.style.maxWidth = 'none';
+            shownPage.style.marginInline = '0';
+        } else {
+            shownPage.style.left = `${padLeft}px`;
+            shownPage.style.right = `${padRight}px`;
+        }
         shownPage.style.pointerEvents = 'none';
         if (!usesWorkspaceScroll && prevScrollTop > padTop) {
             shownPage.style.clipPath = `inset(${prevScrollTop - padTop}px 0 0 0)`;
@@ -1845,6 +1861,9 @@ function Settings({ schema, config, form }) {
             state.exitingPage.style.top = '';
             state.exitingPage.style.left = '';
             state.exitingPage.style.right = '';
+            state.exitingPage.style.width = '';
+            state.exitingPage.style.maxWidth = '';
+            state.exitingPage.style.marginInline = '';
             state.exitingPage.style.pointerEvents = '';
             state.exitingPage.style.clipPath = '';
             state.exitingPage = null;

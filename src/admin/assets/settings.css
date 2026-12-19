@@ -2679,8 +2679,8 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
-    inline-size: 100%;
     max-inline-size: var(--oyiso-form-content-max);
+    margin-inline: auto;
     min-inline-size: 0;
 }
 

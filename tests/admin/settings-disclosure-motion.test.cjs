@@ -514,6 +514,8 @@ test('menu page transition cross-slides simultaneously on segmented easing curve
 
     const firstSection = f.document.querySelector('[data-section-id="shop/checkout-shipping"]');
     const secondSection = f.document.querySelector('[data-section-id="shop/order-notifications"]');
+    f.content.getBoundingClientRect = () => ({ left: 260, top: 0, width: 1512, height: 760, right: 1772, bottom: 760 });
+    firstSection.getBoundingClientRect = () => ({ left: 416, top: 28, width: 1200, height: 420, right: 1616, bottom: 448 });
     const downLink = f.document.querySelector('a[data-tab-id="shop/order-notifications"]');
     const upLink = f.document.querySelector('a[data-tab-id="shop/checkout-shipping"]');
     assert.ok(downLink && upLink, 'sidebar links should render');
@@ -535,6 +537,8 @@ test('menu page transition cross-slides simultaneously on segmented easing curve
     assert.equal(secondSection.hidden, false, 'incoming section becomes visible immediately');
     assert.equal(firstSection.style.position, 'absolute');
     assert.equal(firstSection.style.top, '-180px', 'outgoing section preserves visual scroll offset');
+    assert.equal(firstSection.style.left, '156px', 'outgoing centered section pins exact left offset without jumping');
+    assert.equal(firstSection.style.width, '1200px', 'outgoing section pins exact width without +padding overflow');
     assert.equal(firstSection.style.pointerEvents, 'none');
     assert.equal(viewport.scrollTop, 0, 'incoming section resets scroll immediately');
     assert.equal(f.content.style.minHeight, '760px');
@@ -546,6 +550,8 @@ test('menu page transition cross-slides simultaneously on segmented easing curve
     assert.equal(firstSection.hidden, true, 'outgoing section hides once exit completes');
     assert.equal(firstSection.style.position, '');
     assert.equal(firstSection.style.top, '');
+    assert.equal(firstSection.style.left, '');
+    assert.equal(firstSection.style.width, '');
     assert.equal(f.content.style.minHeight, '');
     assert.equal(f.content.style.overflow, '');
 
@@ -4818,7 +4824,8 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     const restApiCss = fs.readFileSync(path.join(repo, 'src/admin/assets/rest-api-docs.css'), 'utf8');
 
     assert.match(settingsCss, /--oyiso-form-content-max:\s*1200px;/);
-    assert.match(settingsCss, /\.oyiso-settings-section\s*\{[^}]*max-inline-size:\s*var\(--oyiso-form-content-max\);/);
+    assert.match(settingsCss, /\.oyiso-settings-section\s*\{[^}]*max-inline-size:\s*var\(--oyiso-form-content-max\);[^}]*margin-inline:\s*auto;/);
+    assert.doesNotMatch(settingsCss, /\.oyiso-settings-section\s*\{[^}]*inline-size:\s*100%;/);
     assert.match(settingsCss, /\.oyiso-settings-section:is\([\s\S]*?\[data-section-id="overview"\][\s\S]*?\[data-section-id="code-analytics\/custom-code"\][\s\S]*?\[data-section-id="ai-agent\/agent-model"\][\s\S]*?\[data-section-id="rest-api"\][\s\S]*?\[data-section-id="mcp-server"\][\s\S]*?\)\s*\{\s*max-inline-size:\s*none;\s*\}/);
     assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
     assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
