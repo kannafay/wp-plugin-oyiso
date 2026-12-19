@@ -429,7 +429,7 @@ test('bundled MCP adapter shows provider badge and hides standalone manage butto
 
     const badge = document.querySelector('[data-mcp-adapter-status]');
     assert.equal(badge.getAttribute('data-mcp-adapter-status'), 'active');
-    assert.equal(badge.textContent.trim(), 'WP 适配器已内置（Elementor · v0.7.1）');
+    assert.equal(badge.textContent.trim(), 'WP 适配器由 Elementor 提供 · v0.7.1');
     assert.equal(document.querySelector('[data-mcp-adapter-action="manage"]'), null);
 });
 

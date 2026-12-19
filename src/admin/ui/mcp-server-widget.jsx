@@ -257,10 +257,7 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                                     <span className="oyiso-mcp-status-dot" aria-hidden="true" />
                                     {adapter.active
                                         ? (adapter.source === 'bundled'
-                                            ? (() => {
-                                                const detail = [adapter.provider, adapter.version ? `v${adapter.version}` : ''].filter(Boolean).join(' · ');
-                                                return detail ? `WP 适配器已内置（${detail}）` : 'WP 适配器已由其他插件提供';
-                                            })()
+                                            ? `WP 适配器由 ${adapter.provider || '其他插件'} 提供${adapter.version ? ` · v${adapter.version}` : ''}`
                                             : `WP 适配器已启用${adapter.version ? ` · v${adapter.version}` : ''}`)
                                         : (adapter.installed
                                             ? `WP 适配器已安装 · 未启用${adapter.version ? `（v${adapter.version}）` : ''}`
