@@ -46,6 +46,8 @@ final class Oyiso_Agent_Tools
             'list-data-sources', 'describe-data-source', 'query-data' => Oyiso_Agent_Query::call($name, $input, $this->run['id']),
             'read-chat-file' => Oyiso_Agent_Attachments::text($this->run['id'], self::integer($input, 'file_id'), self::integer($input, 'offset'), array_key_exists('length', $input) ? self::integer($input, 'length') : 8000, self::text($input, 'search')),
             'get-current-page', 'search-posts', 'get-post', 'prepare-post-update', 'prepare-post-draft' => Oyiso_Agent_Content::execute($this->run, $name, $input),
+            'prepare-post-status' => Oyiso_Agent_Post_Status::call($this->run, $input),
+            'list-nav-menus', 'prepare-menu-item-add', 'prepare-menu-item-update' => Oyiso_Agent_Menus::call($this->run, $name, $input),
             'list-plugins', 'activate-plugin', 'deactivate-plugin' => Oyiso_Agent_Plugins::call($this->run, $name, $input),
             'search-products' => $this->search($input),
             'get-product' => $this->product(self::integer($input, 'product_id')),
@@ -57,7 +59,7 @@ final class Oyiso_Agent_Tools
             'apply-product-update' => $this->change(self::text($input, 'proposal_id'), false),
             'revert-product-update' => $this->change(self::text($input, 'proposal_id'), true),
             'mcp-list-tools', 'mcp-describe-tool', 'mcp-call-tool' => Oyiso_Agent_MCP::call($name, $input, $this->run),
-            'request-tool-permission' => Oyiso_Agent_Permissions::request($this->run, is_array($input['tools'] ?? null) ? $input['tools'] : [], self::text($input, 'reason')),
+            'request-tool-permission' => Oyiso_Agent_Permissions::request($this->run, is_array($input['tools'] ?? null) ? $input['tools'] : [], self::text($input, 'reason'), is_array($input['plugins'] ?? null) ? $input['plugins'] : []),
             'ask-user-question' => Oyiso_Agent_Questions::ask($this->run, $input),
             default => new WP_Error('agent_unknown_tool', '工具不存在。'),
         };

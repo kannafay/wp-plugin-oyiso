@@ -8,7 +8,7 @@ final class Oyiso_Agent_Permissions
 {
     public const OPTION = 'agent_write_tools';
     public const REQUEST_TOOL = 'oyiso/request-tool-permission';
-    private const INTERNAL = ['oyiso/prepare-order-update', 'oyiso/apply-product-update', 'oyiso/revert-product-update', 'oyiso/apply-product-trash', 'oyiso/revert-product-trash', 'oyiso/apply-post-update', 'oyiso/revert-post-update', 'oyiso/create-post-draft', 'oyiso/activate-plugin', 'oyiso/deactivate-plugin'];
+    private const INTERNAL = ['oyiso/prepare-order-update', 'oyiso/apply-product-update', 'oyiso/revert-product-update', 'oyiso/apply-product-trash', 'oyiso/revert-product-trash', 'oyiso/apply-post-update', 'oyiso/revert-post-update', 'oyiso/create-post-draft', 'oyiso/prepare-post-status', 'oyiso/prepare-menu-item-add', 'oyiso/prepare-menu-item-update', 'oyiso/activate-plugin', 'oyiso/deactivate-plugin'];
 
     public static function required(string $name): ?string
     {
@@ -65,7 +65,7 @@ final class Oyiso_Agent_Permissions
     {
         if (str_starts_with($name, 'core/')) return 'oyiso-wordpress';
         if (!str_starts_with($name, 'oyiso/')) return explode('/', $name, 2)[0];
-        return in_array(substr($name, 6), array_merge(Oyiso_Agent_Content::TOOLS, Oyiso_Agent_Plugins::TOOLS), true) ? 'oyiso-wordpress' : Oyiso_Agent_MCP::BUILTIN_NAMESPACE;
+        return in_array(substr($name, 6), array_merge(Oyiso_Agent_Content::TOOLS, ['prepare-post-status'], Oyiso_Agent_Menus::TOOLS, Oyiso_Agent_Plugins::TOOLS), true) ? 'oyiso-wordpress' : Oyiso_Agent_MCP::BUILTIN_NAMESPACE;
     }
 
     public static function allows(string $name): bool
@@ -91,11 +91,77 @@ final class Oyiso_Agent_Permissions
 
     public static function sourceLabel(string $source): string
     {
-        return match ($source) {
-            Oyiso_Agent_MCP::BUILTIN_NAMESPACE => 'WooCommerce',
-            'oyiso-wordpress' => 'WordPress',
-            default => ucfirst($source),
-        };
+        $label = Oyiso_Agent_MCP::namespaceLabel($source);
+        return $label !== $source ? $label : ucfirst($source);
+    }
+
+    /**
+     * Normalize requested plugin IDs/names to requestable (pending or unenabled) plugins.
+     *
+     * @param list<mixed> $plugins
+     * @return array{requestable: list<array{id: string, label: string, kind: string, tool_count: int}>, already_enabled: list<string>, unknown: list<string>}
+     */
+    public static function resolveRequestablePlugins(array $plugins): array
+    {
+        $available = Oyiso_Agent_MCP::requestablePlugins(true);
+        $enabled = Oyiso_Agent_MCP::enabledPlugins(true);
+        $aliases = [
+            'wp' => 'wordpress',
+            'word-press' => 'wordpress',
+            'wc' => 'woocommerce',
+            'woo' => 'woocommerce',
+            'wd' => 'woodmart',
+            'wood-mart' => 'woodmart',
+            'ast' => 'ast-pro',
+            'ast pro' => 'ast-pro',
+            'ast_pro' => 'ast-pro',
+            'seo-press' => 'seopress',
+            'seo press' => 'seopress',
+        ];
+        $byLabel = [];
+        foreach ($available as $id => $item) {
+            $byLabel[strtolower($item['label'])] = $id;
+        }
+        foreach ($enabled as $id => $item) {
+            $byLabel[strtolower($item['label'])] = $id;
+        }
+
+        $requestable = [];
+        $alreadyEnabled = [];
+        $unknown = [];
+        $seen = [];
+
+        foreach ($plugins as $raw) {
+            if (!is_string($raw)) continue;
+            $trimmed = trim($raw);
+            if ($trimmed === '') continue;
+            $lower = strtolower($trimmed);
+            $id = $aliases[$lower] ?? $byLabel[$lower] ?? sanitize_key($lower);
+            if (isset($available[$id])) {
+                if (isset($seen[$id])) continue;
+                $seen[$id] = true;
+                $item = $available[$id];
+                $requestable[] = [
+                    'id' => $item['id'],
+                    'label' => $item['label'],
+                    'kind' => $item['kind'],
+                    'tool_count' => $item['tool_count'],
+                ];
+                if (count($requestable) >= 6) break;
+                continue;
+            }
+            if (isset($enabled[$id])) {
+                if (!in_array($id, $alreadyEnabled, true)) $alreadyEnabled[] = $id;
+                continue;
+            }
+            $unknown[] = $trimmed;
+        }
+
+        return [
+            'requestable' => $requestable,
+            'already_enabled' => $alreadyEnabled,
+            'unknown' => $unknown,
+        ];
     }
 
     /**
@@ -185,59 +251,78 @@ final class Oyiso_Agent_Permissions
     }
 
     /**
-     * Queue a user-facing authorization card without granting any permission.
+     * Queue a user-facing authorization/enablement card without granting any permission.
      *
      * @param array<string, mixed> $run
      * @param list<mixed> $tools
+     * @param list<mixed> $plugins
      * @return array<string, mixed>|WP_Error
      */
-    public static function request(array &$run, array $tools, string $reason): array|WP_Error
+    public static function request(array &$run, array $tools, string $reason, array $plugins = []): array|WP_Error
     {
-        $resolved = self::resolveRequestable($tools);
-        if ($resolved['requestable'] === []) {
-            if ($resolved['already_granted'] !== []) {
+        if ($tools === [] && $plugins === []) {
+            return new WP_Error('agent_permission_empty', '请至少指定一个需要开启的插件或写入工具。');
+        }
+        $resolvedTools = self::resolveRequestable($tools);
+        $resolvedPlugins = self::resolveRequestablePlugins($plugins);
+        if ($resolvedTools['requestable'] === [] && $resolvedPlugins['requestable'] === []) {
+            if ($resolvedTools['already_granted'] !== [] || $resolvedPlugins['already_enabled'] !== []) {
                 return [
                     'status' => 'already_granted',
-                    'granted' => $resolved['already_granted'],
-                    'notice' => '所需工具已获授权，可直接调用对应工具执行。',
+                    'granted' => $resolvedTools['already_granted'],
+                    'enabled_plugins' => $resolvedPlugins['already_enabled'],
+                    'notice' => '所需插件或工具已启用/授权，可直接调用对应工具执行。',
                 ];
             }
-            return new WP_Error('agent_permission_unknown', '本站未安装或未注册对应的写入工具，无法发起授权。');
+            return new WP_Error('agent_permission_unknown', '本站未安装或未注册对应的插件或写入工具，无法发起开启或授权。');
         }
 
         $cleanReason = sanitize_text_field(mb_substr(trim($reason), 0, 200));
-        $toolNames = array_column($resolved['requestable'], 'name');
+        $toolNames = array_column($resolvedTools['requestable'], 'name');
         sort($toolNames);
+        $pluginIds = array_column($resolvedPlugins['requestable'], 'id');
+        sort($pluginIds);
 
         $existing = $run['permission_requests'] ?? [];
         foreach ($existing as $item) {
             if (($item['status'] ?? '') !== 'pending') continue;
             $itemNames = array_column(is_array($item['tools'] ?? null) ? $item['tools'] : [], 'name');
             sort($itemNames);
-            if ($itemNames === $toolNames) {
+            $itemPlugins = array_column(is_array($item['plugins'] ?? null) ? $item['plugins'] : [], 'id');
+            sort($itemPlugins);
+            if ($itemNames === $toolNames && $itemPlugins === $pluginIds) {
                 return [
                     'request_id' => (string) $item['id'],
                     'status' => 'awaiting_user_authorization',
                     'tools' => $toolNames,
-                    'notice' => '授权卡片已生成，等待管理员在卡片中点击授权。不要长篇复述后台设置步骤。',
+                    'plugins' => $pluginIds,
+                    'notice' => '开启/授权卡片已生成，等待管理员在卡片中点击确认。不要长篇复述后台设置步骤。',
                 ];
             }
         }
 
+        $defaultReason = $resolvedPlugins['requestable'] !== [] && $resolvedTools['requestable'] === []
+            ? '执行当前任务需要开启对应插件工具。'
+            : '执行当前操作需要开启对应插件或写入权限。';
         $id = wp_generate_uuid4();
-        $run['permission_requests'] ??= [];
-        $run['permission_requests'][] = [
+        $entry = [
             'id' => $id,
-            'tools' => $resolved['requestable'],
-            'reason' => $cleanReason !== '' ? $cleanReason : '执行当前操作需要开启对应工具的写入权限。',
+            'tools' => $resolvedTools['requestable'],
+            'reason' => $cleanReason !== '' ? $cleanReason : $defaultReason,
             'status' => 'pending',
         ];
+        if ($resolvedPlugins['requestable'] !== []) {
+            $entry['plugins'] = $resolvedPlugins['requestable'];
+        }
+        $run['permission_requests'] ??= [];
+        $run['permission_requests'][] = $entry;
 
         return [
             'request_id' => $id,
             'status' => 'awaiting_user_authorization',
             'tools' => $toolNames,
-            'notice' => '授权卡片已生成，等待管理员在卡片中点击授权。不要再输出长篇设置指引。',
+            'plugins' => $pluginIds,
+            'notice' => '开启/授权卡片已生成，等待管理员在卡片中点击确认。不要再输出长篇设置指引。',
         ];
     }
 
@@ -278,25 +363,64 @@ final class Oyiso_Agent_Permissions
 
         if ($decision === 'dismiss') {
             $run['permission_requests'][$targetIndex]['status'] = 'dismissed';
-            Oyiso_Agent_Store::event($run, 'info', '已暂不授权写入工具');
+            Oyiso_Agent_Store::event($run, 'info', '已暂不授权');
             return ['status' => 'dismissed', 'writeTools' => self::granted(true), 'resume' => false];
         }
 
+        $pluginEntries = is_array($requests[$targetIndex]['plugins'] ?? null) ? $requests[$targetIndex]['plugins'] : [];
         $toolEntries = is_array($requests[$targetIndex]['tools'] ?? null) ? $requests[$targetIndex]['tools'] : [];
         $toolNames = array_values(array_filter(array_map(static fn(mixed $item): string => is_array($item) && is_string($item['name'] ?? null) ? $item['name'] : '', $toolEntries)));
-        $granted = self::grantTools($toolNames);
-        if (is_wp_error($granted)) {
-            return $granted;
+
+        $enabledPluginLabels = [];
+        $enabledPluginIds = [];
+        $requestableBefore = $pluginEntries !== [] ? Oyiso_Agent_MCP::requestablePlugins(true) : [];
+        foreach ($pluginEntries as $entry) {
+            if (!is_array($entry) || !is_string($entry['id'] ?? null) || $entry['id'] === '') continue;
+            $pluginId = $entry['id'];
+            $kind = is_string($entry['kind'] ?? null) ? $entry['kind'] : 'disabled';
+            $members = isset($requestableBefore[$pluginId]) ? $requestableBefore[$pluginId]['members'] : [$pluginId];
+            if ($kind === 'pending') {
+                $pendingResult = Oyiso_Agent_MCP::enablePendingPlugin($pluginId);
+                if (is_wp_error($pendingResult)) {
+                    return $pendingResult;
+                }
+            }
+            $nsResult = Oyiso_Agent_MCP::enablePluginNamespaces($pluginId, $members);
+            if (is_wp_error($nsResult)) {
+                return $nsResult;
+            }
+            $enabledPluginIds[] = $pluginId;
+            $enabledPluginLabels[] = is_string($entry['label'] ?? null) && $entry['label'] !== '' ? $entry['label'] : Oyiso_Agent_MCP::namespaceLabel($pluginId);
+        }
+
+        $granted = self::granted(true);
+        if ($toolNames !== []) {
+            $grantResult = self::grantTools($toolNames);
+            if (is_wp_error($grantResult)) {
+                return $grantResult;
+            }
+            $granted = $grantResult;
         }
 
         $run['permission_requests'][$targetIndex]['status'] = 'approved';
-        $labels = array_values(array_filter(array_map(static fn(mixed $item): string => is_array($item) && is_string($item['label'] ?? null) ? $item['label'] : '', $toolEntries)));
-        Oyiso_Agent_Store::event($run, 'success', '已授权写入工具', implode('、', $labels !== [] ? $labels : $toolNames));
+        $toolLabels = array_values(array_filter(array_map(static fn(mixed $item): string => is_array($item) && is_string($item['label'] ?? null) ? $item['label'] : '', $toolEntries)));
+        $eventDetail = array_merge($enabledPluginLabels, $toolLabels !== [] ? $toolLabels : $toolNames);
+        $eventTitle = $enabledPluginLabels !== [] && $toolNames === []
+            ? '已开启插件工具'
+            : ($enabledPluginLabels !== [] ? '已开启插件并授权工具' : '已授权写入工具');
+        Oyiso_Agent_Store::event($run, 'success', $eventTitle, implode('、', $eventDetail));
 
+        $notes = [];
+        if ($enabledPluginIds !== []) {
+            $notes[] = '已开启以下插件工具：' . implode('、', $enabledPluginLabels) . '（' . implode('、', $enabledPluginIds) . '），其工具现已加入可用列表，可直接通过 mcp-list-tools 查询并调用；若其中某个写入工具尚未授权，请继续通过 request-tool-permission 申请该工具。';
+        }
+        if ($toolNames !== []) {
+            $notes[] = '已开启以下工具的写入权限：' . implode('、', $toolNames) . '。';
+        }
         $continuation = (new \WordPress\AiClient\Messages\DTO\UserMessage([
             new \WordPress\AiClient\Messages\DTO\MessagePart(
-                '管理员已在授权卡片中批准并开启以下工具的写入权限：' . implode('、', $toolNames)
-                . '。请立即继续完成用户的原始请求，直接调用所需工具生成操作预览卡片；不要重复请求授权，也不要输出多余解释。正式写入仍须用户在方案卡片中确认。'
+                '管理员已在卡片中批准：' . implode(' ', $notes)
+                . '请立即继续完成用户的原始请求，直接调用所需工具执行或生成操作预览卡片；不要重复请求已批准项，也不要输出多余解释。正式写入仍须用户在方案卡片中确认。'
             ),
         ]))->toArray();
         $continuation['oyiso_internal'] = true;
@@ -329,12 +453,17 @@ final class Oyiso_Agent_Permissions
         $ungranted = self::ungranted();
         $ungrantedHint = '';
         if ($ungranted !== []) {
-            $pairs = [];
+            $grouped = [];
             foreach ($ungranted as $name => $ability) {
-                $pairs[] = $name . '（' . $ability->get_label() . '）';
+                $src = self::sourceLabel(self::source($name));
+                $grouped[$src][] = $name . '（' . $ability->get_label() . '）';
             }
-            $ungrantedHint = '本站已具备但尚未授权的写入工具：' . implode('、', $pairs) . '。'
-                . '当用户请求的操作需要其中任意未授权工具时，直接调用 request-tool-permission 传入所需工具名与简短理由，系统会自动弹出授权卡片供管理员一键确认，不要长篇解释去后台设置的方法；只有本站确实没有对应工具时，才简短说明不支持。';
+            $groups = [];
+            foreach ($grouped as $src => $items) {
+                $groups[] = $src . ': ' . implode('、', $items);
+            }
+            $ungrantedHint = '本站已具备但尚未授权的写入工具：' . implode('；', $groups) . '。'
+                . '当用户请求的操作需要其中任意未授权工具或未启用插件时，直接调用 request-tool-permission 传入所需 tools 和/或 plugins 及简短理由，系统会自动弹出卡片供管理员一键确认，不要长篇解释去后台设置的方法；只有本站确实没有对应工具时，才简短说明不支持。';
         }
         return '写入权限规则：模型默认只读。新增、修改、删除、恢复、发布、状态变更及提交外部修改队列等改变站点数据的操作，只能使用管理员在工具权限中启用并授权保存的工具。WooCommerce 的商品管理、订单统计和原生工具统一受该插件的启用与写入权限控制，准备对应方案同样受该权限限制。'
             . ($granted === [] ? '当前未授权任何写入工具，保持只读。' : '当前已授权的写入工具仅有：' . implode('、', $granted) . '。')

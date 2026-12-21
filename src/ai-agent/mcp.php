@@ -36,7 +36,7 @@ final class Oyiso_Agent_MCP
     private static function plugins(): array
     {
         $plugins = [];
-        if (function_exists('wp_get_ability')) foreach (array_merge(array_diff(Oyiso_Agent_Content::TOOLS, Oyiso_Agent_Query::LEGACY), Oyiso_Agent_Plugins::TOOLS, Oyiso_Agent_Query::TOOLS) as $name) { $ability = wp_get_ability('oyiso/' . $name); if ($ability !== null) $plugins['wordpress'][$ability->get_name()] = $ability; }
+        if (function_exists('wp_get_ability')) foreach (array_merge(array_diff(Oyiso_Agent_Content::TOOLS, Oyiso_Agent_Query::LEGACY), ['prepare-post-status'], Oyiso_Agent_Menus::TOOLS, Oyiso_Agent_Plugins::TOOLS, Oyiso_Agent_Query::TOOLS) as $name) { $ability = wp_get_ability('oyiso/' . $name); if ($ability !== null) $plugins['wordpress'][$ability->get_name()] = $ability; }
         $builtins = Oyiso_Agent_Abilities::woocommerce();
         if ($builtins !== []) $plugins['woocommerce'] = $builtins;
         foreach (Oyiso_Agent_Query_Catalog::sources() as $source) foreach (Oyiso_Agent_Query::TOOLS as $name) {
@@ -73,19 +73,11 @@ final class Oyiso_Agent_MCP
         $granted = array_fill_keys(Oyiso_Agent_Permissions::configured(), true);
         $namespaces = self::namespaces();
         $writable = Oyiso_Agent_Permissions::writable();
-        $queryTools = array_map(static fn(string $name): string => 'oyiso/' . $name, Oyiso_Agent_Query::TOOLS);
         $rows = [];
         foreach ($plugins as $namespace => $tools) {
             $label = self::namespaceLabel($namespace);
             $writes = array_intersect_key($writable, $tools);
-            $ownedTools = array_diff(array_keys($tools), $queryTools);
-            $members = array_map([Oyiso_Agent_Permissions::class, 'source'], $ownedTools);
-            foreach (Oyiso_Agent_Query_Catalog::sources() as $source) {
-                if (Oyiso_Agent_Query_Catalog::pluginGroup($source->namespace) === $namespace) {
-                    $members[] = $source->namespace;
-                }
-            }
-            $members = array_values(array_unique($members));
+            $members = self::pluginMembers($namespace, $tools);
             $toolList = [];
             foreach ($tools as $ability) {
                 $name = $ability->get_name();
@@ -104,7 +96,7 @@ final class Oyiso_Agent_MCP
                 'label' => $label,
                 'typeLabel' => $namespace === 'wordpress' ? '系统' : '插件',
                 'description' => match ($namespace) {
-                    'wordpress' => '文章、页面、插件管理和站点信息，',
+                    'wordpress' => '文章、页面、菜单、插件管理和站点信息，',
                     'woocommerce' => '商品管理、订单统计等，',
                     default => '',
                 },
@@ -229,6 +221,193 @@ final class Oyiso_Agent_MCP
 
         ksort($pending);
         return array_values($pending);
+    }
+
+    /**
+     * Collect all plugin sources that the AI may ask the admin to enable via chat.
+     *
+     * @return array<string, array{id:string, label:string, kind:string, tool_count:int, members:list<string>}>
+     */
+    public static function requestablePlugins(bool $fresh = false): array
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return [];
+        }
+        $active = self::plugins();
+        $enabledNamespaces = self::namespaces(Oyiso_Agent_Config::options($fresh));
+        $requestable = [];
+
+        foreach (self::pendingPlugins($active) as $item) {
+            if (!$item['canEnable']) continue;
+            $requestable[$item['id']] = [
+                'id' => $item['id'],
+                'label' => $item['label'],
+                'kind' => 'pending',
+                'tool_count' => $item['toolCount'],
+                'members' => [$item['id']],
+            ];
+        }
+
+        foreach ($active as $namespace => $tools) {
+            $members = self::pluginMembers($namespace, $tools);
+            if ($members === [] || array_diff($members, $enabledNamespaces) === []) {
+                continue;
+            }
+            $requestable[$namespace] = [
+                'id' => $namespace,
+                'label' => self::namespaceLabel($namespace),
+                'kind' => 'disabled',
+                'tool_count' => count($tools),
+                'members' => $members,
+            ];
+        }
+
+        ksort($requestable);
+        return $requestable;
+    }
+
+    /**
+     * Return plugin groups that are currently enabled in tool permissions.
+     *
+     * @return array<string, array{id:string, label:string, tool_count:int}>
+     */
+    public static function enabledPlugins(bool $fresh = false): array
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return [];
+        }
+        $active = self::plugins();
+        $enabledNamespaces = self::namespaces(Oyiso_Agent_Config::options($fresh));
+        $enabled = [];
+        foreach ($active as $namespace => $tools) {
+            $members = self::pluginMembers($namespace, $tools);
+            if ($members !== [] && array_diff($members, $enabledNamespaces) === []) {
+                $enabled[$namespace] = [
+                    'id' => $namespace,
+                    'label' => self::namespaceLabel($namespace),
+                    'tool_count' => count($tools),
+                ];
+            }
+        }
+        return $enabled;
+    }
+
+    /**
+     * Add a plugin's tool namespaces to the saved allowlist (admin-only explicit action).
+     *
+     * @param list<string> $fallbackMembers
+     */
+    public static function enablePluginNamespaces(string $plugin, array $fallbackMembers = []): true|WP_Error
+    {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('agent_mcp_forbidden', '仅管理员可以启用插件工具。', ['status' => 403]);
+        }
+        $id = sanitize_key($plugin);
+        if ($id === '' || in_array($id, ['oyiso', 'mcp-adapter'], true)) {
+            return new WP_Error('agent_mcp_plugin_invalid', '插件标识无效。', ['status' => 400]);
+        }
+        $active = self::plugins();
+        $members = $fallbackMembers;
+        if ($members === []) {
+            if (isset($active[$id])) {
+                $members = self::pluginMembers($id, $active[$id]);
+            } elseif (in_array($id, ['elementor', 'seopress'], true)) {
+                $members = [$id];
+            }
+        }
+        $members = array_values(array_unique(array_filter($members, static fn(string $name): bool => $name !== '' && !in_array($name, ['oyiso', 'mcp-adapter'], true))));
+        if ($members === []) {
+            return new WP_Error('agent_mcp_plugin_unavailable', '未找到可启用的插件工具来源。', ['status' => 400]);
+        }
+
+        require_once dirname(__DIR__) . '/settings-lock.php';
+        $saved = oyiso_with_settings_lock(static function () use ($members): true {
+            $options = Oyiso_Agent_Config::options(true);
+            $namespaces = self::namespaces($options);
+            foreach ($members as $member) {
+                if (!in_array($member, $namespaces, true)) {
+                    $namespaces[] = $member;
+                }
+            }
+            $options['agent_mcp_namespaces'] = array_values(array_unique($namespaces));
+            if (!in_array($options[self::SETTINGS_VERSION] ?? null, [2, '2'], true)) {
+                $options[self::SETTINGS_VERSION] = 2;
+            }
+            update_option('oyiso', $options);
+            return true;
+        });
+        return $saved;
+    }
+
+    public static function instructions(): string
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return '';
+        }
+        $selected = self::selected();
+        $granted = array_fill_keys(Oyiso_Agent_Permissions::granted(), true);
+        $byNamespace = [];
+        foreach ($selected as $name => $ability) {
+            $namespace = explode('/', $name, 2)[0];
+            if ($namespace === 'core') continue;
+            $byNamespace[$namespace]['total'] = ($byNamespace[$namespace]['total'] ?? 0) + 1;
+            if (self::readonly($ability)) {
+                $byNamespace[$namespace]['readonly'] = ($byNamespace[$namespace]['readonly'] ?? 0) + 1;
+            } elseif (isset($granted[$name])) {
+                $byNamespace[$namespace]['writes_granted'] = ($byNamespace[$namespace]['writes_granted'] ?? 0) + 1;
+            }
+        }
+        ksort($byNamespace);
+
+        $parts = [];
+        if ($byNamespace !== []) {
+            $enabledItems = [];
+            foreach ($byNamespace as $namespace => $stats) {
+                $label = self::namespaceLabel($namespace);
+                $total = $stats['total'];
+                $readonly = $stats['readonly'] ?? 0;
+                $writesGranted = $stats['writes_granted'] ?? 0;
+                $enabledItems[] = sprintf('%s（%s，共 %d 个工具，%d 个只读，已授权 %d 个写入）', $label, $namespace, $total, $readonly, $writesGranted);
+            }
+            $parts[] = '当前已启用的外部插件 MCP 工具：' . implode('、', $enabledItems) . '。使用前先通过 mcp-list-tools 按插件名检索，再用 mcp-describe-tool 读取参数 schema，最后用 mcp-call-tool 调用。';
+        }
+
+        $requestable = self::requestablePlugins();
+        if ($requestable !== []) {
+            $reqItems = [];
+            foreach ($requestable as $item) {
+                $state = $item['kind'] === 'pending' ? '插件 MCP 开关未开启，可一键开启' : '未在工具权限启用';
+                $countNote = $item['tool_count'] > 0 ? '，' . $item['tool_count'] . ' 个工具' : '';
+                $reqItems[] = $item['id'] . '（' . $item['label'] . '，' . $state . $countNote . '）';
+            }
+            $parts[] = '本站已安装但尚未启用的插件工具：' . implode('、', $reqItems) . '。当用户任务需要其中任意插件（如 Elementor 建页、SEOPress SEO 配置、WoodMart Gutenberg 区块或 WooCommerce 商品/订单）时，不要退化为普通占位草稿或让用户自行去后台翻设置，应直接调用 request-tool-permission 传入 plugins（如 ["elementor"]）及已知所需的写入 tools（可选）和简短 reason，弹出卡片供管理员一键开启并自动继续。';
+        }
+
+        if (isset($byNamespace['elementor']) || isset($requestable['elementor'])) {
+            $parts[] = 'Elementor 建页指引：启用后用 mcp-list-tools(search="elementor") 查找工具；典型流程为 elementor/create-page 创建页面 → elementor/list-widget-schemas 与 elementor/get-widget-schemas 核对组件参数 → elementor/build-composition 或 elementor/manage-elements 构建页面内容 → elementor/publish-document（或 prepare-post-status）发布页面。Elementor 与 WoodMart Gutenberg 区块体系互不兼容，不要把 Elementor 页面当 Gutenberg 区块编辑，也不要用 WoodMart Gutenberg 区块工具搭建 Elementor 页面。';
+        }
+
+        if (isset($byNamespace['seopress']) || isset($requestable['seopress'])) {
+            $parts[] = 'SEOPress 指引：启用后用 mcp-list-tools(search="seopress") 查找站点 SEO、站点地图、重定向与元数据工具，先读取 schema 再按需调用。';
+        }
+
+        return implode('', $parts);
+    }
+
+    /** @param array<string, WP_Ability> $tools
+     * @return list<string>
+     */
+    private static function pluginMembers(string $namespace, array $tools): array
+    {
+        $queryTools = array_map(static fn(string $name): string => 'oyiso/' . $name, Oyiso_Agent_Query::TOOLS);
+        $ownedTools = array_diff(array_keys($tools), $queryTools);
+        $members = array_map([Oyiso_Agent_Permissions::class, 'source'], $ownedTools);
+        foreach (Oyiso_Agent_Query_Catalog::sources() as $source) {
+            if (Oyiso_Agent_Query_Catalog::pluginGroup($source->namespace) === $namespace) {
+                $members[] = $source->namespace;
+            }
+        }
+        return array_values(array_unique($members));
     }
 
     /** @return array{plugin:string, label:string, enabled:bool}|WP_Error */
@@ -504,12 +683,12 @@ final class Oyiso_Agent_MCP
         return array_values(array_unique(array_filter($value, static fn(mixed $namespace): bool => is_string($namespace) && isset($known[$namespace]))));
     }
 
-    private static function namespaceLabel(string $namespace): string
+    public static function namespaceLabel(string $namespace): string
     {
         return match ($namespace) {
             'woodmart' => 'WoodMart',
-            'woocommerce' => 'WooCommerce',
-            'wordpress' => 'WordPress',
+            'woocommerce', self::BUILTIN_NAMESPACE => 'WooCommerce',
+            'wordpress', 'oyiso-wordpress' => 'WordPress',
             'ast-pro' => 'AST PRO',
             'elementor' => 'Elementor',
             'seopress' => 'SEOPress',
@@ -564,13 +743,10 @@ final class Oyiso_Agent_MCP
         $label = self::namespaceLabel($namespace);
         $writes = array_intersect_key(Oyiso_Agent_Permissions::writable(), $tools);
         // Shared query tools are authorized by their selected data source, not by one fixed namespace.
-        $ownedTools = array_diff(array_keys($tools), array_map(static fn(string $name): string => 'oyiso/' . $name, Oyiso_Agent_Query::TOOLS));
-        $members = array_map([Oyiso_Agent_Permissions::class, 'source'], $ownedTools);
-        foreach (Oyiso_Agent_Query_Catalog::sources() as $source) if (Oyiso_Agent_Query_Catalog::pluginGroup($source->namespace) === $namespace) $members[] = $source->namespace;
-        $members = array_values(array_unique($members));
+        $members = self::pluginMembers($namespace, $tools);
         $enabled = count(array_intersect($members, $namespaces));
         $partial = $enabled > 0 && $enabled < count($members);
-        $description = match ($namespace) { 'wordpress' => '文章、页面、插件管理和站点信息，', 'woocommerce' => '商品管理、订单统计等，', default => '' };
+        $description = match ($namespace) { 'wordpress' => '文章、页面、菜单、插件管理和站点信息，', 'woocommerce' => '商品管理、订单统计等，', default => '' };
         printf('<tr data-agent-mcp-plugin="%s" data-agent-write-group><th scope="row">%s</th><td>%s</td><td><span>%s共 %d 个工具</span><details><summary>查看工具</summary><ul class="oyiso-agent-permission-tools">', esc_attr($namespace), esc_html($label), $namespace === 'wordpress' ? '系统' : '插件', esc_html($description), count($tools));
         foreach ($tools as $ability) {
             $kind = isset($writes[$ability->get_name()]) ? '写入' : (Oyiso_Agent_Permissions::required($ability->get_name()) !== null ? '方案预览' : '只读');
@@ -661,7 +837,13 @@ final class Oyiso_Agent_MCP
             }
             $pluginAction = in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true);
             $orderAction = $action['name'] === Oyiso_Agent_Order_Update::TOOL;
-            $ability = ($pluginAction && Oyiso_Agent_Plugins::enabled(true) || $orderAction && Oyiso_Agent_MCP::builtinEnabled(true)) ? wp_get_ability($action['name']) : (self::selected(true)[$action['name']] ?? null);
+            $menuAction = in_array($action['name'], Oyiso_Agent_Menus::ACTIONS, true);
+            $postStatusAction = $action['name'] === Oyiso_Agent_Post_Status::TOOL;
+            $internalAllowed = ($pluginAction && Oyiso_Agent_Plugins::enabled(true))
+                || ($orderAction && Oyiso_Agent_MCP::builtinEnabled(true))
+                || ($menuAction && Oyiso_Agent_Menus::enabled(true))
+                || ($postStatusAction && Oyiso_Agent_Page_Context::enabled('post', true));
+            $ability = $internalAllowed ? wp_get_ability($action['name']) : (self::selected(true)[$action['name']] ?? null);
             if ($ability === null) return new WP_Error('agent_mcp_unavailable', '该 MCP 工具未启用或已不可用。', ['status' => 400]);
             // Recheck the saved grant even for an old card or a changed tool annotation.
             $permission = Oyiso_Agent_Permissions::check($action['name']);
@@ -685,7 +867,14 @@ final class Oyiso_Agent_MCP
                 return $permission;
             }
             try {
-                $result = self::result($pluginAction ? Oyiso_Agent_Plugins::apply($run, $id) : ($orderAction ? Oyiso_Agent_Order_Update::apply($run, $id) : $ability->execute($input === [] && array_key_exists('default', $ability->get_input_schema()) ? null : $input)));
+                $rawResult = match (true) {
+                    $pluginAction => Oyiso_Agent_Plugins::apply($run, $id),
+                    $orderAction => Oyiso_Agent_Order_Update::apply($run, $id),
+                    $menuAction => Oyiso_Agent_Menus::apply($run, $id),
+                    $postStatusAction => Oyiso_Agent_Post_Status::apply($run, $id),
+                    default => $ability->execute($input === [] && array_key_exists('default', $ability->get_input_schema()) ? null : $input),
+                };
+                $result = self::result($rawResult);
             } catch (Throwable $error) {
                 $result = new WP_Error('agent_mcp_execute', Oyiso_Agent_Config::error($error->getMessage()));
             }

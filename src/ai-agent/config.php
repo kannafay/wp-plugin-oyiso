@@ -49,7 +49,7 @@ final class Oyiso_Agent_Config
 
     public static function maxSteps(): int
     {
-        return max(2, min(15, (int) self::text('max_steps', '8')));
+        return max(2, min(25, (int) self::text('max_steps', '12')));
     }
 
     /** @return array<string, string> */

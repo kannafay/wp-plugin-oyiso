@@ -1,5 +1,5 @@
 import { createPortal, createRoot, flushSync, Fragment, useRef, useState } from '@wordpress/element';
-import { Check, ChevronLeft, ChevronRight, Code2, ExternalLink, FileText, ListChecks, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Code2, ExternalLink, FileText, Globe, ListChecks, ListTree, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
 import { AgentCheckbox, AgentTooltip, AgentTooltipProvider, SmoothDetails } from './panel-layout';
 
 export const proposalFieldLabels = {
@@ -11,12 +11,15 @@ const savedStates = { pending: '尚未保存', applied: '已保存', reverted: '
 const trashStates = { pending: '等待确认', applied: '已移入回收站', reverted: '已恢复', dismissed: '已取消' };
 const mcpStates = { pending: '等待确认', executing: '已提交执行，请核对实际结果', completed: '已执行', dismissed: '已取消', failed: '执行失败，请先核对实际结果' };
 const permissionStates = { pending: '等待授权', approved: '已授权', dismissed: '暂未授权' };
+const pluginEnableStates = { pending: '等待开启', approved: '已开启', dismissed: '暂未开启' };
 const questionStates = { pending: '等待选择', answered: '已回答', dismissed: '已跳过' };
 
 const kindIcons = {
     product: Package,
     trash: Trash2,
     content: FileText,
+    post_status: Globe,
+    menu: ListTree,
     orders: ShoppingBag,
     plugin: Plug,
     mcp: Wrench,
@@ -340,6 +343,44 @@ function OrderPreview({ action }) {
 
 function ToolPreview({ action }) {
     if (action.orders) return <OrderPreview action={action} />;
+    if (action.menu_action) {
+        const m = action.menu_action;
+        const ops = { add: '添加菜单项', update: '修改菜单项', remove: '移除菜单项' };
+        const types = { page: '页面', post: '文章', taxonomy: '分类', custom: '自定义链接' };
+        const typeLabel = types[m.item_type] || m.item_type || '菜单项';
+        const titleChanged = m.operation === 'update' && m.before_title && m.before_title !== m.title;
+        const urlChanged = m.operation === 'update' && m.before_url && m.before_url !== m.url;
+        return (
+            <div className="oyiso-agent-change-body">
+                <dl className="oyiso-agent-plugin-preview">
+                    <dt>导航菜单</dt><dd>{m.menu_name}（#{m.menu_id}）</dd>
+                    <dt>操作</dt><dd>{ops[m.operation] || m.operation}</dd>
+                    <dt>标题</dt><dd>{titleChanged ? `${m.before_title} → ${m.title}` : m.title}</dd>
+                    <dt>类型</dt>
+                    <dd>
+                        {typeLabel}
+                        {m.object_id ? `（#${m.object_id}）` : ''}
+                        {m.object_status === 'draft' ? <span className="oyiso-agent-menu-draft-tag">草稿</span> : null}
+                    </dd>
+                    {m.url ? <><dt>链接</dt><dd>{urlChanged ? `${m.before_url} → ${m.url}` : <code>{m.url}</code>}</dd></> : null}
+                    {m.parent_id > 0 ? <><dt>父级</dt><dd>{m.parent_title || `#${m.parent_id}`}</dd></> : null}
+                    {m.position > 0 ? <><dt>顺序</dt><dd>第 {m.position} 位</dd></> : null}
+                </dl>
+            </div>
+        );
+    }
+    if (action.post_status) {
+        const s = action.post_status;
+        return (
+            <div className="oyiso-agent-change-body">
+                <dl className="oyiso-agent-plugin-preview">
+                    <dt>{s.post_type === 'page' ? '页面' : '文章'}</dt><dd>{s.title}（#{s.post_id}）</dd>
+                    <dt>状态变化</dt><dd>{s.before_label || s.before} → {s.after_label || s.after}</dd>
+                    {s.url ? <><dt>链接</dt><dd><code>{s.url}</code></dd></> : null}
+                </dl>
+            </div>
+        );
+    }
     if (action.plugin) {
         const state = value => ({ active: '已启用', inactive: '已停用', network_active: '网络启用' })[value] || value;
         return (
@@ -377,15 +418,30 @@ function ToolPreview({ action }) {
 }
 
 function ToolCard({ change: action, index, view, commands }) {
-    const kind = action.orders ? 'orders' : 'mcp';
-    const iconKind = action.orders ? 'orders' : action.plugin ? 'plugin' : 'mcp';
+    const kind = action.orders ? 'orders' : action.menu_action ? 'menu' : action.post_status ? 'post_status' : 'mcp';
+    const iconKind = action.orders ? 'orders' : action.plugin ? 'plugin' : action.menu_action ? 'menu' : action.post_status ? 'post_status' : 'mcp';
     const operation = action.plugin?.after === 'active' ? '启用' : '停用';
     const permitted = view.mayWrite(action.name);
     const working = view.changing.has(action.id);
-    const label = action.orders ? `确认修改 ${action.orders.items.length} 个订单` : action.plugin ? `确认${operation}` : '确认执行';
+    const menuOp = action.menu_action?.operation;
+    const isDanger = menuOp === 'remove';
+    let label = '确认执行';
+    if (action.orders) label = `确认修改 ${action.orders.items.length} 个订单`;
+    else if (action.plugin) label = `确认${operation}`;
+    else if (action.menu_action) label = menuOp === 'add' ? '确认添加菜单项' : menuOp === 'remove' ? '确认移除菜单项' : '确认修改菜单项';
+    else if (action.post_status) label = action.post_status.after === 'publish' ? '确认发布' : '确认修改状态';
+
     let notice = '确认后将调用此工具修改站点。';
     if (action.orders) notice = '仅修改以上订单的状态，不执行收款或退款。确认后会触发 WooCommerce 状态变更流程，可能发送订单通知。';
     else if (action.plugin) notice = `确认后将${operation}此插件，可能影响站点相关功能。`;
+    else if (action.menu_action) {
+        if (menuOp === 'remove') notice = '确认后仅从导航菜单移除此菜单项，原页面或文章不会被删除。';
+        else if (menuOp === 'add' && action.menu_action.object_status === 'draft') notice = '确认后将添加到导航菜单。注意：目标内容当前仍是草稿，发布前访客不可见。';
+        else if (menuOp === 'add') notice = '确认后将添加此菜单项到导航菜单。';
+        else notice = '确认后将更新导航菜单中的此菜单项。';
+    } else if (action.post_status) {
+        notice = action.post_status.after === 'publish' ? '确认后将公开发布此内容，前台访客即可访问。' : '确认后将变更此内容的发布状态。';
+    }
     return (
         <Proposal item={action} kind={kind} iconKind={iconKind} index={index} title={action.label} status={mcpStates[action.status] || action.status}>
             <ToolPreview action={action} />
@@ -410,7 +466,8 @@ function ToolCard({ change: action, index, view, commands }) {
                         {[[false, 'dismiss', '取消'], [true, 'execute', label]].map(([primary, decision, text]) => (
                             <ProposalButton
                                 key={decision}
-                                primary={primary}
+                                primary={primary && !isDanger}
+                                danger={primary && isDanger}
                                 loading={working && primary}
                                 disabled={busy(view, action.id) || (primary && !permitted)}
                                 onClick={() => commands.applyChange(action.id, decision, 'mcp')}
@@ -426,14 +483,39 @@ function ToolCard({ change: action, index, view, commands }) {
 }
 
 function PermissionCard({ change: request, index, view, commands }) {
+    const plugins = Array.isArray(request.plugins) ? request.plugins : [];
     const tools = Array.isArray(request.tools) ? request.tools : [];
+    const hasPlugins = plugins.length > 0;
+    const hasTools = tools.length > 0;
     const pending = request.status === 'pending';
     const working = view.changing.has(request.id);
+    const title = hasPlugins && hasTools ? '开启插件与写入授权' : hasPlugins ? '开启插件工具' : '工具写入授权';
+    const statusMap = hasPlugins && !hasTools ? pluginEnableStates : permissionStates;
+    const footerNotice = hasPlugins && !hasTools
+        ? '开启后助手可查询并使用该插件的只读工具；如需写入仍须授权与确认。'
+        : hasPlugins && hasTools
+            ? '确认后将开启以上插件并授予写入权限，正式修改站点前仍需在操作卡片中确认。'
+            : '仅开启以上工具权限，正式修改站点前仍需在操作卡片中确认。';
+    const dismissLabel = hasPlugins && !hasTools ? '暂不开启' : '暂不授权';
+    const approveLabel = working
+        ? (hasPlugins && !hasTools ? '开启中…' : '授权中…')
+        : (hasPlugins && hasTools ? '开启并授权' : hasPlugins ? '开启并继续' : '授权并继续');
     return (
-        <Proposal item={request} kind="permission" index={index} title="工具写入授权" status={permissionStates[request.status] || request.status}>
+        <Proposal item={request} kind="permission" index={index} title={title} status={statusMap[request.status] || request.status}>
             <div className="oyiso-agent-change-body">
                 {request.reason ? <p className="oyiso-agent-perm-reason">{request.reason}</p> : null}
                 <ul className="oyiso-agent-perm-list">
+                    {plugins.map(plugin => (
+                        <li key={`plugin:${plugin.id}`} className="oyiso-agent-perm-item is-plugin" data-agent-perm-plugin={plugin.id}>
+                            <span className="oyiso-agent-perm-source">{plugin.kind === 'pending' ? '插件开关' : '插件工具'}</span>
+                            <span className="oyiso-agent-perm-label">{plugin.label || plugin.id}</span>
+                            <span className="oyiso-agent-perm-meta">
+                                {plugin.kind === 'pending'
+                                    ? (plugin.tool_count > 0 ? `开启 MCP 并启用 ${plugin.tool_count} 个工具` : '开启插件 MCP 功能')
+                                    : (plugin.tool_count > 0 ? `启用 ${plugin.tool_count} 个工具` : '启用插件工具')}
+                            </span>
+                        </li>
+                    ))}
                     {tools.map(tool => (
                         <li key={tool.name} className="oyiso-agent-perm-item">
                             <span className="oyiso-agent-perm-source">{tool.source_label || tool.source || '工具'}</span>
@@ -445,13 +527,13 @@ function PermissionCard({ change: request, index, view, commands }) {
             </div>
             {pending ? (
                 <div className="oyiso-agent-change-footer">
-                    <p className="description">仅开启以上工具权限，正式修改站点前仍需在操作卡片中确认。</p>
+                    <p className="description">{footerNotice}</p>
                     <div className="oyiso-agent-mcp-actions">
                         <ProposalButton disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'dismiss')}>
-                            暂不授权
+                            {dismissLabel}
                         </ProposalButton>
                         <ProposalButton primary loading={working} disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'approve')}>
-                            {working ? '授权中…' : '授权并继续'}
+                            {approveLabel}
                         </ProposalButton>
                     </div>
                 </div>
@@ -723,7 +805,7 @@ function groupCards(view, commands, messages) {
     const historicalCandidate = change => !Number.isInteger(change.message_index) && change.post_id > 0 && change.kind !== 'draft';
     for (const change of contents) if (historicalCandidate(change)) latest.set(change.post_id, change);
     const history = [];
-    const labels = { permission: '权限授权', question: '选择确认', product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
+    const labels = { permission: '权限授权', question: '选择确认', product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', post_status: '发布与状态', menu: '导航菜单', mcp: '插件操作', orders: '订单修改' };
     const slots = new Map([...messages.querySelectorAll('[data-agent-message-index]')].map(row => [Number(row.dataset.agentMessageIndex), row.querySelector('[data-agent-proposal-mount]')]));
     function add(kind, item, Component) {
         const index = Number.isInteger(item.message_index) && view.run?.conversation[item.message_index]?.role === 'assistant' ? item.message_index : undefined;
@@ -749,7 +831,10 @@ function groupCards(view, commands, messages) {
     for (const change of product) add('product', change, ProductCard);
     for (const change of contents) add('content', change, ContentCard);
     for (const action of view.run?.mcp_actions || []) {
-        if (action.status !== 'cancelled') add(action.orders ? 'orders' : 'mcp', action, ToolCard);
+        if (action.status !== 'cancelled') {
+            const actionKind = action.orders ? 'orders' : action.menu_action ? 'menu' : action.post_status ? 'post_status' : 'mcp';
+            add(actionKind, action, ToolCard);
+        }
     }
     function cardGroup(cards, historical = []) {
         return Object.entries(labels).map(([kind, label]) => {

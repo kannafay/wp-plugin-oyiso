@@ -2132,6 +2132,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-perm-source { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.1)); color: var(--oyiso-color-primary, #3858e9); font-size: 11px; font-weight: 600; }
 .oyiso-agent-perm-label { color: var(--oyiso-fg); font-weight: 600; }
 .oyiso-agent-perm-code { margin-inline-start: auto; padding: 1px 6px; border-radius: 4px; background: var(--oyiso-bg, #ffffff); border: 1px solid var(--oyiso-row-border); color: var(--oyiso-muted-fg); font-family: var(--oyiso-font-mono); font-size: 11px; }
+.oyiso-agent-perm-meta { margin-inline-start: auto; color: var(--oyiso-muted-fg); font-size: 11.5px; }
+.oyiso-agent-menu-draft-tag { display: inline-flex; align-items: center; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; background: #fffbeb; border: 1px solid #fde68a; color: #b45309; font-size: 11px; font-weight: 500; line-height: 1.6; }
 /* Interactive single/multi-select question cards */
 .oyiso-agent-q-header-meta { display: inline-flex; align-items: center; flex: none; gap: 8px; }
 .oyiso-agent-q-step-nav { display: inline-flex; align-items: center; gap: 5px; }

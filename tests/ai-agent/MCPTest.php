@@ -686,4 +686,160 @@ final class MCPTest extends TestCase
             }
         }
     }
+
+    public function testNavMenuToolsRequireSnapshotAndManageMenuItemsSafely(): void
+    {
+        update_option('oyiso', [
+            'agent_enabled' => true,
+            'agent_plugin_tools_version' => '2',
+            'agent_mcp_namespaces' => ['oyiso-wordpress'],
+            'agent_write_tools' => ['oyiso/prepare-menu-item-add', 'oyiso/prepare-menu-item-update'],
+        ], false);
+
+        $menuId = wp_create_nav_menu('Oyiso Agent Test Menu ' . wp_generate_password(6, false));
+        self::assertIsInt($menuId);
+        $pageId = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Agent Menu Page']);
+        self::assertIsInt($pageId);
+
+        try {
+            $run = $this->task();
+            $tools = new Oyiso_Agent_Tools($run);
+
+            $noSnapshot = $tools->execute('prepare-menu-item-add', ['menu_id' => $menuId, 'item_type' => 'page', 'object_id' => $pageId]);
+            self::assertInstanceOf(WP_Error::class, $noSnapshot);
+            self::assertSame('agent_menu_read_required', $noSnapshot->get_error_code());
+
+            $listed = $tools->execute('list-nav-menus', ['menu_id' => $menuId]);
+            self::assertIsArray($listed);
+            self::assertSame(1, $listed['total']);
+
+            $addPending = $tools->execute('prepare-menu-item-add', ['menu_id' => $menuId, 'item_type' => 'page', 'object_id' => $pageId, 'title' => '测试菜单页']);
+            self::assertIsArray($addPending);
+            self::assertSame('pending', $addPending['status']);
+            $view = Oyiso_Agent_Store::view($run);
+            self::assertArrayNotHasKey('menu_fingerprint', $view['mcp_actions'][0]);
+            self::assertSame('draft', $view['mcp_actions'][0]['menu_action']['object_status']);
+
+            $run['status'] = 'waiting';
+            Oyiso_Agent_Store::save($run);
+            self::assertSame(200, $this->request($run, $addPending['action_id'])->get_status());
+
+            $items = wp_get_nav_menu_items($menuId);
+            self::assertIsArray($items);
+            self::assertCount(1, $items);
+            $itemId = (int) $items[0]->ID;
+            update_post_meta($itemId, '_menu_item_classes', ['keep-me-class']);
+
+            $run = Oyiso_Agent_Store::get($run['id']);
+            $tools = new Oyiso_Agent_Tools($run);
+            $tools->execute('list-nav-menus', ['menu_id' => $menuId]);
+
+            $cycle = $tools->execute('prepare-menu-item-update', ['menu_id' => $menuId, 'item_id' => $itemId, 'action' => 'update', 'parent_id' => $itemId]);
+            self::assertInstanceOf(WP_Error::class, $cycle);
+            self::assertSame('agent_menu_parent_cycle', $cycle->get_error_code());
+
+            $updPending = $tools->execute('prepare-menu-item-update', ['menu_id' => $menuId, 'item_id' => $itemId, 'action' => 'update', 'title' => '新菜单标题']);
+            self::assertIsArray($updPending);
+            $run['status'] = 'waiting';
+            Oyiso_Agent_Store::save($run);
+            self::assertSame(200, $this->request($run, $updPending['action_id'])->get_status());
+
+            $updatedItems = wp_get_nav_menu_items($menuId);
+            self::assertSame('新菜单标题', $updatedItems[0]->title);
+            self::assertContains('keep-me-class', (array) $updatedItems[0]->classes);
+
+            $run = Oyiso_Agent_Store::get($run['id']);
+            $tools = new Oyiso_Agent_Tools($run);
+            $tools->execute('list-nav-menus', ['menu_id' => $menuId]);
+            $rmPending = $tools->execute('prepare-menu-item-update', ['menu_id' => $menuId, 'item_id' => $itemId, 'action' => 'remove']);
+            self::assertIsArray($rmPending);
+            $run['status'] = 'waiting';
+            Oyiso_Agent_Store::save($run);
+            self::assertSame(200, $this->request($run, $rmPending['action_id'])->get_status());
+
+            self::assertEmpty(wp_get_nav_menu_items($menuId));
+            self::assertInstanceOf(WP_Post::class, get_post($pageId));
+        } finally {
+            wp_delete_nav_menu($menuId);
+            wp_delete_post($pageId, true);
+        }
+    }
+
+    public function testPostStatusToolPublishesAndSwitchesStatusWithGuardrails(): void
+    {
+        update_option('oyiso', [
+            'agent_enabled' => true,
+            'agent_plugin_tools_version' => '2',
+            'agent_mcp_namespaces' => ['oyiso-wordpress'],
+            'agent_write_tools' => ['oyiso/prepare-post-status'],
+        ], false);
+
+        $pageId = wp_insert_post(['post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Agent Status Page']);
+        self::assertIsInt($pageId);
+
+        try {
+            $run = $this->task();
+            $tools = new Oyiso_Agent_Tools($run);
+
+            $unread = $tools->execute('prepare-post-status', ['post_id' => $pageId, 'status' => 'publish']);
+            self::assertInstanceOf(WP_Error::class, $unread);
+            self::assertSame('agent_post_status_read_required', $unread->get_error_code());
+
+            $read = $tools->execute('get-post', ['post_id' => $pageId]);
+            self::assertIsArray($read);
+
+            $pending = $tools->execute('prepare-post-status', ['post_id' => $pageId, 'status' => 'publish']);
+            self::assertIsArray($pending);
+            self::assertSame('pending', $pending['status']);
+            $view = Oyiso_Agent_Store::view($run);
+            self::assertArrayNotHasKey('post_status_fingerprint', $view['mcp_actions'][0]);
+            self::assertSame('draft', $view['mcp_actions'][0]['post_status']['before']);
+            self::assertSame('publish', $view['mcp_actions'][0]['post_status']['after']);
+
+            $run['status'] = 'waiting';
+            Oyiso_Agent_Store::save($run);
+            self::assertSame(200, $this->request($run, $pending['action_id'])->get_status());
+            self::assertSame('publish', get_post_status($pageId));
+        } finally {
+            wp_delete_post($pageId, true);
+        }
+    }
+
+    public function testPermissionRequestEnablesPluginsAndWriteToolsFromChat(): void
+    {
+        update_option('oyiso', [
+            'agent_enabled' => true,
+            'agent_plugin_tools_version' => '2',
+            'agent_mcp_namespaces' => ['oyiso-wordpress'],
+            'agent_write_tools' => [],
+        ], false);
+
+        $requestable = Oyiso_Agent_MCP::requestablePlugins(true);
+        self::assertArrayHasKey('fixture-mcp', $requestable);
+        self::assertSame('disabled', $requestable['fixture-mcp']['kind']);
+        self::assertStringContainsString('fixture-mcp', Oyiso_Agent_MCP::instructions());
+
+        $run = $this->task();
+        $tools = new Oyiso_Agent_Tools($run);
+        $queued = $tools->execute('request-tool-permission', [
+            'plugins' => ['fixture-mcp'],
+            'tools' => ['fixture-mcp/write'],
+            'reason' => '开启测试插件并授权写入',
+        ]);
+        self::assertIsArray($queued);
+        self::assertSame('awaiting_user_authorization', $queued['status']);
+        self::assertSame(['fixture-mcp'], $queued['plugins']);
+        self::assertSame(['fixture-mcp/write'], $queued['tools']);
+
+        $run['status'] = 'waiting';
+        Oyiso_Agent_Store::save($run);
+
+        $req = new WP_REST_Request('POST', '/oyiso-agent/v1/runs/' . $run['id'] . '/permissions/' . $queued['request_id']);
+        $req->set_param('action', 'approve');
+        $res = rest_do_request($req);
+        self::assertSame(200, $res->get_status());
+        self::assertSame('queued', $res->get_data()['status']);
+        self::assertContains('fixture-mcp', Oyiso_Agent_MCP::namespaces(Oyiso_Agent_Config::options(true)));
+        self::assertContains('fixture-mcp/write', Oyiso_Agent_Permissions::granted(true));
+    }
 }

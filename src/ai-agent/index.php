@@ -23,6 +23,8 @@ require_once __DIR__ . '/model-settings.php';
 require_once __DIR__ . '/product-trash.php';
 require_once __DIR__ . '/page-context.php';
 require_once __DIR__ . '/content.php';
+require_once __DIR__ . '/post-status.php';
+require_once __DIR__ . '/menus.php';
 require_once __DIR__ . '/plugins.php';
 require_once __DIR__ . '/query-source.php';
 require_once __DIR__ . '/query-filter.php';

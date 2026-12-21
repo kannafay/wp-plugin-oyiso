@@ -43,7 +43,7 @@ final class Oyiso_Agent_Runner
         Oyiso_Agent_Store::beginExecution($run, $replaceFrom);
         Oyiso_Agent_Questions::dismissPending($run);
         // Read-before-write snapshots belong to one user turn, not the whole conversation.
-        unset($run['partial'], $run['post_snapshots'], $run['product_snapshots'], $run['plugin_snapshots'], $run['order_snapshots'], $run['plugin_retry'], $run['context_retry'], $run['completion_state'], $run['completion_retries'], $run['tool_recovery'], $run['proposal_resume']);
+        unset($run['partial'], $run['post_snapshots'], $run['product_snapshots'], $run['plugin_snapshots'], $run['order_snapshots'], $run['menu_snapshots'], $run['plugin_retry'], $run['context_retry'], $run['completion_state'], $run['completion_retries'], $run['tool_recovery'], $run['proposal_resume']);
         $run['snapshots'] = [];
         foreach ($run['messages'] as &$previous) unset($previous['oyiso_page_context']);
         unset($previous, $run['page_context']);
@@ -282,10 +282,30 @@ final class Oyiso_Agent_Runner
                 foreach ($run['mcp_actions'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['mcp_actions']) { $proposal['message_index'] = $owner; $run['mcp_actions'][$index] = $proposal; }
                 foreach ($run['permission_requests'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['permission_requests']) { $proposal['message_index'] = $owner; $run['permission_requests'][$index] = $proposal; }
                 foreach ($run['question_requests'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['question_requests']) { $proposal['message_index'] = $owner; $run['question_requests'][$index] = $proposal; }
-                $pluginActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true));
-                $orderActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => $action['name'] === Oyiso_Agent_Order_Update::TOOL);
-                $onlyPermissions = count($run['permission_requests'] ?? []) > $permBefore && count($run['changes']) + count($run['content_changes'] ?? []) === $proposalsBefore && count($run['mcp_actions'] ?? []) === $mcpBefore;
-                $run['conversation'][] = ['role' => 'assistant', 'text' => $onlyPermissions ? '需要先开启相关写入权限，点击下方授权后我将自动继续处理。' : ($orderActions !== [] ? '订单状态修改方案已生成，尚未执行。请核对卡片中的订单和前后状态，再确认执行。' : ($pluginActions !== [] ? '插件启停方案已生成，尚未执行。请核对插件名称和状态，再确认是否执行。' : (count($run['mcp_actions'] ?? []) > $mcpBefore ? 'MCP 操作尚未执行。请查看工具和参数，再选择是否执行。' : $review))), 'model' => $turn->model, 'model_label' => $replyLabel];
+                $newMcpActions = array_slice($run['mcp_actions'] ?? [], $mcpBefore);
+                $pluginActions = array_filter($newMcpActions, static fn(array $action): bool => in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true));
+                $orderActions = array_filter($newMcpActions, static fn(array $action): bool => $action['name'] === Oyiso_Agent_Order_Update::TOOL);
+                $menuActions = array_filter($newMcpActions, static fn(array $action): bool => in_array($action['name'], Oyiso_Agent_Menus::ACTIONS, true));
+                $postStatusActions = array_filter($newMcpActions, static fn(array $action): bool => $action['name'] === Oyiso_Agent_Post_Status::TOOL);
+                $newPerms = array_slice($run['permission_requests'] ?? [], $permBefore);
+                $onlyPermissions = $newPerms !== [] && count($run['changes']) + count($run['content_changes'] ?? []) === $proposalsBefore && $newMcpActions === [];
+                $permHasPlugins = count(array_filter($newPerms, static fn(array $req): bool => !empty($req['plugins']))) > 0;
+                $permHasTools = count(array_filter($newPerms, static fn(array $req): bool => !empty($req['tools']))) > 0;
+                $permText = $permHasPlugins && $permHasTools
+                    ? '需要先开启相关插件并授权写入权限，点击下方确认后我将自动继续处理。'
+                    : ($permHasPlugins ? '需要先开启相关插件工具，点击下方确认后我将自动继续处理。' : '需要先开启相关写入权限，点击下方授权后我将自动继续处理。');
+                $assistantText = $onlyPermissions
+                    ? $permText
+                    : ($orderActions !== []
+                        ? '订单状态修改方案已生成，尚未执行。请核对卡片中的订单和前后状态，再确认执行。'
+                        : ($pluginActions !== []
+                            ? '插件启停方案已生成，尚未执行。请核对插件名称和状态，再确认是否执行。'
+                            : ($menuActions !== []
+                                ? '导航菜单操作方案已生成，尚未执行。请核对卡片中的菜单和变更内容，再确认执行。'
+                                : ($postStatusActions !== []
+                                    ? '内容状态变更方案已生成，尚未执行。请核对卡片中的标题和前后状态，再确认执行。'
+                                    : ($newMcpActions !== [] ? 'MCP 操作尚未执行。请查看工具和参数，再选择是否执行。' : $review)))));
+                $run['conversation'][] = ['role' => 'assistant', 'text' => $assistantText, 'model' => $turn->model, 'model_label' => $replyLabel];
             } elseif ($hasNewQuestions) {
                 $run['status'] = $pendingAction ? 'waiting' : 'awaiting_input';
                 if (trim($text) === '') {

@@ -5033,3 +5033,184 @@ test('sheet/fullscreen scroll-lock avoids body overflow:hidden and markdown tabl
     const thRule = css.match(/\.oyiso-agent-message-content th\s*\{[^}]+\}/)?.[0] || '';
     assert.doesNotMatch(thRule, /position:\s*sticky/);
 });
+
+test('menu action and post status confirmation cards render structured previews and submit via mcp endpoint', async t => {
+    const actions = [
+        {
+            id: 'menu-add-1',
+            name: 'oyiso/prepare-menu-item-add',
+            label: '添加菜单项到「主导航」',
+            input_json: '{}',
+            status: 'pending',
+            result: '',
+            message_index: 1,
+            menu_action: {
+                operation: 'add',
+                menu_id: 5,
+                menu_name: '主导航',
+                item_type: 'page',
+                object_id: 42,
+                object_status: 'draft',
+                title: '测试落地页',
+                url: 'https://vape.local/?page_id=42',
+                parent_id: 0,
+                position: 0,
+            },
+        },
+        {
+            id: 'menu-rm-1',
+            name: 'oyiso/prepare-menu-item-update',
+            label: '从「主导航」移除菜单项',
+            input_json: '{}',
+            status: 'pending',
+            result: '',
+            message_index: 1,
+            menu_action: {
+                operation: 'remove',
+                menu_id: 5,
+                menu_name: '主导航',
+                item_id: 88,
+                item_type: 'page',
+                title: '旧菜单项',
+                url: 'https://vape.local/old/',
+                parent_id: 0,
+                position: 2,
+            },
+        },
+        {
+            id: 'status-pub-1',
+            name: 'oyiso/prepare-post-status',
+            label: '发布页面：测试落地页',
+            input_json: '{}',
+            status: 'pending',
+            result: '',
+            message_index: 1,
+            post_status: {
+                post_id: 42,
+                post_type: 'page',
+                title: '测试落地页',
+                before: 'draft',
+                before_label: '草稿',
+                after: 'publish',
+                after_label: '已发布',
+                url: 'https://vape.local/?page_id=42',
+            },
+        },
+    ];
+    let current = task({
+        status: 'waiting',
+        conversation: [
+            { role: 'user', text: '发布页面并加入菜单' },
+            { role: 'assistant', text: '操作方案已生成。', model: 'model-a' },
+        ],
+        mcp_actions: actions,
+    });
+    const posted = [];
+    const f = fixture(t, (route, options) => {
+        if (route === 'runs/12') return current;
+        if (route.startsWith('runs/12/mcp/') && options?.method === 'POST') {
+            const actionId = route.split('/').pop();
+            posted.push({ actionId, body: JSON.parse(options.body) });
+            current = {
+                ...current,
+                mcp_actions: current.mcp_actions.map(item => item.id === actionId ? { ...item, status: 'completed' } : item),
+            };
+            return current;
+        }
+        return undefined;
+    }, {
+        writeTools: ['oyiso/prepare-menu-item-add', 'oyiso/prepare-menu-item-update', 'oyiso/prepare-post-status'],
+    }, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    assert.equal(f.$('[data-agent-change-heading="menu"]').textContent, '导航菜单');
+    assert.equal(f.$('[data-agent-change-heading="post_status"]').textContent, '发布与状态');
+
+    const addCard = f.$('[data-agent-proposal-id="menu-add-1"]');
+    assert.match(addCard.textContent, /主导航（#5）/);
+    assert.match(addCard.textContent, /测试落地页/);
+    assert.ok(addCard.querySelector('.oyiso-agent-menu-draft-tag'));
+    const addBtn = [...addCard.querySelectorAll('button')].find(btn => btn.textContent.includes('确认添加菜单项'));
+    assert.ok(addBtn && !addBtn.disabled);
+
+    const rmCard = f.$('[data-agent-proposal-id="menu-rm-1"]');
+    const rmBtn = [...rmCard.querySelectorAll('button')].find(btn => btn.textContent.includes('确认移除菜单项'));
+    assert.ok(rmBtn && rmBtn.classList.contains('oyiso-button-danger'));
+    assert.match(rmCard.textContent, /原页面或文章不会被删除/);
+
+    const pubCard = f.$('[data-agent-proposal-id="status-pub-1"]');
+    assert.match(pubCard.textContent, /草稿 → 已发布/);
+    const pubBtn = [...pubCard.querySelectorAll('button')].find(btn => btn.textContent.includes('确认发布'));
+    assert.ok(pubBtn && !pubBtn.disabled);
+
+    f.flush(() => pubBtn.click());
+    await settle();
+    assert.deepEqual(posted, [{ actionId: 'status-pub-1', body: { action: 'execute' } }]);
+    assert.equal(f.$('[data-agent-proposal-id="status-pub-1"]').dataset.status, 'completed');
+});
+
+test('permission card supports one-click plugin enablement alone and combined with write tools', async t => {
+    let current = task({
+        status: 'waiting',
+        conversation: [
+            { role: 'user', text: '用 Elementor 和 SEOPress 搭页面' },
+            { role: 'assistant', text: '需要先开启相关插件工具。', model: 'model-a' },
+        ],
+        permission_requests: [
+            {
+                id: 'perm-plugin-only',
+                tools: [],
+                plugins: [{ id: 'seopress', label: 'SEOPress', kind: 'pending', tool_count: 39 }],
+                reason: '开启 SEOPress SEO 工具',
+                status: 'pending',
+                message_index: 1,
+            },
+            {
+                id: 'perm-combo',
+                tools: [{ name: 'elementor/create-page', label: 'Create Elementor Page', source: 'elementor', source_label: 'Elementor' }],
+                plugins: [{ id: 'elementor', label: 'Elementor', kind: 'disabled', tool_count: 34 }],
+                reason: '启用 Elementor 并授权建页',
+                status: 'pending',
+                message_index: 1,
+            },
+        ],
+    });
+    const posted = [];
+    const f = fixture(t, (route, options) => {
+        if (route === 'runs/12') return current;
+        if (route.startsWith('runs/12/permissions/') && options?.method === 'POST') {
+            const reqId = route.split('/').pop();
+            posted.push({ reqId, body: JSON.parse(options.body) });
+            current = {
+                ...current,
+                permission_requests: current.permission_requests.map(item => item.id === reqId ? { ...item, status: 'approved' } : item),
+            };
+            return { ...current, writeTools: ['elementor/create-page'] };
+        }
+        return undefined;
+    }, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    const pluginCard = f.$('[data-agent-proposal-id="perm-plugin-only"]');
+    assert.equal(pluginCard.querySelector('h4').textContent, '开启插件工具');
+    assert.equal(pluginCard.querySelector('.oyiso-agent-change-status').textContent, '等待开启');
+    assert.match(pluginCard.querySelector('[data-agent-perm-plugin="seopress"]').textContent, /插件开关.*SEOPress.*开启 MCP 并启用 39 个工具/);
+    const enableBtn = [...pluginCard.querySelectorAll('button')].find(btn => btn.textContent.includes('开启并继续'));
+    assert.ok(enableBtn);
+
+    const comboCard = f.$('[data-agent-proposal-id="perm-combo"]');
+    assert.equal(comboCard.querySelector('h4').textContent, '开启插件与写入授权');
+    assert.match(comboCard.querySelector('[data-agent-perm-plugin="elementor"]').textContent, /插件工具.*Elementor.*启用 34 个工具/);
+    assert.match(comboCard.textContent, /elementor\/create-page/);
+    const comboBtn = [...comboCard.querySelectorAll('button')].find(btn => btn.textContent.includes('开启并授权'));
+    assert.ok(comboBtn);
+
+    f.flush(() => enableBtn.click());
+    await settle();
+    assert.deepEqual(posted, [{ reqId: 'perm-plugin-only', body: { action: 'approve' } }]);
+    assert.equal(f.$('[data-agent-proposal-id="perm-plugin-only"] .oyiso-agent-change-status').textContent, '已开启');
+});

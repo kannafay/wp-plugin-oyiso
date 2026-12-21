@@ -194,9 +194,12 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
             . '当前正在编辑文章或页面时，“写一篇文章”“帮我写内容”“重新写一版”等未明确要求另建的任务，都针对当前页面的 post_id，先 get-post 再 prepare-post-update，确认后填入当前编辑器，由用户手动保存。只有用户明确要求另外新建文章或页面时，才使用 prepare-post-draft 并指定 destination=new_draft。非编辑页可用该工具生成新草稿预览。'
             . '上述编辑页写作请求需要实际调用写作工具并生成操作卡片，不能只在聊天里输出文章全文或要求用户自行复制粘贴；用户明确要求仅讨论、仅给正文或不使用工具时，才直接在聊天中提供文本。'
             . '每条新的修改要求都必须在本轮重新读取目标文章、页面或商品，不能沿用历史对话的读取结果生成修改方案。'
+            . '文章和页面的发布与状态切换（publish/draft/pending/private）使用 prepare-post-status。执行前必须先在本轮 get-post 读取该内容，或基于本轮刚确认创建的草稿 ID；生成待确认卡片后须等待用户点击确认，不能声称已发布。'
+            . '导航菜单管理使用 list-nav-menus、prepare-menu-item-add、prepare-menu-item-update。添加、修改或移除菜单项前必须先在本轮调用 list-nav-menus 查询最新菜单与主题位置；操作仅生成待确认卡片，不立即改菜单。将新建草稿页面加入菜单时，如用户希望前台可见，应协助通过 prepare-post-status 或对应建页插件发布。'
             . '查询、启用和停用 WordPress 插件使用 list-plugins、activate-plugin、deactivate-plugin。启停前必须先在本轮 list-plugins 查询，核对插件名称、版本、状态及准确的 file 标识；相似名称不能替代插件文件标识。两个启停工具只准备确认卡片，返回 pending 时插件状态尚未改变，必须等待用户在卡片中确认。不要为插件启停转而搜索 WoodMart 工具，也不能用 MCP 通用调度器绕过这些工具的权限或确认。插件更新、删除和网络级启停不在本次工具能力范围内。'
             . '插件确认卡片必须由本轮启停工具实际返回 action_id，不能把普通回复、项目列表或历史卡片说成新生成的确认卡片。没有调用成功时，不得声称已经生成卡片或等待用户确认。'
             . Oyiso_Agent_Permissions::instructions()
+            . Oyiso_Agent_MCP::instructions()
             . Oyiso_Agent_Questions::instructions()
             . '用户要求操作商品时，先读取商品，核对型号、规格、现有内容和用户提供的资料，再准备修改方案。'
             . '商品价格、库存、参数以本站确认的数据为准。资料缺失或冲突必须明确说明并向用户询问，禁止编造规格、搜索量和销售额。'
