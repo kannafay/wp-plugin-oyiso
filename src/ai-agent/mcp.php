@@ -387,7 +387,7 @@ final class Oyiso_Agent_MCP
         }
 
         if (isset($byNamespace['elementor']) || isset($requestable['elementor'])) {
-            $lines[] = '- Elementor workflow: `mcp-list-tools(search="elementor")` -> `elementor/create-page` -> `elementor/list-widget-schemas` / `elementor/get-widget-schemas` -> `elementor/build-composition` or `elementor/manage-elements` -> `elementor/publish-document` (or `prepare-post-status`). Distinct from WoodMart Gutenberg blocks—never mix.';
+            $lines[] = '- Elementor workflow: `mcp-list-tools(search="elementor")` -> `elementor/create-page` -> `elementor/list-widget-schemas` / `elementor/get-widget-schemas` -> `elementor/build-composition` (compose the full page layout inside ONE root `<e-div-block>` or `<e-flexbox>` wrapper in a SINGLE call rather than one section per call, so the user confirms once) -> `elementor/publish-document` (or `prepare-post-status`) -> follow-up actions (e.g. `prepare-menu-item-add`). Distinct from WoodMart Gutenberg blocks—never mix.';
         }
 
         if (isset($byNamespace['woodmart']) || isset($requestable['woodmart'])) {
@@ -800,7 +800,11 @@ final class Oyiso_Agent_MCP
             if (is_wp_error($permission)) return $permission;
         }
         if ($operation === 'mcp-describe-tool') {
-            return ['name' => $name, 'description' => $ability->get_description(), 'input_schema' => $ability->get_input_schema(), 'readonly' => self::readonly($ability), 'notice' => self::readonly($ability) ? '只读工具可直接调用。' : '修改类工具仅生成待确认操作，用户在界面中批准后才会执行。'];
+            $description = $ability->get_description();
+            if (mb_strlen($description) > 12000) {
+                $description = mb_substr($description, 0, 8000) . "\n...[truncated middle]...\n" . mb_substr($description, -4000);
+            }
+            return ['name' => $name, 'description' => $description, 'input_schema' => $ability->get_input_schema(), 'readonly' => self::readonly($ability), 'notice' => self::readonly($ability) ? 'Read-only tool; callable directly.' : 'Write tool; creates a pending confirmation card for user approval.'];
         }
         $json = is_string($input['input_json'] ?? null) ? $input['input_json'] : '{}';
         $args = json_decode($json, true);
