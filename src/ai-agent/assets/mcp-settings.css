@@ -109,11 +109,13 @@
 
 .oyiso-agent-write-dialog-bar {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-block-size: 42px;
-    padding: 7px 20px;
+    block-size: 44px;
+    min-block-size: 44px;
+    padding: 0 20px;
     box-sizing: border-box;
     border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
     background: var(--oyiso-sidebar, #f7f9fc);
@@ -184,8 +186,9 @@
     overflow-wrap: anywhere;
 }
 
-.oyiso-agent-write-item.is-checked .oyiso-agent-write-item-label {
-    font-weight: 500;
+.oyiso-agent-tools-dialog input[type="checkbox"][aria-hidden="true"] {
+    min-width: 0;
+    min-height: 0;
 }
 
 .oyiso-agent-tools-dialog {
@@ -225,6 +228,7 @@
 .oyiso-agent-tools-dialog-count {
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -447,7 +451,7 @@
     }
 
     .oyiso-agent-write-dialog-bar {
-        padding: 7px 16px;
+        padding: 0 16px;
     }
 
     .oyiso-agent-write-item {
