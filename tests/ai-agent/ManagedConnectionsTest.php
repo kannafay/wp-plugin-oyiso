@@ -549,14 +549,17 @@ final class ManagedConnectionsTest extends TestCase
             self::assertSame(2048, $body['max_tokens']);
             self::assertSame('oyiso_connection_probe', $body['tools'][0]['name']);
             self::assertSame('object', $body['tools'][0]['input_schema']['type']);
+            self::assertSame(['type' => 'ephemeral'], $body['tools'][0]['cache_control']);
             if (++$seen === 1) {
                 self::assertSame('user', $body['messages'][0]['role']);
+                self::assertSame(['type' => 'ephemeral'], $body['messages'][0]['content'][0]['cache_control']);
                 return self::response(self::nativeResponse('anthropic_messages', $parts, 'tool_use'));
             }
+            self::assertArrayNotHasKey('cache_control', $body['messages'][0]['content'][0]);
             self::assertSame('assistant', $body['messages'][1]['role']);
             self::assertSame($parts, $body['messages'][1]['content']);
             self::assertSame('user', $body['messages'][2]['role']);
-            self::assertSame(['type' => 'tool_result', 'tool_use_id' => 'native-call', 'content' => '{"value":"ok"}'], $body['messages'][2]['content'][0]);
+            self::assertSame(['type' => 'tool_result', 'tool_use_id' => 'native-call', 'content' => '{"value":"ok"}', 'cache_control' => ['type' => 'ephemeral']], $body['messages'][2]['content'][0]);
             return self::response(self::nativeResponse('anthropic_messages', [['type' => 'text', 'text' => 'OK']]));
         });
         $result = $this->request('POST', 'providers/' . $row['id'] . '/test', ['model' => 'fixture-model']);
@@ -609,9 +612,17 @@ final class ManagedConnectionsTest extends TestCase
                 self::assertSame($anthropic ? 'https://claude.example.com/v1/messages' : ($responses ? 'https://openai.example.com/v1/responses' : 'https://gemini.example.com/v1beta/models/gemini-fixture:generateContent'), $url);
                 self::assertSame(($responses ? 'Bearer ' : '') . 'fixture-' . $protocol . '-key', $args['headers'][$anthropic ? 'x-api-key' : ($responses ? 'Authorization' : 'x-goog-api-key')]);
                 $body = json_decode($args['body'], true);
-                self::assertStringContainsString('WordPress admin operations assistant', $anthropic ? $body['system'] : ($responses ? $body['instructions'] : $body['systemInstruction']['parts'][0]['text']));
+                if ($anthropic) {
+                    self::assertIsArray($body['system']);
+                    self::assertSame('text', $body['system'][0]['type']);
+                    self::assertSame(['type' => 'ephemeral'], $body['system'][0]['cache_control']);
+                    self::assertSame(['type' => 'ephemeral'], $body['tools'][count($body['tools']) - 1]['cache_control']);
+                    self::assertStringContainsString('WordPress admin operations assistant', $body['system'][0]['text']);
+                } else {
+                    self::assertStringContainsString('WordPress admin operations assistant', $responses ? $body['instructions'] : $body['systemInstruction']['parts'][0]['text']);
+                }
                 self::assertNotEmpty($body['tools']);
-                self::assertSame(4096, $anthropic ? $body['max_tokens'] : ($responses ? $body['max_output_tokens'] : $body['generationConfig']['maxOutputTokens']));
+                self::assertSame(16384, $anthropic ? $body['max_tokens'] : ($responses ? $body['max_output_tokens'] : $body['generationConfig']['maxOutputTokens']));
                 return self::response(self::nativeResponse($protocol, [$anthropic ? ['type' => 'text', 'text' => '已读取。'] : ($responses ? self::responsesMessage('已读取。') : ['text' => '已读取。'])]));
             });
             $turn = (new Oyiso_Agent_Model())->generate([(new UserMessage([new MessagePart('读取商品')]))->toArray()], ['oyiso/get-product']);
@@ -619,6 +630,7 @@ final class ManagedConnectionsTest extends TestCase
             self::assertSame($model, $turn->model); self::assertSame(10, $turn->tokens);
             self::assertSame($anthropic ? 7 : 2, $turn->inputTokens);
             self::assertSame($anthropic ? 3 : 8, $turn->outputTokens);
+            self::assertSame($anthropic ? 5 : 0, $turn->cachedTokens);
             self::assertSame('已读取。', $turn->message->getParts()[0]->getText());
         }
     }
@@ -766,7 +778,7 @@ final class ManagedConnectionsTest extends TestCase
                     self::assertSame('second', $protocol === 'anthropic_messages' ? $parts[1]['tool_use_id'] : $parts[1]['functionResponse']['id']);
                 }
                 self::assertStringContainsString('保留两项返回结果', wp_json_encode($body, JSON_UNESCAPED_UNICODE));
-                self::assertStringContainsString('当前后台页面资料', wp_json_encode($body, JSON_UNESCAPED_UNICODE));
+                self::assertStringContainsString('Admin page context snapshot', wp_json_encode($body, JSON_UNESCAPED_UNICODE));
                 return self::schemaReply($protocol);
             });
             foreach ([false, true] as $stream) {
@@ -881,5 +893,74 @@ final class ManagedConnectionsTest extends TestCase
             self::assertSame(400, $result->get_status(), wp_json_encode($result->get_data()));
             self::assertStringNotContainsString('fixture-first-key', wp_json_encode($result->get_data()));
         }
+    }
+
+    public function testPromptCachingKeysBreakpointsAndTelemetryWorkAcrossAllProtocols(): void
+    {
+        $history = [(new UserMessage([new MessagePart('检查缓存')]))->toArray()];
+
+        // 1. OpenAI Responses: sends prompt_cache_key when scoped and parses input_tokens_details.cached_tokens.
+        $responsesRow = $this->create(['preset' => 'openai', 'protocol' => 'openai_responses', 'url' => 'https://api.openai.com/v1']);
+        $seenResponses = null;
+        $this->mockHttp(static function ($pre, $args) use (&$seenResponses) {
+            $seenResponses = json_decode($args['body'], true);
+            $resp = self::responsesResponse([self::responsesMessage('OK')]);
+            $resp['usage'] = ['input_tokens' => 4000, 'output_tokens' => 50, 'total_tokens' => 4050, 'input_tokens_details' => ['cached_tokens' => 3200]];
+            return self::response($resp);
+        });
+        $turn = Oyiso_Agent_Connections::withCacheKey('oyiso_test_cache_key', static fn() => (new Oyiso_Agent_Model())->generate($history, ['oyiso/get-current-page'], $responsesRow['id'] . '|fixture-model'));
+        self::assertInstanceOf(Oyiso_Agent_Turn::class, $turn);
+        self::assertSame('oyiso_test_cache_key', $seenResponses['prompt_cache_key']);
+        self::assertSame(3200, $turn->cachedTokens);
+        self::assertSame(0, $turn->cacheWriteTokens);
+
+        // 2. OpenAI Compatible: prompt_cache_key only on api.openai.com; DeepSeek & OpenAI usage parsed without double-counting.
+        $openaiChat = $this->create(['name' => 'OpenAI Chat', 'preset' => 'openai', 'protocol' => 'openai_chat', 'url' => 'https://api.openai.com/v1']);
+        $deepseekChat = $this->create(['name' => 'DeepSeek Chat', 'preset' => 'deepseek', 'protocol' => 'openai_chat', 'url' => 'https://api.deepseek.com']);
+        foreach ([[$openaiChat, true], [$deepseekChat, false]] as [$row, $expectsKey]) {
+            $seenBody = null;
+            $this->mockHttp(static function ($pre, $args) use (&$seenBody) {
+                $seenBody = json_decode($args['body'], true);
+                return self::response([
+                    'id' => 'chat-cache',
+                    'choices' => [['message' => ['role' => 'assistant', 'content' => 'OK'], 'finish_reason' => 'stop']],
+                    'usage' => ['prompt_tokens' => 5000, 'completion_tokens' => 20, 'total_tokens' => 5020, 'prompt_tokens_details' => ['cached_tokens' => 4864], 'prompt_cache_hit_tokens' => 4864],
+                ]);
+            });
+            $turn = Oyiso_Agent_Connections::withCacheKey('oyiso_test_cache_key', static fn() => (new Oyiso_Agent_Model())->generate($history, ['oyiso/get-current-page'], $row['id'] . '|fixture-model'));
+            self::assertInstanceOf(Oyiso_Agent_Turn::class, $turn);
+            if ($expectsKey) self::assertSame('oyiso_test_cache_key', $seenBody['prompt_cache_key']);
+            else self::assertArrayNotHasKey('prompt_cache_key', $seenBody);
+            self::assertSame(4864, $turn->cachedTokens);
+        }
+
+        // 3. Anthropic: cache_control on tools/system/last non-thinking block + cache_read & cache_creation telemetry.
+        $anthropicRow = $this->create(['name' => 'Claude', 'preset' => 'custom', 'protocol' => 'anthropic_messages', 'url' => 'https://api.anthropic.com/v1']);
+        $seenAnthropic = null;
+        $this->mockHttp(static function ($pre, $args) use (&$seenAnthropic) {
+            $seenAnthropic = json_decode($args['body'], true);
+            $resp = self::nativeResponse('anthropic_messages', [['type' => 'text', 'text' => 'OK']]);
+            $resp['usage'] = ['input_tokens' => 100, 'cache_read_input_tokens' => 4200, 'cache_creation_input_tokens' => 300, 'output_tokens' => 40];
+            return self::response($resp);
+        });
+        $turn = (new Oyiso_Agent_Model())->generate($history, ['oyiso/get-current-page'], $anthropicRow['id'] . '|fixture-model');
+        self::assertInstanceOf(Oyiso_Agent_Turn::class, $turn);
+        self::assertSame(['type' => 'ephemeral'], $seenAnthropic['system'][0]['cache_control']);
+        self::assertSame(['type' => 'ephemeral'], $seenAnthropic['tools'][count($seenAnthropic['tools']) - 1]['cache_control']);
+        self::assertSame(['type' => 'ephemeral'], $seenAnthropic['messages'][0]['content'][0]['cache_control']);
+        self::assertSame(4600, $turn->inputTokens);
+        self::assertSame(4200, $turn->cachedTokens);
+        self::assertSame(300, $turn->cacheWriteTokens);
+
+        // 4. Gemini: parses usageMetadata.cachedContentTokenCount.
+        $geminiRow = $this->create(['name' => 'Gemini', 'preset' => 'gemini', 'protocol' => 'gemini', 'url' => 'https://generativelanguage.googleapis.com/v1beta']);
+        $this->mockHttp(static function () {
+            $resp = self::nativeResponse('gemini', [['text' => 'OK']]);
+            $resp['usageMetadata'] = ['promptTokenCount' => 6000, 'cachedContentTokenCount' => 4500, 'candidatesTokenCount' => 30, 'totalTokenCount' => 6030];
+            return self::response($resp);
+        });
+        $turn = (new Oyiso_Agent_Model())->generate($history, ['oyiso/get-current-page'], $geminiRow['id'] . '|fixture-model');
+        self::assertInstanceOf(Oyiso_Agent_Turn::class, $turn);
+        self::assertSame(4500, $turn->cachedTokens);
     }
 }

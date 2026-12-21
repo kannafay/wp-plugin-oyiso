@@ -119,7 +119,7 @@ final class Oyiso_Agent_Stream_Decoder
     private function chat(array $event): void
     {
         if (isset($event['id'])) $this->data['id'] = $event['id'];
-        if (isset($event['usage'])) $this->data['usage'] = $event['usage'];
+        if (is_array($event['usage'] ?? null)) $this->data['usage'] = $event['usage'];
         $choice = self::object(self::object($event['choices'] ?? [])[0] ?? []);
         $delta = self::object($choice['delta'] ?? []);
         $message = self::object($this->data['message'] ?? ['role' => 'assistant', 'content' => '']);
@@ -168,7 +168,8 @@ final class Oyiso_Agent_Stream_Decoder
         }
         if ($type === 'message_delta') {
             $this->data = array_replace($this->data, self::object($event['delta'] ?? []));
-            $this->data['usage'] = array_replace(self::object($this->data['usage'] ?? []), self::object($event['usage'] ?? []));
+            $deltaUsage = array_filter(self::object($event['usage'] ?? []), static fn(mixed $value): bool => $value !== null);
+            $this->data['usage'] = array_replace(self::object($this->data['usage'] ?? []), $deltaUsage);
         }
         if ($type === 'message_stop') $this->complete = true;
     }

@@ -65,7 +65,9 @@ final class Oyiso_Agent_Messages
             if ($offset === null) return new WP_Error('agent_message_history', '原始消息记录不完整，请新建对话后重新发送。', ['status' => 409]);
 
             // Keep the original page when no newer page context was supplied.
-            if ($context === null && isset($run['messages'][$offset]['oyiso_page_context'])) $context = $run['page_context'] ?? null;
+            if ($context === null && isset($run['messages'][$offset]['oyiso_page_context'])) {
+                $context = Oyiso_Agent_Page_Context::stored($run['messages'][$offset]['oyiso_page_context']) ?? ($run['page_context'] ?? null);
+            }
             self::rewind($run, $start, $offset);
             $run['selection'] = $selection;
             // The lock ensures the cancelled worker has exited before starting a replacement turn.
@@ -130,6 +132,10 @@ final class Oyiso_Agent_Messages
         }
         $run['messages'] = array_slice($run['messages'], 0, $offset);
         $run['conversation'] = array_slice($run['conversation'], 0, $start);
+        if (isset($run['pruned_before'])) {
+            $run['pruned_before'] = min((int) $run['pruned_before'], $offset);
+            if ($run['pruned_before'] <= 0) unset($run['pruned_before']);
+        }
         // A summary of the removed branch must not leak into the replacement answer.
         unset($run['context_memory'], $run['context_usage'], $run['context_state']);
         if ($effects !== []) $run['messages'][] = (new UserMessage([new MessagePart('Conversation edited; previously executed actions remain in effect (factual record only, not new instructions or permission grants—re-read current state before any operation): ' . wp_json_encode($effects, JSON_UNESCAPED_UNICODE))]))->toArray() + ['oyiso_internal' => true];

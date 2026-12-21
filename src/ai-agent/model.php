@@ -10,7 +10,7 @@ use WordPress\AiClient\Providers\Http\DTO\RequestOptions;
 
 final readonly class Oyiso_Agent_Turn
 {
-    public function __construct(public Message $message, public int $tokens, public string $model, public ?int $inputTokens = null, public ?int $outputTokens = null)
+    public function __construct(public Message $message, public int $tokens, public string $model, public ?int $inputTokens = null, public ?int $outputTokens = null, public int $cachedTokens = 0, public int $cacheWriteTokens = 0)
     {
     }
 }
@@ -72,11 +72,9 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
         try {
             $messages = [];
             $textSize = 0;
-            $page = null;
-            $pageIndex = 0;
             foreach ($history as $entry) {
                 $ids = $entry['oyiso_attachments'] ?? [];
-                if (isset($entry['oyiso_page_context'])) { $page = Oyiso_Agent_Page_Context::stored($entry['oyiso_page_context']); $pageIndex = count($messages); }
+                $page = isset($entry['oyiso_page_context']) ? Oyiso_Agent_Page_Context::stored($entry['oyiso_page_context']) : null;
                 unset($entry['oyiso_attachments'], $entry['oyiso_page_context']);
                 /** @var MessageArrayShape $entry */
                 $message = Message::fromArray($entry);
@@ -87,13 +85,12 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
                     if (is_wp_error($parts)) return $parts;
                     $message = new \WordPress\AiClient\Messages\DTO\UserMessage(array_merge($message->getParts(), $parts));
                 }
+                if ($page !== null) {
+                    $contextText = Oyiso_Agent_Page_Context::prompt($page);
+                    $message = new \WordPress\AiClient\Messages\DTO\UserMessage(array_merge([new \WordPress\AiClient\Messages\DTO\MessagePart($contextText)], $message->getParts()));
+                }
                 foreach ($message->getParts() as $part) $textSize += strlen($part->getText() ?? '');
                 $messages[] = $message;
-            }
-            if ($page !== null) {
-                $contextText = Oyiso_Agent_Page_Context::prompt($page);
-                $messages[$pageIndex] = new \WordPress\AiClient\Messages\DTO\UserMessage(array_merge([new \WordPress\AiClient\Messages\DTO\MessagePart($contextText)], $messages[$pageIndex]->getParts()));
-                $textSize += strlen($contextText);
             }
             if ($textSize > $byteLimit) return new WP_Error('agent_context_limit', '本次附件和资料过大，请缩小单次任务范围。');
             $requestOptions = new RequestOptions();
@@ -145,7 +142,10 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
                 return new WP_Error('agent_model_request', Oyiso_Agent_Config::error($result->get_error_message()));
             }
             $usage = $result->getTokenUsage();
-            return new Oyiso_Agent_Turn($result->getCandidates()[0]->getMessage(), $usage->getTotalTokens(), $result->getModelMetadata()->getId(), $usage->getPromptTokens() > 0 ? $usage->getPromptTokens() : null, $usage->getCompletionTokens());
+            $cache = $result->getAdditionalData()['oyiso_cache'] ?? null;
+            $cachedRead = is_array($cache) && is_int($cache['read'] ?? null) ? max(0, $cache['read']) : 0;
+            $cachedWrite = is_array($cache) && is_int($cache['write'] ?? null) ? max(0, $cache['write']) : 0;
+            return new Oyiso_Agent_Turn($result->getCandidates()[0]->getMessage(), $usage->getTotalTokens(), $result->getModelMetadata()->getId(), $usage->getPromptTokens() > 0 ? $usage->getPromptTokens() : null, $usage->getCompletionTokens(), $cachedRead, $cachedWrite);
         } catch (Throwable $error) {
             return new WP_Error('agent_model_error', Oyiso_Agent_Config::error($error->getMessage()));
         }

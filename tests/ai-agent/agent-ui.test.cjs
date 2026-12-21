@@ -4110,6 +4110,25 @@ test('result review stays active and clarification or blocked outcomes never dis
     }
 });
 
+test('execution usage shows cache hit rate when cached_tokens are reported and omits it otherwise', async t => {
+    let current = task({
+        status: 'completed',
+        step: 2,
+        tokens: 12000,
+        conversation: [{ role: 'user', text: '查询' }, { role: 'assistant', text: '完成' }],
+        executions: [{ index: 0, status: 'completed', step: 2, tokens: 12000, input_tokens: 10000, cached_tokens: 9500, events: [] }],
+    });
+    const f = fixture(t, route => route === 'runs/12' ? current : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
+    await settle();
+    assert.match(f.$('.oyiso-agent-progress-usage').textContent, /缓存命中 95%/);
+    current = task({
+        ...current,
+        executions: [{ index: 0, status: 'completed', step: 2, tokens: 12000, events: [] }],
+    });
+    f.$('[data-agent-refresh]').click(); await settle();
+    assert.doesNotMatch(f.$('.oyiso-agent-progress-usage').textContent, /缓存命中/);
+});
+
 test('context ring uses the latest request input and follows the selected model without accumulating usage', async t => {
     let current = task({ selection: 'fixture|model-a', tokens: 900000, context_usage: { selection: 'fixture|model-a', input: 250000, output: 10000 } });
     const f = fixture(t, route => route === 'runs/12' ? current : undefined, { contextModels: { 'fixture|model-a': { limit: 1000000, source: 'preset' }, 'second|model-b': { limit: 524288, source: 'catalog' } } }, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));

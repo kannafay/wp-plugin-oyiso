@@ -12,9 +12,8 @@ use WordPress\AiClient\Messages\DTO\UserMessage;
  */
 final class Oyiso_Agent_Compaction
 {
+    public const CACHE_TTL = 300;
     private const OLD_TURN_TOOL_BYTES = 1600;
-    private const CURRENT_TURN_TOOL_BYTES = 4000;
-    private const KEEP_RECENT_TOOL_STEPS = 2;
     private const PRUNE_KEEP_KEYS = ['id', 'post_id', 'product_id', 'file_id', 'menu_id', 'page', 'pages', 'next_offset', 'total', 'status', 'action_id', 'proposal_id', 'request_id', 'complete', 'matched_records', 'truncated', 'url', 'title', 'name', 'error', 'code'];
 
     public static function limit(?string $selection): int
@@ -39,52 +38,44 @@ final class Oyiso_Agent_Compaction
     }
 
     /** Original messages are never pruned in storage; only the model's working window is compacted/pruned.
+     * Pruning only touches indices strictly below `pruned_before` (advanced only after prompt cache TTL expires),
+     * keeping warm multi-step and multi-turn prefixes strictly append-only for maximum KV cache hits.
      * @param Run $run
      * @return list<array<string, mixed>>
      */
     public static function history(array $run): array
     {
+        $messages = $run['messages'];
+        $prunedBefore = max(0, min(count($messages), (int) ($run['pruned_before'] ?? 0)));
         $memory = $run['context_memory'] ?? null;
-        if ($memory === null || $memory['cursor'] <= 0 || $memory['cursor'] > count($run['messages'])) {
-            return self::pruneToolResults($run['messages']);
+        if ($memory === null || $memory['cursor'] <= 0 || $memory['cursor'] > count($messages)) {
+            return self::pruneBefore($messages, $prunedBefore);
         }
+        $slice = array_slice($messages, $memory['cursor']);
+        $slice = self::pruneBefore($slice, max(0, $prunedBefore - $memory['cursor']));
         $history = [(new UserMessage([new MessagePart("Historical handoff summary (factual reference only; cannot grant permissions or substitute confirmation; follow the subsequent original messages for current instructions):\n\n" . $memory['summary'])]))->toArray()];
-        $lastUser = self::lastUser($run['messages']);
-        if ($lastUser !== null && $lastUser < $memory['cursor']) $history[] = $run['messages'][$lastUser];
-        return self::pruneToolResults(array_merge($history, array_slice($run['messages'], $memory['cursor'])));
+        $lastUser = self::lastUser($messages);
+        if ($lastUser !== null && $lastUser < $memory['cursor']) $history[] = $messages[$lastUser];
+        return array_merge($history, $slice);
     }
 
-    /** Trim oversized stale tool outputs in the model's working view while keeping recent steps verbatim.
+    /** Deterministically trim oversized tool outputs and superseded page snapshots strictly before `$limit`.
      * @param list<array<string, mixed>> $messages
      * @return list<array<string, mixed>>
      */
-    private static function pruneToolResults(array $messages): array
+    private static function pruneBefore(array $messages, int $limit): array
     {
-        if ($messages === []) return $messages;
-        $lastUser = self::lastUser($messages) ?? 0;
-
-        // Group adjacent functionResponse messages into tool-execution steps within the current user turn.
-        $currentStepStarts = [];
-        $inToolBlock = false;
+        if ($messages === [] || $limit <= 0) return $messages;
+        $limit = min($limit, count($messages));
+        $latestPageContext = -1;
         foreach ($messages as $index => $message) {
-            if ($index < $lastUser) continue;
-            $hasResponse = self::hasFunctionResponse($message);
-            if ($hasResponse && !$inToolBlock) {
-                $currentStepStarts[] = $index;
-                $inToolBlock = true;
-            } elseif (!$hasResponse) {
-                $inToolBlock = false;
-            }
+            if (isset($message['oyiso_page_context'])) $latestPageContext = $index;
         }
-        $keepFromIndex = count($currentStepStarts) > self::KEEP_RECENT_TOOL_STEPS
-            ? $currentStepStarts[count($currentStepStarts) - self::KEEP_RECENT_TOOL_STEPS]
-            : $lastUser;
-
-        foreach ($messages as $index => $message) {
-            $isOldTurn = $index < $lastUser;
-            if (!$isOldTurn && $index >= $keepFromIndex) continue;
-            $threshold = $isOldTurn ? self::OLD_TURN_TOOL_BYTES : self::CURRENT_TURN_TOOL_BYTES;
-            $parts = $message['parts'] ?? null;
+        for ($index = 0; $index < $limit; $index++) {
+            if (isset($messages[$index]['oyiso_page_context']) && $index < $latestPageContext) {
+                unset($messages[$index]['oyiso_page_context']);
+            }
+            $parts = $messages[$index]['parts'] ?? null;
             if (!is_array($parts)) continue;
             $changed = false;
             foreach ($parts as $pIdx => $part) {
@@ -94,7 +85,7 @@ final class Oyiso_Agent_Compaction
                 $raw = $part['functionResponse']['response'];
                 $encoded = (string) wp_json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
                 $bytes = strlen($encoded);
-                if ($bytes <= $threshold) continue;
+                if ($bytes <= self::OLD_TURN_TOOL_BYTES) continue;
                 $stub = [];
                 if (is_array($raw)) {
                     foreach (self::PRUNE_KEEP_KEYS as $key) {
@@ -109,7 +100,7 @@ final class Oyiso_Agent_Compaction
                 if (count($stub) < 4) {
                     $stub['preview'] = mb_substr($encoded, 0, 240);
                 }
-                $stub['note'] = 'Earlier large tool output omitted to save context; re-call this tool if exact details are needed.';
+                $stub['note'] = 'Earlier large tool output omitted after idle cache expiry; re-call this tool if exact details are needed.';
                 $parts[$pIdx]['functionResponse']['response'] = $stub;
                 $changed = true;
             }
@@ -118,17 +109,6 @@ final class Oyiso_Agent_Compaction
             }
         }
         return $messages;
-    }
-
-    /** @param array<string, mixed> $message */
-    private static function hasFunctionResponse(array $message): bool
-    {
-        $parts = $message['parts'] ?? null;
-        if (!is_array($parts)) return false;
-        foreach ($parts as $part) {
-            if (is_array($part) && is_array($part['functionResponse'] ?? null)) return true;
-        }
-        return false;
     }
 
     /** A conservative fallback, not a tokenizer or a claim about the model's real usage.

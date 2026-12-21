@@ -45,11 +45,32 @@ final class Oyiso_Agent_Runner
         // Read-before-write snapshots belong to one user turn, not the whole conversation.
         unset($run['partial'], $run['post_snapshots'], $run['product_snapshots'], $run['plugin_snapshots'], $run['order_snapshots'], $run['menu_snapshots'], $run['plugin_retry'], $run['context_retry'], $run['completion_state'], $run['completion_retries'], $run['tool_recovery'], $run['proposal_resume']);
         $run['snapshots'] = [];
-        foreach ($run['messages'] as &$previous) unset($previous['oyiso_page_context']);
-        unset($previous, $run['page_context']);
+        // Advance cold-cache prune cursor only after the provider prompt cache TTL has elapsed, keeping warm prefixes append-only.
+        if (
+            $run['messages'] !== []
+            && isset($run['last_model_at'])
+            && is_int($run['last_model_at'])
+            && (time() - $run['last_model_at']) >= Oyiso_Agent_Compaction::CACHE_TTL
+        ) {
+            $run['pruned_before'] = max((int) ($run['pruned_before'] ?? 0), count($run['messages']));
+        }
+        $activeStart = max((int) ($run['context_memory']['cursor'] ?? 0), (int) ($run['pruned_before'] ?? 0));
+        $lastActiveContext = null;
+        for ($i = count($run['messages']) - 1; $i >= $activeStart; $i--) {
+            if (isset($run['messages'][$i]['oyiso_page_context'])) {
+                $lastActiveContext = Oyiso_Agent_Page_Context::stored($run['messages'][$i]['oyiso_page_context']);
+                if ($lastActiveContext !== null) break;
+            }
+        }
+        unset($run['page_context']);
         $message = (new UserMessage([new MessagePart($text)]))->toArray();
         $message['oyiso_user_index'] = count($run['conversation']);
-        if ($context !== null) { $run['page_context'] = $context; $message['oyiso_page_context'] = $context; }
+        if ($context !== null) {
+            $run['page_context'] = $context;
+            if (!Oyiso_Agent_Page_Context::same($lastActiveContext, $context)) {
+                $message['oyiso_page_context'] = $context;
+            }
+        }
         if ($attachments !== []) $message['oyiso_attachments'] = array_column($attachments, 'id');
         $run['messages'][] = $message;
         $entry = ['role' => 'user', 'text' => $text];
@@ -112,15 +133,18 @@ final class Oyiso_Agent_Runner
             $run['partial'] = ['text' => '', 'model' => explode('|', $run['selection'] ?? '|AI', 2)[1] ?? 'AI', 'model_label' => Oyiso_Agent_Connections::label($run['selection'] ?? null), 'provisional' => true];
             $requestedModel = $run['partial']['model'];
             $modelLabel = $run['partial']['model_label'];
-            $turn = $this->model->generate(Oyiso_Agent_Compaction::history($run), $allowed, $run['selection'] ?? null, static function (string $text) use (&$run, &$savedAt, $id, $onState): void {
-                if (Oyiso_Agent_Store::cancelled($id)) throw new RuntimeException('任务已取消。');
-                if ($text === '') return;
-                $run['partial']['text'] .= $text;
-                if (microtime(true) - $savedAt >= 1.0) {
-                    Oyiso_Agent_Store::save($run); $savedAt = microtime(true);
-                    if ($onState !== null) $onState(Oyiso_Agent_Store::view($run));
-                }
-            });
+            $turn = Oyiso_Agent_Connections::withCacheKey(
+                self::cacheKey($run),
+                fn() => $this->model->generate(Oyiso_Agent_Compaction::history($run), $allowed, $run['selection'] ?? null, static function (string $text) use (&$run, &$savedAt, $id, $onState): void {
+                    if (Oyiso_Agent_Store::cancelled($id)) throw new RuntimeException('任务已取消。');
+                    if ($text === '') return;
+                    $run['partial']['text'] .= $text;
+                    if (microtime(true) - $savedAt >= 1.0) {
+                        Oyiso_Agent_Store::save($run); $savedAt = microtime(true);
+                        if ($onState !== null) $onState(Oyiso_Agent_Store::view($run));
+                    }
+                })
+            );
             if (Oyiso_Agent_Store::cancelled($id)) {
                 if (($run['partial']['text'] ?? '') === '') unset($run['partial']);
                 Oyiso_Agent_Store::save($run);
@@ -157,11 +181,28 @@ final class Oyiso_Agent_Runner
                 return;
             }
             $run['tokens'] += $turn->tokens;
+            $run['last_model_at'] = time();
+            $checkpoint['last_model_at'] = $run['last_model_at'];
             unset($run['context_retry']);
             // Context occupancy comes from one request's reported input, never cumulative usage.
             if ($turn->inputTokens !== null && $turn->inputTokens > 0) {
-                $run['context_usage'] = ['selection' => $run['selection'] ?? '', 'input' => $turn->inputTokens, 'output' => max(0, $turn->outputTokens ?? 0), 'cursor' => $run['context_memory']['cursor'] ?? 0];
+                $usageEntry = ['selection' => $run['selection'] ?? '', 'input' => $turn->inputTokens, 'output' => max(0, $turn->outputTokens ?? 0), 'cursor' => $run['context_memory']['cursor'] ?? 0];
+                if ($turn->cachedTokens > 0) $usageEntry['cached'] = $turn->cachedTokens;
+                if ($turn->cacheWriteTokens > 0) $usageEntry['cache_write'] = $turn->cacheWriteTokens;
+                $run['context_usage'] = $usageEntry;
                 $checkpoint['context_usage'] = $run['context_usage'];
+                $executions = $run['executions'] ?? [];
+                $execIndex = array_key_last($executions);
+                if ($execIndex !== null) {
+                    $executions[$execIndex]['input_tokens'] = ($executions[$execIndex]['input_tokens'] ?? 0) + $turn->inputTokens;
+                    if ($turn->cachedTokens > 0) {
+                        $executions[$execIndex]['cached_tokens'] = ($executions[$execIndex]['cached_tokens'] ?? 0) + $turn->cachedTokens;
+                    }
+                    if ($turn->cacheWriteTokens > 0) {
+                        $executions[$execIndex]['cache_write_tokens'] = ($executions[$execIndex]['cache_write_tokens'] ?? 0) + $turn->cacheWriteTokens;
+                    }
+                    $run['executions'] = $executions;
+                }
             } else {
                 unset($run['context_usage'], $checkpoint['context_usage']);
             }
@@ -430,6 +471,14 @@ final class Oyiso_Agent_Runner
         Oyiso_Agent_Store::event($run, 'success', '上下文已自动压缩', '第 ' . ($count + 1) . ' 次整理；原始对话、附件和方案保留。');
         Oyiso_Agent_Store::save($run);
         if ($onState !== null) $onState(Oyiso_Agent_Store::view($run));
+    }
+
+    /** Stable opaque routing key for provider prompt caches (e.g., OpenAI prompt_cache_key).
+     * @param Run $run
+     */
+    private static function cacheKey(array $run): string
+    {
+        return 'oyiso_' . substr(hash('sha256', home_url() . '|' . $run['id'] . '|' . ($run['selection'] ?? '')), 0, 32);
     }
 
     /** @param Run $run */

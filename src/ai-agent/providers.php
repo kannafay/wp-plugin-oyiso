@@ -13,6 +13,7 @@ use WordPress\AiClient\Providers\Contracts\ProviderAvailabilityInterface;
 use WordPress\AiClient\Providers\DTO\ProviderMetadata;
 use WordPress\AiClient\Providers\Enums\ProviderTypeEnum;
 use WordPress\AiClient\Providers\Http\DTO\Request;
+use WordPress\AiClient\Providers\Http\DTO\Response;
 use WordPress\AiClient\Providers\Http\DTO\ApiKeyRequestAuthentication;
 use WordPress\AiClient\Providers\Http\DTO\RequestOptions;
 use WordPress\AiClient\Providers\Http\Enums\HttpMethodEnum;
@@ -23,6 +24,7 @@ use WordPress\AiClient\Providers\Models\DTO\SupportedOption;
 use WordPress\AiClient\Providers\Models\Enums\CapabilityEnum;
 use WordPress\AiClient\Providers\Models\Enums\OptionEnum;
 use WordPress\AiClient\Providers\OpenAiCompatibleImplementation\AbstractOpenAiCompatibleTextGenerationModel;
+use WordPress\AiClient\Results\DTO\GenerativeAiResult;
 use WordPress\AiClient\Tools\DTO\FunctionDeclaration;
 
 require_once __DIR__ . '/tool-schema.php';
@@ -179,7 +181,49 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
             $params['max_completion_tokens'] = $params['max_tokens'];
             unset($params['max_tokens']);
         }
+        if (($cacheKey = Oyiso_Agent_Connections::currentCacheKey()) !== null && $this->isOfficialOpenAiHost()) {
+            $params['prompt_cache_key'] = $cacheKey;
+        }
         return $params;
+    }
+
+    private function isOfficialOpenAiHost(): bool
+    {
+        $connection = $this->connectionId !== null
+            ? Oyiso_Agent_Connections::load($this->connectionId, $this->metadata()->getId())
+            : Oyiso_Agent_Connectors::load(Oyiso_Agent_Connectors::preset($this->providerMetadata()->getId()), false);
+        if (is_wp_error($connection)) return false;
+        $host = wp_parse_url($connection->url, PHP_URL_HOST);
+        return is_string($host) && strtolower(rtrim($host, '.')) === 'api.openai.com';
+    }
+
+    protected function parseResponseToGenerativeAiResult(Response $response): GenerativeAiResult
+    {
+        $result = parent::parseResponseToGenerativeAiResult($response);
+        $data = $response->getData();
+        $usage = is_array($data) && is_array($data['usage'] ?? null) ? $data['usage'] : [];
+        $details = is_array($usage['prompt_tokens_details'] ?? null) ? $usage['prompt_tokens_details'] : [];
+        $cachedRead = self::positiveInt($details['cached_tokens'] ?? null)
+            ?: self::positiveInt($usage['prompt_cache_hit_tokens'] ?? null)
+            ?: self::positiveInt($usage['cache_read_input_tokens'] ?? null);
+        $cachedWrite = self::positiveInt($usage['cache_creation_input_tokens'] ?? null)
+            ?: self::positiveInt($details['cache_write_tokens'] ?? null);
+        if ($cachedRead === 0 && $cachedWrite === 0) {
+            return $result;
+        }
+        return new GenerativeAiResult(
+            $result->getId(),
+            $result->getCandidates(),
+            $result->getTokenUsage(),
+            $result->getProviderMetadata(),
+            $result->getModelMetadata(),
+            $result->getAdditionalData() + ['oyiso_cache' => ['read' => $cachedRead, 'write' => $cachedWrite]]
+        );
+    }
+
+    private static function positiveInt(mixed $value): int
+    {
+        return is_int($value) && $value > 0 ? $value : 0;
     }
 
     /** @param list<FunctionDeclaration> $functionDeclarations

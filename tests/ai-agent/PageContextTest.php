@@ -422,20 +422,46 @@ final class PageContextTest extends TestCase
         self::assertSame('dismissed', Oyiso_Agent_Store::get($run['id'])['content_changes'][0]['status']);
     }
 
-    public function testOnlyTheLatestPageContextReachesTheModel(): void
+    public function testPageContextPreservesPrefixWhileWarmAndPrunesSupersededSnapshotsWhenCold(): void
     {
         $post = $this->post(); $page = Oyiso_Agent_Page_Context::parse(wp_json_encode($this->context($post)));
-        $run = $this->task(); Oyiso_Agent_Runner::message($run, '第一条', [], $page);
-        $page['label'] = '最新页面'; Oyiso_Agent_Runner::message($run, '当前在哪', [], $page);
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '第一条', [], $page);
+        $run['last_model_at'] = time();
+
+        // Same page while warm (only `captured` differs): keep msg[0] intact and avoid duplicating context on msg[1].
+        $samePage = $page;
+        $samePage['captured'] = gmdate('c', time() + 10);
+        Oyiso_Agent_Runner::message($run, '同页追问', [], $samePage);
+        self::assertArrayHasKey('oyiso_page_context', $run['messages'][0]);
+        self::assertArrayNotHasKey('oyiso_page_context', $run['messages'][1]);
+
+        // Changed page while warm: preserve msg[0] for KV cache hits and append new snapshot on msg[2].
+        $changedPage = $page;
+        $changedPage['label'] = '最新页面';
+        Oyiso_Agent_Runner::message($run, '当前在哪', [], $changedPage);
         $received = [];
         $builder = $this->getMockBuilder(WP_AI_Client_Prompt_Builder::class)->disableOriginalConstructor()->onlyMethods(['__call', 'using_abilities'])->getMock();
         $builder->method('using_abilities')->willReturnSelf();
         $builder->method('__call')->willReturnCallback(static fn(string $name): mixed => $name === 'is_supported_for_text_generation' ? false : $builder);
         $model = new Oyiso_Agent_Model(static function (array $messages) use (&$received, $builder) { $received = $messages; return $builder; });
-        $model->generate($run['messages'], [], '');
-        self::assertCount(1, $received[0]->getParts()); self::assertCount(2, $received[1]->getParts());
-        self::assertStringContainsString('最新页面', $received[1]->getParts()[0]->getText());
-        self::assertStringContainsString('未保存', $received[1]->getParts()[0]->getText());
-        self::assertSame('当前在哪', $received[1]->getParts()[1]->getText());
+        $model->generate(Oyiso_Agent_Compaction::history($run), [], '');
+        self::assertCount(2, $received[0]->getParts());
+        self::assertCount(1, $received[1]->getParts());
+        self::assertCount(2, $received[2]->getParts());
+        self::assertStringContainsString('最新页面', $received[2]->getParts()[0]->getText());
+        self::assertStringContainsString('dirty', $received[2]->getParts()[0]->getText());
+        self::assertSame('当前在哪', $received[2]->getParts()[1]->getText());
+
+        // Cold cache (> CACHE_TTL idle): pruned_before advances and drops superseded page snapshot on msg[0].
+        $run['last_model_at'] = time() - Oyiso_Agent_Compaction::CACHE_TTL - 30;
+        $coldPage = $changedPage;
+        $coldPage['label'] = '冷启动页面';
+        Oyiso_Agent_Runner::message($run, '回来继续', [], $coldPage);
+        $model->generate(Oyiso_Agent_Compaction::history($run), [], '');
+        self::assertCount(1, $received[0]->getParts());
+        self::assertCount(1, $received[2]->getParts());
+        self::assertCount(2, $received[3]->getParts());
+        self::assertStringContainsString('冷启动页面', $received[3]->getParts()[0]->getText());
     }
 }

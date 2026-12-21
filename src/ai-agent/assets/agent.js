@@ -592,7 +592,12 @@
 
     function formatUsage(record) {
         const checks = [record.summary_calls ? `${record.summary_calls} 次整理` : '', record.review_calls ? `${record.review_calls} 次结果检查` : ''].filter(Boolean);
-        return `${record.legacy ? '历史合并记录 · 最近任务 ' : ''}${Number(record.step || 0) + Number(record.summary_calls || 0) + Number(record.review_calls || 0)} 次模型调用${checks.length ? `（含 ${checks.join('、')}）` : ''} · ${record.legacy ? '累计 ' : ''}${Number(record.tokens || 0).toLocaleString()} Token${record.truncated ? ' · 记录较长，部分细节已省略' : ''}`;
+        const cached = Number(record.cached_tokens || 0);
+        const input = Number(record.input_tokens || 0);
+        const cacheText = cached > 0
+            ? (input > 0 ? ` · 缓存命中 ${Math.min(100, Math.round((cached / input) * 100))}%` : ` · 缓存 ${cached.toLocaleString()}`)
+            : '';
+        return `${record.legacy ? '历史合并记录 · 最近任务 ' : ''}${Number(record.step || 0) + Number(record.summary_calls || 0) + Number(record.review_calls || 0)} 次模型调用${checks.length ? `（含 ${checks.join('、')}）` : ''} · ${record.legacy ? '累计 ' : ''}${Number(record.tokens || 0).toLocaleString()} Token${cacheText}${record.truncated ? ' · 记录较长，部分细节已省略' : ''}`;
     }
 
     function buildExecutions(next) {

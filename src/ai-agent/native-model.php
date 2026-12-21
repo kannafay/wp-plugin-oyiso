@@ -104,6 +104,9 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         }
         $config = $this->getConfig();
         $params = ['model' => $model, 'input' => $input, 'max_output_tokens' => $config->getMaxTokens() ?? 4096, 'store' => false, 'include' => ['reasoning.encrypted_content']];
+        if (($cacheKey = Oyiso_Agent_Connections::currentCacheKey()) !== null) {
+            $params['prompt_cache_key'] = $cacheKey;
+        }
         if (($system = $config->getSystemInstruction()) !== null && $system !== '') {
             $params['instructions'] = $system;
         }
@@ -172,9 +175,12 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         }
         $usage = self::object($data['usage'] ?? []);
         $details = self::object($usage['output_tokens_details'] ?? []);
+        $inputDetails = self::object($usage['input_tokens_details'] ?? []);
         $input = self::count($usage, 'input_tokens');
         $output = self::count($usage, 'output_tokens');
-        return new GenerativeAiResult(is_string($data['id'] ?? null) ? $data['id'] : '', [new Candidate(new ModelMessage($parts), $calls !== [] ? FinishReasonEnum::toolCalls() : FinishReasonEnum::stop())], new TokenUsage($input, $output, self::count($usage, 'total_tokens') ?: $input + $output, self::count($details, 'reasoning_tokens')), $this->providerMetadata(), $this->metadata());
+        $cachedRead = self::count($inputDetails, 'cached_tokens');
+        $extra = $cachedRead > 0 ? ['oyiso_cache' => ['read' => $cachedRead, 'write' => 0]] : [];
+        return new GenerativeAiResult(is_string($data['id'] ?? null) ? $data['id'] : '', [new Candidate(new ModelMessage($parts), $calls !== [] ? FinishReasonEnum::toolCalls() : FinishReasonEnum::stop())], new TokenUsage($input, $output, self::count($usage, 'total_tokens') ?: $input + $output, self::count($details, 'reasoning_tokens')), $this->providerMetadata(), $this->metadata(), $extra);
     }
 
     /** @param list<Message> $prompt
@@ -205,21 +211,48 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
                 $messages[] = ['role' => $role, $field => $parts];
             }
         }
+        if ($anthropic) {
+            self::markAnthropicMessageCache($messages);
+        }
         $params = $anthropic
             ? ['model' => $model, 'messages' => $messages, 'max_tokens' => $config->getMaxTokens() ?? 4096]
             : ['contents' => $messages, 'generationConfig' => ['maxOutputTokens' => $config->getMaxTokens() ?? 4096]];
         $system = $config->getSystemInstruction();
         if ($system !== null && $system !== '') {
-            $params[$anthropic ? 'system' : 'systemInstruction'] = $anthropic ? $system : ['parts' => [['text' => $system]]];
+            $params[$anthropic ? 'system' : 'systemInstruction'] = $anthropic
+                ? [['type' => 'text', 'text' => $system, 'cache_control' => ['type' => 'ephemeral']]]
+                : ['parts' => [['text' => $system]]];
         }
         $tools = [];
         foreach ($config->getFunctionDeclarations() ?? [] as $declaration) {
             $tools[] = ['name' => $declaration->getName(), 'description' => $declaration->getDescription(), $anthropic ? 'input_schema' : 'parametersJsonSchema' => self::schema($declaration)];
         }
         if ($tools !== []) {
+            if ($anthropic) {
+                $tools[count($tools) - 1]['cache_control'] = ['type' => 'ephemeral'];
+            }
             $params['tools'] = $anthropic ? $tools : [['functionDeclarations' => $tools]];
         }
         return $params;
+    }
+
+    /** Attach a single moving ephemeral cache breakpoint to the latest cacheable Anthropic message block.
+     * @param list<array<string, mixed>> $messages
+     */
+    private static function markAnthropicMessageCache(array &$messages): void
+    {
+        for ($m = count($messages) - 1; $m >= 0; $m--) {
+            $content = $messages[$m]['content'] ?? null;
+            if (!is_array($content)) continue;
+            for ($b = count($content) - 1; $b >= 0; $b--) {
+                $block = $content[$b] ?? null;
+                if (!is_array($block)) continue;
+                $type = $block['type'] ?? '';
+                if (!is_string($type) || in_array($type, ['thinking', 'redacted_thinking'], true)) continue;
+                $messages[$m]['content'][$b]['cache_control'] = ['type' => 'ephemeral'];
+                return;
+            }
+        }
     }
 
     /** @return array<string, mixed>|null */
@@ -307,11 +340,14 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
             throw new RuntimeException('模型的工具调用响应未完整结束，请重试或更换模型。');
         }
         $usage = self::object($data[$anthropic ? 'usage' : 'usageMetadata'] ?? []);
-        $input = $anthropic ? self::count($usage, 'input_tokens') + self::count($usage, 'cache_read_input_tokens') + self::count($usage, 'cache_creation_input_tokens') : self::count($usage, 'promptTokenCount');
+        $cachedRead = $anthropic ? self::count($usage, 'cache_read_input_tokens') : self::count($usage, 'cachedContentTokenCount');
+        $cachedWrite = $anthropic ? self::count($usage, 'cache_creation_input_tokens') : 0;
+        $input = $anthropic ? self::count($usage, 'input_tokens') + $cachedRead + $cachedWrite : self::count($usage, 'promptTokenCount');
         $thought = $anthropic ? null : self::count($usage, 'thoughtsTokenCount');
         $output = $anthropic ? self::count($usage, 'output_tokens') : self::count($usage, 'candidatesTokenCount') + ($thought ?? 0);
         $total = $anthropic ? $input + $output : (self::count($usage, 'totalTokenCount') ?: $input + $output);
-        return new GenerativeAiResult(is_string($data[$anthropic ? 'id' : 'responseId'] ?? null) ? $data[$anthropic ? 'id' : 'responseId'] : '', [new Candidate(new ModelMessage($parts), $finish)], new TokenUsage($input, $output, $total, $thought), $this->providerMetadata(), $this->metadata());
+        $extra = ($cachedRead > 0 || $cachedWrite > 0) ? ['oyiso_cache' => ['read' => $cachedRead, 'write' => $cachedWrite]] : [];
+        return new GenerativeAiResult(is_string($data[$anthropic ? 'id' : 'responseId'] ?? null) ? $data[$anthropic ? 'id' : 'responseId'] : '', [new Candidate(new ModelMessage($parts), $finish)], new TokenUsage($input, $output, $total, $thought), $this->providerMetadata(), $this->metadata(), $extra);
     }
 
     /** @param array<string, mixed> $data */

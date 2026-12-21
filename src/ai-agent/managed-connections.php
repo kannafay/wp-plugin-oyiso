@@ -8,6 +8,28 @@ defined('ABSPATH') || exit;
 final class Oyiso_Agent_Connections
 {
     private const OPTION = 'oyiso_agent_connections';
+    private static ?string $cacheKey = null;
+
+    public static function currentCacheKey(): ?string
+    {
+        return self::$cacheKey;
+    }
+
+    /** Scope an opaque prompt cache routing key to a single model call.
+     * @template T
+     * @param callable():T $callback
+     * @return T
+     */
+    public static function withCacheKey(?string $key, callable $callback): mixed
+    {
+        $previous = self::$cacheKey;
+        self::$cacheKey = ($key !== null && $key !== '') ? $key : null;
+        try {
+            return $callback();
+        } finally {
+            self::$cacheKey = $previous;
+        }
+    }
 
     /** @return list<AgentConnection> */
     public static function all(): array
