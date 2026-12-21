@@ -42,13 +42,13 @@ final class Oyiso_Agent_Menus
         return [
             'list-nav-menus' => [
                 '查询导航菜单',
-                '查询站点导航菜单、主题菜单位置及菜单项列表（含 ID、标题、类型、链接、父级与顺序）。添加、修改或移除菜单项前必须在本轮先查询。',
+                'List WordPress nav menus, theme menu locations, and menu items (ID, title, type, URL, parent, position). Must call this turn before adding/updating/removing items.',
                 ['menu_id' => $id],
                 [],
             ],
             'prepare-menu-item-add' => [
                 '准备添加菜单项',
-                '向本轮已查询的导航菜单生成添加菜单项的待确认卡片，不立即修改菜单。item_type 支持 page、post、taxonomy（需同时传 taxonomy 如 category/product_cat 与 object_id）或 custom（需传 title 与 url）。须等待用户在卡片中确认后执行。',
+                'Create a confirmation card to add an item to a menu read this turn. item_type: page, post, taxonomy (requires taxonomy + object_id), or custom (requires title + url). Waits for user approval.',
                 [
                     'menu_id' => $id,
                     'item_type' => ['type' => 'string', 'enum' => ['page', 'post', 'taxonomy', 'custom']],
@@ -63,7 +63,7 @@ final class Oyiso_Agent_Menus
             ],
             'prepare-menu-item-update' => [
                 '准备修改或移除菜单项',
-                '对本轮已查询导航菜单中的指定菜单项生成修改（title/url/parent_id/position）或移除（action=remove）的待确认卡片，不立即修改菜单。移除菜单项不会删除对应的页面或文章。须等待用户在卡片中确认后执行。',
+                'Create a confirmation card to update (title/url/parent_id/position) or remove (action=remove) an item in a menu read this turn. Removing does not delete the target post/page. Waits for user approval.',
                 [
                     'menu_id' => $id,
                     'item_id' => $id,

@@ -33,7 +33,7 @@ final class Oyiso_Agent_Post_Status
         return [
             'prepare-post-status' => [
                 '准备变更文章或页面状态',
-                '为本轮已读取（get-post）或刚创建的文章/页面生成发布或状态切换（publish/draft/pending/private）的待确认卡片，不立即修改站点状态。须等待用户在卡片中确认后执行。',
+                'Create a confirmation card to change a post/page status (publish/draft/pending/private) after get-post or newly created draft this turn. Waits for user approval.',
                 [
                     'post_id' => ['type' => 'integer', 'minimum' => 1],
                     'status' => ['type' => 'string', 'enum' => array_keys(self::STATUSES)],

@@ -139,11 +139,11 @@ final class Oyiso_Agent_Product_Trash
     private static function record(array &$run, array $change, string $status): void
     {
         $detail = match ($status) {
-            'applied' => '已由用户确认并移入回收站，可在保留期间恢复。',
-            'reverted' => '已由用户恢复商品及本次操作涉及的变体。',
-            default => '用户已取消删除，商品未变更；除非用户再次明确要求，不要重新提交。',
+            'applied' => 'Confirmed by user and moved to trash (recoverable while in trash).',
+            'reverted' => 'Restored by user along with affected variations.',
+            default => 'Dismissed by user; product unchanged. Do not resubmit unless explicitly requested again.',
         };
-        $run['messages'][] = (new UserMessage([new MessagePart('后台商品操作结果（事实记录）：product_id=' . $change['product_id'] . '; proposal_id=' . $change['id'] . '; status=' . $status . '。' . $detail)]))->toArray() + ['oyiso_internal' => true];
+        $run['messages'][] = (new UserMessage([new MessagePart('Product action record (factual): product_id=' . $change['product_id'] . '; proposal_id=' . $change['id'] . '; status=' . $status . '. ' . $detail)]))->toArray() + ['oyiso_internal' => true];
     }
 
     /** @param Change $change */

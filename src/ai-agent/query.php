@@ -18,14 +18,14 @@ final class Oyiso_Agent_Query
     public static function definitions(): array
     {
         $name = ['type' => 'string', 'minLength' => 1, 'maxLength' => 64];
-        $alias = ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,63}$', 'description' => '唯一的小写字母、数字和下划线列名，以字母开头。'];
+        $alias = ['type' => 'string', 'pattern' => '^[a-z][a-z0-9_]{0,63}$', 'description' => 'Unique lowercase alphanumeric/underscore alias starting with a letter.'];
         return [
-            'list-data-sources' => ['查找可查询数据', '列出当前已启用且有权限查询的数据源。查询站内数据前先发现数据源，再读取字段说明；其他插件能力仍可通过 MCP 工具发现。', [], []],
-            'describe-data-source' => ['读取数据字段与查询规则', '读取数据源的字段、类型、状态选项、筛选操作符和统计口径。必须按这里返回的字段和值构造 query-data，不能猜测表名或字段。', ['source' => $name], ['source']],
-            'query-data' => ['查询与统计站内数据', '组合筛选、排序、分页、分组和聚合。先 describe-data-source。where 可为 {field,op,value} 或递归的 {all:[条件]} / {any:[条件]}。metrics 的 op 支持 count/sum/avg/min/max，as 为结果列名；count 不传 field。group_by 支持字段及日期 interval: day/month/year。不传 metrics 时返回 select 指定的记录。省略 where 不增加业务条件；金额聚合自动按币种分组。只有 complete=true 才能引用统计；分页用 next_offset，不能把当前页当全部结果。', [
+            'list-data-sources' => ['查找可查询数据', 'List enabled, authorized site data sources. Call before describe-data-source and query-data.', [], []],
+            'describe-data-source' => ['读取数据字段与查询规则', 'Inspect fields, types, allowed values, filter operators, and metric definitions for a data source. Required before query-data.', ['source' => $name], ['source']],
+            'query-data' => ['查询与统计站内数据', 'Filter, sort, paginate, group, and aggregate a described data source. `where`: {field,op,value} or {all:[...]} / {any:[...]}. `metrics`: count/sum/avg/min/max (`count` omits field). `group_by`: field + optional day/month/year interval. Currency totals auto-group by currency. Cite stats only when complete=true; paginate via next_offset.', [
                 'source' => $name,
                 'select' => ['type' => 'array', 'items' => $name, 'minItems' => 1, 'maxItems' => 16],
-                'where' => ['type' => 'object', 'additionalProperties' => true, 'description' => '字段条件 {field,op,value}，或 {all:[条件]} / {any:[条件]}；可嵌套，字段与操作符由数据源说明决定。'],
+                'where' => ['type' => 'object', 'additionalProperties' => true, 'description' => 'Filter node {field,op,value} or recursive {all:[...]} / {any:[...]} using described fields/ops.'],
                 'metrics' => ['type' => 'array', 'maxItems' => 8, 'items' => ['type' => 'object', 'properties' => ['op' => ['type' => 'string', 'enum' => ['count', 'sum', 'avg', 'min', 'max']], 'field' => $name, 'as' => $alias], 'required' => ['op'], 'additionalProperties' => false]],
                 'group_by' => ['type' => 'array', 'maxItems' => 3, 'items' => ['type' => 'object', 'properties' => ['field' => $name, 'interval' => ['type' => 'string', 'enum' => ['value', 'day', 'month', 'year']], 'as' => $alias], 'required' => ['field'], 'additionalProperties' => false]],
                 'order_by' => ['type' => 'array', 'maxItems' => 3, 'items' => ['type' => 'object', 'properties' => ['field' => $name, 'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']]], 'required' => ['field'], 'additionalProperties' => false]],

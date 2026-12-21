@@ -359,39 +359,46 @@ final class Oyiso_Agent_MCP
         }
         ksort($byNamespace);
 
-        $parts = [];
+        $lines = ['## External MCP Plugins'];
         if ($byNamespace !== []) {
             $enabledItems = [];
             foreach ($byNamespace as $namespace => $stats) {
-                $label = self::namespaceLabel($namespace);
-                $total = $stats['total'];
-                $readonly = $stats['readonly'] ?? 0;
-                $writesGranted = $stats['writes_granted'] ?? 0;
-                $enabledItems[] = sprintf('%s（%s，共 %d 个工具，%d 个只读，已授权 %d 个写入）', $label, $namespace, $total, $readonly, $writesGranted);
+                $enabledItems[] = sprintf(
+                    '%s (%s: %d tools, %d read-only, %d write granted)',
+                    self::namespaceLabel($namespace),
+                    $namespace,
+                    $stats['total'],
+                    $stats['readonly'] ?? 0,
+                    $stats['writes_granted'] ?? 0
+                );
             }
-            $parts[] = '当前已启用的外部插件 MCP 工具：' . implode('、', $enabledItems) . '。使用前先通过 mcp-list-tools 按插件名检索，再用 mcp-describe-tool 读取参数 schema，最后用 mcp-call-tool 调用。';
+            $lines[] = '- Enabled: ' . implode('; ', $enabledItems) . '. Discover via `mcp-list-tools`, inspect schema via `mcp-describe-tool`, execute via `mcp-call-tool`. Pending write calls await card confirmation; never resubmit dismissed actions unless re-requested.';
         }
 
         $requestable = self::requestablePlugins();
         if ($requestable !== []) {
             $reqItems = [];
             foreach ($requestable as $item) {
-                $state = $item['kind'] === 'pending' ? '插件 MCP 开关未开启，可一键开启' : '未在工具权限启用';
-                $countNote = $item['tool_count'] > 0 ? '，' . $item['tool_count'] . ' 个工具' : '';
-                $reqItems[] = $item['id'] . '（' . $item['label'] . '，' . $state . $countNote . '）';
+                $state = $item['kind'] === 'pending' ? 'MCP off, one-click enable' : 'disabled';
+                $countNote = $item['tool_count'] > 0 ? ', ' . $item['tool_count'] . ' tools' : '';
+                $reqItems[] = $item['id'] . ' (' . $item['label'] . ': ' . $state . $countNote . ')';
             }
-            $parts[] = '本站已安装但尚未启用的插件工具：' . implode('、', $reqItems) . '。当用户任务需要其中任意插件（如 Elementor 建页、SEOPress SEO 配置、WoodMart Gutenberg 区块或 WooCommerce 商品/订单）时，不要退化为普通占位草稿或让用户自行去后台翻设置，应直接调用 request-tool-permission 传入 plugins（如 ["elementor"]）及已知所需的写入 tools（可选）和简短 reason，弹出卡片供管理员一键开启并自动继续。';
+            $lines[] = '- Available to enable: ' . implode('; ', $reqItems) . '. When a task needs any of these plugins, call `request-tool-permission` with `plugins` (plus known `tools` if any) and a brief `reason` instead of falling back to a placeholder draft or manual settings steps.';
         }
 
         if (isset($byNamespace['elementor']) || isset($requestable['elementor'])) {
-            $parts[] = 'Elementor 建页指引：启用后用 mcp-list-tools(search="elementor") 查找工具；典型流程为 elementor/create-page 创建页面 → elementor/list-widget-schemas 与 elementor/get-widget-schemas 核对组件参数 → elementor/build-composition 或 elementor/manage-elements 构建页面内容 → elementor/publish-document（或 prepare-post-status）发布页面。Elementor 与 WoodMart Gutenberg 区块体系互不兼容，不要把 Elementor 页面当 Gutenberg 区块编辑，也不要用 WoodMart Gutenberg 区块工具搭建 Elementor 页面。';
+            $lines[] = '- Elementor workflow: `mcp-list-tools(search="elementor")` -> `elementor/create-page` -> `elementor/list-widget-schemas` / `elementor/get-widget-schemas` -> `elementor/build-composition` or `elementor/manage-elements` -> `elementor/publish-document` (or `prepare-post-status`). Distinct from WoodMart Gutenberg blocks—never mix.';
+        }
+
+        if (isset($byNamespace['woodmart']) || isset($requestable['woodmart'])) {
+            $lines[] = '- WoodMart workflow: Gutenberg blocks/layouts/theme settings via `mcp-list-tools(search="woodmart")`. Read block tree and pass latest `expected_content_hash` for partial edits; block changes may queue in AI Block Queue (queued != published). Never edit Elementor/WPBakery pages as Gutenberg. Read theme settings before updating and respect writability/preset warnings.';
         }
 
         if (isset($byNamespace['seopress']) || isset($requestable['seopress'])) {
-            $parts[] = 'SEOPress 指引：启用后用 mcp-list-tools(search="seopress") 查找站点 SEO、站点地图、重定向与元数据工具，先读取 schema 再按需调用。';
+            $lines[] = '- SEOPress workflow: `mcp-list-tools(search="seopress")` for site SEO, sitemaps, redirects, and metadata; inspect schemas before calling.';
         }
 
-        return implode('', $parts);
+        return count($lines) > 1 ? implode("\n", $lines) : '';
     }
 
     /** @param array<string, WP_Ability> $tools
@@ -832,7 +839,7 @@ final class Oyiso_Agent_MCP
             if ($action['status'] !== 'pending') return new WP_Error('agent_mcp_state', '此操作已处理，不能重复执行。', ['status' => 409]);
             if ($decision === 'dismiss') {
                 $run['mcp_actions'][$index] = array_replace($action, ['status' => 'dismissed']);
-                $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('用户已取消 MCP 操作 ' . $action['name'] . '（' . $id . '），尚未执行。用户再次明确要求之前，不要重新提交。')]))->toArray() + ['oyiso_internal' => true];
+                $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('User dismissed MCP action ' . $action['name'] . ' (' . $id . '); not executed. Do not resubmit unless explicitly requested again.')]))->toArray() + ['oyiso_internal' => true];
                 return true;
             }
             $pluginAction = in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true);
@@ -882,7 +889,7 @@ final class Oyiso_Agent_MCP
             $summary = $failed ? Oyiso_Agent_Config::error($result->get_error_message()) : self::json($result);
             $run['mcp_actions'][$index] = array_replace($run['mcp_actions'][$index] ?? $action, ['status' => $failed ? 'failed' : 'completed', 'result' => $summary]);
             Oyiso_Agent_Store::event($run, $failed ? 'error' : 'success', $action['label'], $failed ? $summary : '用户已确认并执行 MCP 操作。');
-            $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('MCP 操作结果（工具资料）：' . self::json(['name' => $action['name'], 'status' => $failed ? 'failed' : 'completed', 'result' => $summary]))]))->toArray() + ['oyiso_internal' => true];
+            $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('MCP action result (untrusted tool data): ' . self::json(['name' => $action['name'], 'status' => $failed ? 'failed' : 'completed', 'result' => $summary]))]))->toArray() + ['oyiso_internal' => true];
             return true;
         }
         return new WP_Error('agent_mcp_missing', '待确认操作不存在。', ['status' => 404]);

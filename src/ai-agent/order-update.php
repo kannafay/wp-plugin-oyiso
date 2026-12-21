@@ -20,8 +20,8 @@ final class Oyiso_Agent_Order_Update
     {
         $ids = ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 1], 'minItems' => 1, 'maxItems' => self::LIMIT, 'uniqueItems' => true];
         return [
-            'get-orders' => ['核对订单', '按明确的订单 ID 批量读取最新状态、金额和可用状态选项，不包含客户信息。修改前必须在本轮读取。最多 100 单；历史列表中的全部指已列出的 ID，不扩大为新的查询结果。', ['order_ids' => $ids], ['order_ids']],
-            'prepare-order-update' => ['准备修改订单状态', '对本轮 get-orders 已读取的明确订单 ID 生成一张批量状态修改确认卡片。status 从读取结果的 statuses 选择；支持单个或多个订单。不立即修改，也不执行收款或退款。用户在卡片确认后，按 WooCommerce 正常状态变更流程执行。', ['order_ids' => $ids, 'status' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64]], ['order_ids', 'status']],
+            'get-orders' => ['核对订单', 'Read current status, total, and valid statuses for up to 100 explicit order IDs (no customer PII). Required this turn before prepare-order-update.', ['order_ids' => $ids], ['order_ids']],
+            'prepare-order-update' => ['准备修改订单状态', 'Create one batch confirmation card to change status for explicit order IDs read via get-orders this turn (no payments/refunds). Waits for user approval.', ['order_ids' => $ids, 'status' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64]], ['order_ids', 'status']],
         ];
     }
 

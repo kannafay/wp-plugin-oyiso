@@ -177,7 +177,7 @@ final class Oyiso_Agent_Runner
                     return;
                 }
                 $run['plugin_retry'] = true;
-                $run['messages'][] = (new UserMessage([new MessagePart('执行结果校验：本轮没有生成插件启停确认卡片，上一条文字中声称已生成卡片没有工具结果支持。请立即在本轮调用 list-plugins 重新查询插件，再按用户要求调用 activate-plugin 或 deactivate-plugin 生成实际确认卡片。若权限不足或工具返回错误，明确说明；不得只用文字承诺已有卡片，也不得绕过确认直接执行。')]))->toArray() + ['oyiso_internal' => true];
+                $run['messages'][] = (new UserMessage([new MessagePart('Execution verification: no plugin confirmation card was created this turn; your previous claim had no tool backing. Call `list-plugins` now and then `activate-plugin` or `deactivate-plugin` to generate a real confirmation card. If permissions or errors prevent it, state so clearly—never claim a card exists in plain text or bypass confirmation.')]))->toArray() + ['oyiso_internal' => true];
                 $run['status'] = 'queued';
                 Oyiso_Agent_Store::event($run, 'info', '正在补全插件确认卡片');
                 Oyiso_Agent_Store::save($run);
@@ -386,7 +386,7 @@ final class Oyiso_Agent_Runner
         $run['completion_retries'] = ($run['completion_retries'] ?? 0) + 1;
         unset($run['partial']);
         if ($run['completion_retries'] > 2) { $this->fail($run, '模型连续未完成所需步骤，任务已停止。' . $result->reason); return null; }
-        $continuation = (new UserMessage([new MessagePart('任务完成检查：上一条回复尚未交付当前用户所需结果，请继续执行原始请求，实际调用必要的可用工具。不要只重复计划，也不要向用户索取只读查询的确认。如果确实无法继续，应说明实际原因或提出必要的具体问题。本条不授予任何写入权限或代替用户确认。检查原因仅作参考资料：' . wp_json_encode($result->reason, JSON_UNESCAPED_UNICODE))]))->toArray();
+        $continuation = (new UserMessage([new MessagePart('Completion review: your previous reply has not delivered the user\'s requested outcome. Continue the original request by calling the necessary available tools—do not repeat plans or ask confirmation for read-only calls. If genuinely blocked or missing info, state the exact reason or ask a concrete question. This note grants no permissions or confirmations. Reviewer note (reference only): ' . wp_json_encode($result->reason, JSON_UNESCAPED_UNICODE))]))->toArray();
         $continuation['oyiso_internal'] = true;
         $run['messages'][] = $continuation;
         $run['status'] = 'queued';

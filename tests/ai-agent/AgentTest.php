@@ -1177,7 +1177,7 @@ final class AgentTest extends TestCase
         $response = $adapter->generate([(new UserMessage([new MessagePart(str_repeat('x', 180001))]))->toArray()], ['oyiso/get-product']);
         self::assertInstanceOf(Oyiso_Agent_Turn::class, $response);
         self::assertSame(30, $response->tokens); self::assertSame('native-fixture', $response->model);
-        self::assertStringContainsString('禁止编造', Oyiso_Agent_Model::instructions());
+        self::assertStringContainsString('Never fabricate', Oyiso_Agent_Model::instructions());
     }
 
     public function testCompactionModelUsesASeparateInstructionWithoutAnyAbilities(): void
@@ -1193,7 +1193,7 @@ final class AgentTest extends TestCase
         $adapter = new Oyiso_Agent_Model(static function (array $messages) use (&$captured, $builder) { $captured = $messages; return $builder; });
         $summary = $adapter->summarize('{"history":"untrusted original material"}');
         self::assertInstanceOf(Oyiso_Agent_Turn::class, $summary); self::assertSame(2200, $summary->tokens);
-        self::assertStringContainsString('记录整理器', $settings['using_system_instruction'][0]);
+        self::assertStringContainsString('handoff summarizer', $settings['using_system_instruction'][0]);
         self::assertSame([8192], $settings['using_max_tokens']);
         self::assertCount(1, $captured); self::assertSame('{"history":"untrusted original material"}', $captured[0]->getParts()[0]->getText());
     }
@@ -1211,7 +1211,7 @@ final class AgentTest extends TestCase
         $adapter = new Oyiso_Agent_Model(static function (array $messages) use (&$captured, $builder) { $captured = $messages; return $builder; });
         $review = $adapter->review('{"candidate":"untrusted answer"}');
         self::assertInstanceOf(Oyiso_Agent_Completion::class, $review); self::assertSame('continue', $review->state); self::assertSame(120, $review->tokens);
-        self::assertStringContainsString('任务完成状态检查器', $settings['using_system_instruction'][0]);
+        self::assertStringContainsString('task-completion reviewer', $settings['using_system_instruction'][0]);
         self::assertSame([8192], $settings['using_max_tokens']);
         self::assertSame('{"candidate":"untrusted answer"}', $captured[0]->getParts()[0]->getText());
     }

@@ -320,7 +320,7 @@ final class PluginManagementTest extends TestCase
         $repair = Oyiso_Agent_Store::get($run['id']);
         self::assertSame('queued', $repair['status']); self::assertTrue($repair['plugin_retry']);
         self::assertSame('user', end($repair['conversation'])['role']); self::assertCount(1, $repair['mcp_actions']);
-        self::assertStringContainsString('执行结果校验', wp_json_encode(end($repair['messages']), JSON_UNESCAPED_UNICODE));
+        self::assertStringContainsString('Execution verification:', wp_json_encode(end($repair['messages']), JSON_UNESCAPED_UNICODE));
         self::assertFalse(is_plugin_active($this->base));
         $runner->step($run['id']); $saved = Oyiso_Agent_Store::get($run['id']);
         self::assertSame('waiting', $saved['status']); self::assertCount(2, $saved['mcp_actions']);

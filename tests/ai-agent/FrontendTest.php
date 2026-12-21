@@ -161,7 +161,7 @@ final class FrontendTest extends TestCase
             self::assertSame('frontend', $parsed['editor']); self::assertFalse($parsed['dirty']); self::assertSame('', $parsed['selection']);
             self::assertSame('前台助手测试', $parsed['fields']['title']);
             self::assertSame('<p>已保存的内容</p>', $parsed['fields'][$type === 'product' ? 'description' : 'content']);
-            self::assertStringContainsString('前台浏览页', Oyiso_Agent_Page_Context::prompt($parsed));
+            self::assertStringContainsString('Frontend view:', Oyiso_Agent_Page_Context::prompt($parsed));
         }
         update_option('oyiso', array_replace(Oyiso_Agent_Config::options(), ['agent_frontend' => false]), false);
         self::assertSame('agent_frontend_disabled', Oyiso_Agent_Page_Context::parse(wp_json_encode($seed))->get_error_code());

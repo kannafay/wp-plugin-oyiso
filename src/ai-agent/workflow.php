@@ -330,7 +330,7 @@ final class Oyiso_Agent_Proposal_Workflow
     private static function resume(array &$run, array $card, array $fields): void
     {
         $receipt = ['proposal_id' => $card['id'], 'target_id' => self::target($card), 'verified_fields' => $fields];
-        $message = (new UserMessage([new MessagePart('已收到当前任务的保存回执。服务端已读回站点资料并核对回执中的字段。请继续当前用户请求所需的只读步骤并据实说明结果。仍待确认的卡片保持原状。保存回执：' . wp_json_encode($receipt, JSON_UNESCAPED_UNICODE))]))->toArray();
+        $message = (new UserMessage([new MessagePart('Save receipt received and verified against stored site data. Continue any remaining read-only steps for the user\'s request and report factually. Leave other pending cards untouched. Receipt: ' . wp_json_encode($receipt, JSON_UNESCAPED_UNICODE))]))->toArray();
         $message['oyiso_internal'] = true;
         $run['messages'][] = $message;
         $run['proposal_resume'] = true;

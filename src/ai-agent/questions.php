@@ -29,12 +29,12 @@ final class Oyiso_Agent_Questions
         return [
             'ask-user-question' => [
                 '向用户发起选择提问',
-                '当需求存在关键歧义、多个合理方案、或需用户选择目标对象/范围/风格时调用，在对话中弹出交互式单选或多选卡片供用户点选，替代在纯文本中手写 1/2/3 让用户打字。支持 1–4 个问题，每题 2–6 个选项；界面已内置“其他（自定义输入）”项，不要手动添加“其他”。简单的是/否确认、工具权限授权（用 request-tool-permission）或已明确的写操作预览不要使用此工具。',
+                'Present 1-4 interactive single/multi-select choice cards (2-6 options each) when requirements are ambiguous or require choosing targets/scope/style. UI includes a built-in "Other" option—do not add one manually. Do not use for simple yes/no, tool permissions (use request-tool-permission), or concrete write previews.',
                 [
                     'title' => [
                         'type' => 'string',
                         'maxLength' => 60,
-                        'description' => '可选，简短卡片标题（如“确认修改范围”）。',
+                        'description' => 'Optional short card title.',
                     ],
                     'questions' => [
                         'type' => 'array',
@@ -47,12 +47,12 @@ final class Oyiso_Agent_Questions
                                     'type' => 'string',
                                     'minLength' => 1,
                                     'maxLength' => 300,
-                                    'description' => '简洁明确的问题文本，无需包含“可多选”字样。',
+                                    'description' => 'Concise question text (omit multi-select hints).',
                                 ],
                                 'multi_select' => [
                                     'type' => 'boolean',
                                     'default' => false,
-                                    'description' => '是否允许多选；默认 false 为单选。',
+                                    'description' => 'Allow selecting multiple options; defaults to false.',
                                 ],
                                 'options' => [
                                     'type' => 'array',
@@ -65,17 +65,17 @@ final class Oyiso_Agent_Questions
                                                 'type' => 'string',
                                                 'minLength' => 1,
                                                 'maxLength' => 80,
-                                                'description' => '简短清晰的选项标题，不要带序号或“其他”。',
+                                                'description' => 'Short option label without numbering or "Other".',
                                             ],
                                             'description' => [
                                                 'type' => 'string',
                                                 'maxLength' => 160,
-                                                'description' => '可选，简短补充该选项的含义或效果。',
+                                                'description' => 'Optional brief explanation of this option.',
                                             ],
                                             'recommended' => [
                                                 'type' => 'boolean',
                                                 'default' => false,
-                                                'description' => '是否为推荐默认项（每题最多标 1 项）。',
+                                                'description' => 'Mark as recommended default (at most 1 per question).',
                                             ],
                                         ],
                                         'required' => ['label'],
@@ -390,9 +390,9 @@ final class Oyiso_Agent_Questions
 
         $continuation = (new UserMessage([
             new MessagePart(
-                "用户已在选择提问卡片中完成作答：\n"
+                "User answered the interactive question card:\n"
                 . implode("\n", $summaryLines)
-                . "\n请根据用户的选择直接继续完成任务，不要重复提出已经回答的问题。"
+                . "\nProceed directly based on these answers without re-asking."
             ),
         ]))->toArray();
         $continuation['oyiso_internal'] = true;
@@ -403,8 +403,7 @@ final class Oyiso_Agent_Questions
 
     public static function instructions(): string
     {
-        return '交互式选择提问：当你拿不准需求、存在多个合理方案、或需要用户决定目标对象/范围/风格/下一步方向时，优先调用 ask-user-question 工具生成单选或多选卡片供用户点选，不要在纯文本里列 1/2/3 让用户手动打字回复。'
-            . '互斥选项使用单选（推荐项设 recommended=true 放首位），可同时勾选多项时设 multi_select=true；卡片已内置“其他”自定义输入，不要手动添加“其他”选项。'
-            . '简单的是/否确认、开启写入权限（使用 request-tool-permission）或已有明确写操作方案（直接生成对应预览卡片）不要调用此工具。调用后不要在正文重复列出所有选项，等待用户提交选择即可。';
+        return "## Clarification Cards\n"
+            . '- Use `ask-user-question` (instead of numbered text lists) when requirements are ambiguous or need choices on target/scope/style. Put the recommended option first (`recommended=true`), use `multi_select=true` for non-exclusive choices, and never add an "Other" option (built into UI). Do not use for simple yes/no, permissions (`request-tool-permission`), or ready write previews. Do not repeat card options in chat text.';
     }
 }
