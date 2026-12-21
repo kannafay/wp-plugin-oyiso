@@ -38,7 +38,6 @@ const excludes = [
   'src/wp-optimize/gutenberg-editor/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
-  'samples/**',
 ];
 
 function runI18nBuild() {
