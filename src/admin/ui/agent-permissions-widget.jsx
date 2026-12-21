@@ -781,17 +781,16 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                 const checked = writeDialogRow.grantedSet.has(tool.name);
                                                                 return (
                                                                     <li key={tool.name}>
-                                                                        <label className="oyiso-agent-write-item" data-agent-write-option={tool.name}>
+                                                                        <label
+                                                                            className={`oyiso-agent-write-item${checked ? ' is-checked' : ''}`}
+                                                                            data-agent-write-option={tool.name}
+                                                                            title={tool.label !== tool.name ? tool.name : undefined}
+                                                                        >
                                                                             <SettingsCheckbox
                                                                                 checked={checked}
                                                                                 onCheckedChange={next => toggleSingleWrite(writeDialogRow.namespace, tool.name, next)}
                                                                             />
-                                                                            <span className="oyiso-agent-write-item-info">
-                                                                                <span className="oyiso-agent-write-item-label">{tool.label}</span>
-                                                                                {tool.label !== tool.name ? (
-                                                                                    <code className="oyiso-agent-write-item-name">{tool.name}</code>
-                                                                                ) : null}
-                                                                            </span>
+                                                                            <span className="oyiso-agent-write-item-label">{tool.label}</span>
                                                                         </label>
                                                                     </li>
                                                                 );
@@ -814,9 +813,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                 <span>{activeWriteTab === 'all' ? '全选' : '全选当前分组'}</span>
                                                             </label>
                                                             {activeWriteGrantedCount > 0 ? (
-                                                                <button
-                                                                    type="button"
-                                                                    className="button-link oyiso-agent-write-clear"
+                                                                <SettingsButton
+                                                                    size="sm"
+                                                                    className="oyiso-agent-write-clear"
                                                                     data-agent-write-dialog-clear=""
                                                                     onClick={() => toggleWriteBatch(
                                                                         writeDialogRow.namespace,
@@ -825,7 +824,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                     )}
                                                                 >
                                                                     清空
-                                                                </button>
+                                                                </SettingsButton>
                                                             ) : null}
                                                         </div>
                                                     );
@@ -843,23 +842,25 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                 panelsClassName="oyiso-agent-tools-dialog-panels"
                                                                 panelClassName="oyiso-agent-tools-dialog-panel"
                                                                 renderBar={tabBar => (
-                                                                    <div className="oyiso-agent-tools-dialog-header">
-                                                                        <div className="oyiso-agent-tools-dialog-header-top">
-                                                                            <div className="oyiso-agent-tools-dialog-heading">
-                                                                                <Dialog.Title>{writeDialogRow.label} 写入权限</Dialog.Title>
-                                                                                <span className="oyiso-agent-tools-dialog-count" data-agent-write-dialog-count="">
-                                                                                    已选 {writeDialogRow.grantedSet.size} / {writeDialogRow.writes.length}
-                                                                                </span>
+                                                                    <>
+                                                                        <div className="oyiso-agent-tools-dialog-header">
+                                                                            <div className="oyiso-agent-tools-dialog-header-top">
+                                                                                <div className="oyiso-agent-tools-dialog-heading">
+                                                                                    <Dialog.Title>{writeDialogRow.label} 写入权限</Dialog.Title>
+                                                                                    <span className="oyiso-agent-tools-dialog-count" data-agent-write-dialog-count="">
+                                                                                        已选 {writeDialogRow.grantedSet.size} / {writeDialogRow.writes.length}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                                                    <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                                                </Dialog.Close>
                                                                             </div>
-                                                                            <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
-                                                                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
-                                                                            </Dialog.Close>
-                                                                        </div>
-                                                                        <div className="oyiso-agent-tools-dialog-tabs" data-agent-write-tabs="">
-                                                                            {tabBar}
+                                                                            <div className="oyiso-agent-tools-dialog-tabs" data-agent-write-tabs="">
+                                                                                {tabBar}
+                                                                            </div>
                                                                         </div>
                                                                         {selectAllBar}
-                                                                    </div>
+                                                                    </>
                                                                 )}
                                                                 renderPanel={tab => (
                                                                     <OverlayScrollBox
@@ -887,8 +888,8 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                         <X size={16} strokeWidth={1.8} aria-hidden="true" />
                                                                     </Dialog.Close>
                                                                 </div>
-                                                                {selectAllBar}
                                                             </div>
+                                                            {selectAllBar}
                                                             <OverlayScrollBox
                                                                 className="oyiso-agent-tools-dialog-body"
                                                                 viewportClassName="oyiso-agent-tools-dialog-viewport"

@@ -112,13 +112,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-top: 2px;
+    min-block-size: 42px;
+    padding: 7px 20px;
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+    background: var(--oyiso-sidebar, #f7f9fc);
 }
 
 .oyiso-agent-write-select-all {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     color: var(--oyiso-fg, #141926);
     font-size: 13px;
     font-weight: 500;
@@ -126,22 +130,21 @@
     user-select: none;
 }
 
+.oyiso-settings-dialog .oyiso-agent-write-clear,
 .oyiso-agent-write-clear {
-    padding: 0;
-    border: 0;
-    background: transparent;
+    flex: none;
     color: var(--oyiso-muted-fg, #5c677d);
-    font-size: 12.5px;
-    text-decoration: none;
-    cursor: pointer;
 }
 
+.oyiso-settings-dialog .oyiso-agent-write-clear:hover,
 .oyiso-agent-write-clear:hover {
+    border-color: rgba(220, 38, 38, 0.3);
+    background: #fff1f2;
     color: var(--oyiso-destructive, #dc2626);
 }
 
 .oyiso-agent-write-dialog-content {
-    padding: 6px 12px 12px;
+    padding: 4px 0 8px;
 }
 
 .oyiso-agent-write-list {
@@ -152,15 +155,20 @@
 
 .oyiso-agent-write-list li {
     margin: 0;
+    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+}
+
+.oyiso-agent-write-list li:first-child {
+    border-top: 0;
 }
 
 .oyiso-agent-write-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    padding: 9px 10px;
-    border-radius: var(--oyiso-radius-md, 8px);
+    padding: 11px 20px;
     cursor: pointer;
+    user-select: none;
     transition: background-color 120ms ease;
 }
 
@@ -168,33 +176,16 @@
     background: var(--oyiso-sidebar, #f7f9fc);
 }
 
-.oyiso-agent-write-item .oyiso-choice-checkbox {
-    margin-top: 2px;
-}
-
-.oyiso-agent-write-item-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-inline-size: 0;
-}
-
 .oyiso-agent-write-item-label {
     color: var(--oyiso-fg, #141926);
     font-size: 13px;
-    font-weight: 500;
-    line-height: 1.4;
+    font-weight: 400;
+    line-height: 1.45;
     overflow-wrap: anywhere;
 }
 
-.oyiso-agent-write-item-name {
-    padding: 0;
-    background: transparent;
-    color: var(--oyiso-muted-fg, #5c677d);
-    font-family: var(--oyiso-font-mono, ui-monospace, monospace);
-    font-size: 11.5px;
-    line-height: 1.35;
-    overflow-wrap: anywhere;
+.oyiso-agent-write-item.is-checked .oyiso-agent-write-item-label {
+    font-weight: 500;
 }
 
 .oyiso-agent-tools-dialog {
@@ -455,8 +446,16 @@
         padding: 4px 16px calc(16px + env(safe-area-inset-bottom, 0px));
     }
 
+    .oyiso-agent-write-dialog-bar {
+        padding: 7px 16px;
+    }
+
+    .oyiso-agent-write-item {
+        padding: 11px 16px;
+    }
+
     .oyiso-agent-write-dialog-content {
-        padding: 6px 8px calc(16px + env(safe-area-inset-bottom, 0px));
+        padding: 4px 0 calc(16px + env(safe-area-inset-bottom, 0px));
     }
 }
 
