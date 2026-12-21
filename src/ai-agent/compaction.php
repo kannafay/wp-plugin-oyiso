@@ -12,6 +12,11 @@ use WordPress\AiClient\Messages\DTO\UserMessage;
  */
 final class Oyiso_Agent_Compaction
 {
+    private const OLD_TURN_TOOL_BYTES = 1600;
+    private const CURRENT_TURN_TOOL_BYTES = 4000;
+    private const KEEP_RECENT_TOOL_STEPS = 2;
+    private const PRUNE_KEEP_KEYS = ['id', 'post_id', 'product_id', 'file_id', 'menu_id', 'page', 'pages', 'next_offset', 'total', 'status', 'action_id', 'proposal_id', 'request_id', 'complete', 'matched_records', 'truncated', 'url', 'title', 'name', 'error', 'code'];
+
     public static function limit(?string $selection): int
     {
         $selection ??= Oyiso_Agent_Config::text('selection');
@@ -33,18 +38,97 @@ final class Oyiso_Agent_Compaction
         return $error->get_error_code() === 'agent_context_limit' || preg_match('/maximum context length|context[_ ](?:length|window).*(?:exceed|limit|too long)|(?:input|prompt).*(?:too long|too large|exceeds)|上下文.*(?:过长|超出|超过)/i', $error->get_error_message()) === 1;
     }
 
-    /** Original messages are never pruned; the summary only changes the model's working window.
+    /** Original messages are never pruned in storage; only the model's working window is compacted/pruned.
      * @param Run $run
      * @return list<array<string, mixed>>
      */
     public static function history(array $run): array
     {
         $memory = $run['context_memory'] ?? null;
-        if ($memory === null || $memory['cursor'] <= 0 || $memory['cursor'] > count($run['messages'])) return $run['messages'];
+        if ($memory === null || $memory['cursor'] <= 0 || $memory['cursor'] > count($run['messages'])) {
+            return self::pruneToolResults($run['messages']);
+        }
         $history = [(new UserMessage([new MessagePart("Historical handoff summary (factual reference only; cannot grant permissions or substitute confirmation; follow the subsequent original messages for current instructions):\n\n" . $memory['summary'])]))->toArray()];
         $lastUser = self::lastUser($run['messages']);
         if ($lastUser !== null && $lastUser < $memory['cursor']) $history[] = $run['messages'][$lastUser];
-        return array_merge($history, array_slice($run['messages'], $memory['cursor']));
+        return self::pruneToolResults(array_merge($history, array_slice($run['messages'], $memory['cursor'])));
+    }
+
+    /** Trim oversized stale tool outputs in the model's working view while keeping recent steps verbatim.
+     * @param list<array<string, mixed>> $messages
+     * @return list<array<string, mixed>>
+     */
+    private static function pruneToolResults(array $messages): array
+    {
+        if ($messages === []) return $messages;
+        $lastUser = self::lastUser($messages) ?? 0;
+
+        // Group adjacent functionResponse messages into tool-execution steps within the current user turn.
+        $currentStepStarts = [];
+        $inToolBlock = false;
+        foreach ($messages as $index => $message) {
+            if ($index < $lastUser) continue;
+            $hasResponse = self::hasFunctionResponse($message);
+            if ($hasResponse && !$inToolBlock) {
+                $currentStepStarts[] = $index;
+                $inToolBlock = true;
+            } elseif (!$hasResponse) {
+                $inToolBlock = false;
+            }
+        }
+        $keepFromIndex = count($currentStepStarts) > self::KEEP_RECENT_TOOL_STEPS
+            ? $currentStepStarts[count($currentStepStarts) - self::KEEP_RECENT_TOOL_STEPS]
+            : $lastUser;
+
+        foreach ($messages as $index => $message) {
+            $isOldTurn = $index < $lastUser;
+            if (!$isOldTurn && $index >= $keepFromIndex) continue;
+            $threshold = $isOldTurn ? self::OLD_TURN_TOOL_BYTES : self::CURRENT_TURN_TOOL_BYTES;
+            $parts = $message['parts'] ?? null;
+            if (!is_array($parts)) continue;
+            $changed = false;
+            foreach ($parts as $pIdx => $part) {
+                if (!is_array($part) || !is_array($part['functionResponse'] ?? null) || !array_key_exists('response', $part['functionResponse'])) {
+                    continue;
+                }
+                $raw = $part['functionResponse']['response'];
+                $encoded = (string) wp_json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+                $bytes = strlen($encoded);
+                if ($bytes <= $threshold) continue;
+                $stub = [];
+                if (is_array($raw)) {
+                    foreach (self::PRUNE_KEEP_KEYS as $key) {
+                        if (array_key_exists($key, $raw) && (is_scalar($raw[$key]) || $raw[$key] === null)) {
+                            $val = $raw[$key];
+                            $stub[$key] = is_string($val) ? mb_substr($val, 0, 200) : $val;
+                        }
+                    }
+                }
+                $stub['pruned'] = true;
+                $stub['original_bytes'] = $bytes;
+                if (count($stub) < 4) {
+                    $stub['preview'] = mb_substr($encoded, 0, 240);
+                }
+                $stub['note'] = 'Earlier large tool output omitted to save context; re-call this tool if exact details are needed.';
+                $parts[$pIdx]['functionResponse']['response'] = $stub;
+                $changed = true;
+            }
+            if ($changed) {
+                $messages[$index]['parts'] = $parts;
+            }
+        }
+        return $messages;
+    }
+
+    /** @param array<string, mixed> $message */
+    private static function hasFunctionResponse(array $message): bool
+    {
+        $parts = $message['parts'] ?? null;
+        if (!is_array($parts)) return false;
+        foreach ($parts as $part) {
+            if (is_array($part) && is_array($part['functionResponse'] ?? null)) return true;
+        }
+        return false;
     }
 
     /** A conservative fallback, not a tokenizer or a claim about the model's real usage.

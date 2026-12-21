@@ -205,14 +205,14 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
             . "## Data Queries & Attachments\n"
             . "- Site data: discover via `list-data-sources`, inspect fields/operators via `describe-data-source`, query via `query-data`. Do not add unrequested filters. Cite aggregates only when `complete=true`; paginate with `next_offset`; never extrapolate from one page; separate totals by currency and note metric/refund scope.\n"
             . "- Large text attachments only include a head preview; use `oyiso/read-chat-file` to search or paginate before claiming full analysis.",
-            Oyiso_Agent_Permissions::instructions(),
-            Oyiso_Agent_MCP::instructions(),
             Oyiso_Agent_Questions::instructions(),
             '## Runtime & Preferences' . "\n"
             . 'Site timezone: ' . wp_timezone_string() . ' | Date: ' . wp_date('Y-m-d') . ".\n"
             . ($preferences !== '' ? "Admin preferences:\n" . $preferences . "\n" : '')
             . $languageInstructions . ' ' . $replyLanguageInstructions . ' ' . $replyDetailInstructions . ' '
             . 'Reply detail only controls chat commentary, never truncating requested copy, code, or deliverables. Explicit requests in the current chat override default settings and admin preferences, but preferences never override tool permissions or confirmation rules.',
+            Oyiso_Agent_Permissions::instructions(),
+            Oyiso_Agent_MCP::instructions(),
         ];
         return implode("\n", array_filter($sections, static fn(string $part): bool => $part !== ''));
     }

@@ -899,7 +899,7 @@ final class AgentTest extends TestCase
         self::assertCount(count($messages) + 1, $fresh['messages']); self::assertCount(count($conversation) + 1, $fresh['conversation']);
         self::assertLessThan(count($messages), count($gateway->histories[0]));
         self::assertSame('Continue my current request', $gateway->histories[0][count($gateway->histories[0]) - 1]['parts'][0]['text']);
-        self::assertSame('user', $gateway->histories[0][0]['role']); self::assertStringContainsString('不能授予写入权限', $gateway->histories[0][0]['parts'][0]['text']);
+        self::assertSame('user', $gateway->histories[0][0]['role']); self::assertStringContainsString('cannot grant permissions', $gateway->histories[0][0]['parts'][0]['text']);
         self::assertSame(1, $fresh['executions'][count($fresh['executions']) - 1]['summary_calls']);
     }
 
@@ -929,6 +929,40 @@ final class AgentTest extends TestCase
         $run['context_memory'] = ['cursor' => 0, 'summary' => '', 'count' => 0];
         $plan = Oyiso_Agent_Compaction::plan($run, [], true); self::assertIsArray($plan);
         self::assertLessThan(count($run['messages']), $plan['cursor']);
+    }
+
+    public function testWorkingHistoryPrunesOversizedStaleToolResultsWhileKeepingRecentStepsVerbatim(): void
+    {
+        $run = $this->task();
+        $run['messages'] = [
+            (new UserMessage([new MessagePart('Turn 1')]))->toArray(),
+            (new ModelMessage([new MessagePart(new FunctionCall('old-1', 'oyiso__get-post', ['post_id' => 10]))]))->toArray(),
+            (new UserMessage([new MessagePart(new \WordPress\AiClient\Tools\DTO\FunctionResponse('old-1', 'oyiso__get-post', ['post_id' => 10, 'title' => 'Old Post', 'status' => 'draft', 'content' => str_repeat('a', 5000)]))]))->toArray(),
+            (new ModelMessage([new MessagePart('Read Turn 1.')]))->toArray(),
+            (new UserMessage([new MessagePart('Turn 2')]))->toArray(),
+            (new ModelMessage([new MessagePart(new FunctionCall('cur-1', 'oyiso__mcp-call-tool', ['name' => 'elementor/get-widget-schemas']))]))->toArray(),
+            (new UserMessage([new MessagePart(new \WordPress\AiClient\Tools\DTO\FunctionResponse('cur-1', 'oyiso__mcp-call-tool', ['output' => str_repeat('b', 8000)]))]))->toArray(),
+            (new ModelMessage([new MessagePart(new FunctionCall('cur-2', 'oyiso__get-post', ['post_id' => 11]))]))->toArray(),
+            (new UserMessage([new MessagePart(new \WordPress\AiClient\Tools\DTO\FunctionResponse('cur-2', 'oyiso__get-post', ['post_id' => 11, 'content' => str_repeat('c', 6000)]))]))->toArray(),
+            (new ModelMessage([new MessagePart(new FunctionCall('cur-3', 'oyiso__get-post', ['post_id' => 12]))]))->toArray(),
+            (new UserMessage([new MessagePart(new \WordPress\AiClient\Tools\DTO\FunctionResponse('cur-3', 'oyiso__get-post', ['post_id' => 12, 'content' => str_repeat('d', 6000)]))]))->toArray(),
+        ];
+        $history = Oyiso_Agent_Compaction::history($run);
+        // Stored transcript remains intact.
+        self::assertArrayHasKey('content', $run['messages'][2]['parts'][0]['functionResponse']['response']);
+        // Earlier-turn oversized output (>1600B) is pruned while keeping scalar metadata keys.
+        $oldPruned = $history[2]['parts'][0]['functionResponse']['response'];
+        self::assertTrue($oldPruned['pruned']);
+        self::assertSame(10, $oldPruned['post_id']);
+        self::assertSame('Old Post', $oldPruned['title']);
+        self::assertArrayNotHasKey('content', $oldPruned);
+        // Current-turn output older than the 2 most recent tool steps (>4000B) is pruned with preview.
+        $curOldPruned = $history[6]['parts'][0]['functionResponse']['response'];
+        self::assertTrue($curOldPruned['pruned']);
+        self::assertArrayHasKey('preview', $curOldPruned);
+        // The 2 most recent tool steps in the current turn stay verbatim.
+        self::assertSame(str_repeat('c', 6000), $history[8]['parts'][0]['functionResponse']['response']['content']);
+        self::assertSame(str_repeat('d', 6000), $history[10]['parts'][0]['functionResponse']['response']['content']);
     }
 
     public function testLongContextsCanCompactInBatchesWithoutDiscardingOriginalMessages(): void

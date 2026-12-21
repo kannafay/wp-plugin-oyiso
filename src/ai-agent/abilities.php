@@ -105,41 +105,44 @@ final class Oyiso_Agent_Abilities
      */
     public static function allowed(bool $includeLegacy = false): array
     {
-        $names = ['oyiso/get-current-page', 'oyiso/read-chat-file'];
+        // Keep stable read/core tools at the prefix and append conditional writes/MCP at the tail to maximize prompt cache hits.
+        $reads = ['oyiso/get-current-page', 'oyiso/read-chat-file'];
+        $writes = [];
         if (Oyiso_Agent_Plugins::enabled() && current_user_can('activate_plugins')) {
-            $names[] = 'oyiso/list-plugins';
-            foreach (Oyiso_Agent_Plugins::ACTIONS as $name) if (Oyiso_Agent_Permissions::allows($name)) $names[] = $name;
+            $reads[] = 'oyiso/list-plugins';
+            foreach (Oyiso_Agent_Plugins::ACTIONS as $name) if (Oyiso_Agent_Permissions::allows($name)) $writes[] = $name;
         }
         if (Oyiso_Agent_Menus::enabled() && current_user_can('edit_theme_options')) {
-            $names[] = 'oyiso/list-nav-menus';
-            foreach (Oyiso_Agent_Menus::ACTIONS as $name) if (Oyiso_Agent_Permissions::allows($name)) $names[] = $name;
+            $reads[] = 'oyiso/list-nav-menus';
+            foreach (Oyiso_Agent_Menus::ACTIONS as $name) if (Oyiso_Agent_Permissions::allows($name)) $writes[] = $name;
         }
         if (Oyiso_Agent_Page_Context::enabled('post') && current_user_can('edit_posts')) {
-            $names = array_merge($names, ['oyiso/search-posts', 'oyiso/get-post']);
-            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-post-update')) $names[] = 'oyiso/prepare-post-update';
-            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-post-draft')) $names[] = 'oyiso/prepare-post-draft';
-            if (Oyiso_Agent_Permissions::allows(Oyiso_Agent_Post_Status::TOOL)) $names[] = Oyiso_Agent_Post_Status::TOOL;
+            $reads = array_merge($reads, ['oyiso/search-posts', 'oyiso/get-post']);
+            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-post-update')) $writes[] = 'oyiso/prepare-post-update';
+            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-post-draft')) $writes[] = 'oyiso/prepare-post-draft';
+            if (Oyiso_Agent_Permissions::allows(Oyiso_Agent_Post_Status::TOOL)) $writes[] = Oyiso_Agent_Post_Status::TOOL;
         }
         if (Oyiso_Agent_MCP::builtinEnabled() && function_exists('wc_get_product') && current_user_can('edit_products')) {
-            $names = array_merge($names, ['oyiso/search-products', 'oyiso/get-product']);
-            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-product-update')) $names[] = 'oyiso/prepare-product-update';
-            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-product-trash') && current_user_can('delete_products')) $names[] = 'oyiso/prepare-product-trash';
+            $reads = array_merge($reads, ['oyiso/search-products', 'oyiso/get-product']);
+            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-product-update')) $writes[] = 'oyiso/prepare-product-update';
+            if (Oyiso_Agent_Permissions::allows('oyiso/prepare-product-trash') && current_user_can('delete_products')) $writes[] = 'oyiso/prepare-product-trash';
         }
         if (Oyiso_Agent_MCP::builtinEnabled() && function_exists('wc_get_orders') && current_user_can('manage_woocommerce')) {
-            $names[] = 'oyiso/order-summary';
-            $names[] = 'oyiso/get-orders';
-            if (Oyiso_Agent_Permissions::allows(Oyiso_Agent_Order_Update::TOOL)) $names[] = Oyiso_Agent_Order_Update::TOOL;
+            $reads[] = 'oyiso/order-summary';
+            $reads[] = 'oyiso/get-orders';
+            if (Oyiso_Agent_Permissions::allows(Oyiso_Agent_Order_Update::TOOL)) $writes[] = Oyiso_Agent_Order_Update::TOOL;
+        }
+        if (Oyiso_Agent_Query_Catalog::available() !== []) foreach (Oyiso_Agent_Query::TOOLS as $name) $reads[] = 'oyiso/' . $name;
+        if (current_user_can('manage_options')) {
+            $reads[] = Oyiso_Agent_Questions::TOOL;
+        }
+        if (current_user_can('manage_options') && (Oyiso_Agent_Permissions::ungranted() !== [] || Oyiso_Agent_MCP::requestablePlugins() !== [])) {
+            $reads[] = Oyiso_Agent_Permissions::REQUEST_TOOL;
         }
         if (current_user_can('manage_options') && Oyiso_Agent_MCP::selected() !== []) {
-            $names = array_merge($names, ['oyiso/mcp-list-tools', 'oyiso/mcp-describe-tool', 'oyiso/mcp-call-tool']);
+            $reads = array_merge($reads, ['oyiso/mcp-list-tools', 'oyiso/mcp-describe-tool', 'oyiso/mcp-call-tool']);
         }
-        if (Oyiso_Agent_Query_Catalog::available() !== []) foreach (Oyiso_Agent_Query::TOOLS as $name) $names[] = 'oyiso/' . $name;
-        if (current_user_can('manage_options') && (Oyiso_Agent_Permissions::ungranted() !== [] || Oyiso_Agent_MCP::requestablePlugins() !== [])) {
-            $names[] = Oyiso_Agent_Permissions::REQUEST_TOOL;
-        }
-        if (current_user_can('manage_options')) {
-            $names[] = Oyiso_Agent_Questions::TOOL;
-        }
+        $names = array_merge($reads, $writes);
         return $includeLegacy ? $names : array_values(array_filter($names, static fn(string $name): bool => !in_array(substr($name, 6), Oyiso_Agent_Query::LEGACY, true)));
     }
 }
