@@ -5042,7 +5042,8 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*760px\)[\s\S]*?\.oyiso-dependent-disclosure-panel \.oyiso-settings-nested-panel > \.oyiso-setting/);
     assert.match(filesCss, /\.oyiso-agent-files-table table:has\(\.oyiso-table-empty-cell\) thead\s*\{\s*display:\s*none;/);
-    assert.match(mcpCss, /\.oyiso-agent-mcp-table > thead > tr > th:nth-child\(4\)\s*\{\s*width:\s*136px;/);
+    assert.match(mcpCss, /\.oyiso-agent-mcp-table > thead > tr > th:nth-child\(4\)\s*\{\s*width:\s*120px;/);
+    assert.match(mcpCss, /\.oyiso-agent-permissions-table > thead > tr > th:last-child\s*\{\s*width:\s*156px;/);
     assert.match(mcpCss, /\.oyiso-agent-plugin-partial\s*\{\s*white-space:\s*nowrap;/);
     assert.match(modelCss, /@media \(prefers-reduced-motion:\s*reduce\)/);
     assert.ok(
