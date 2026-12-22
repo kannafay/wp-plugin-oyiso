@@ -12851,6 +12851,110 @@ body.oyiso-welcome-open {
     }
 }
 
+.oyiso-channel-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.oyiso-channel-picker-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px dashed var(--oyiso-border);
+    border-radius: 8px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+    font-size: 13px;
+}
+
+.oyiso-channel-picker-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.oyiso-channel-picker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 12px 6px 10px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: 8px;
+    background: var(--oyiso-surface);
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    line-height: 1.3;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.oyiso-channel-picker-item:hover {
+    border-color: var(--oyiso-border-strong, #cbd5e1);
+    background: var(--oyiso-muted);
+}
+
+.oyiso-channel-picker-item.is-selected {
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 42%, var(--oyiso-border));
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, var(--oyiso-surface));
+}
+
+.oyiso-channel-picker-item.is-disabled-channel {
+    opacity: 0.72;
+}
+
+.oyiso-channel-picker-platform {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--oyiso-muted-fg);
+    background: var(--oyiso-muted);
+}
+
+.oyiso-channel-picker-item.is-selected .oyiso-channel-picker-platform {
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 10%, var(--oyiso-surface));
+    color: var(--oyiso-color-primary, #3858e9);
+}
+
+.oyiso-channel-picker-name {
+    font-weight: 500;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-channel-picker-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-channel-picker-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--oyiso-color-primary, #3858e9);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.oyiso-channel-picker-link:hover {
+    text-decoration: underline;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .oyiso-settings *,
     .oyiso-settings-popup,

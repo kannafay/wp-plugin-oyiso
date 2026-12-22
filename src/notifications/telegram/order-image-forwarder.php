@@ -83,6 +83,34 @@ if (!function_exists('oyiso_get_enabled_telegram_screenshot_channels')) {
      * @return list<array{name: string, token: string, chat_id: string, send_mode: 'photo'|'document', channel_id: string}>
      */
     function oyiso_get_enabled_telegram_screenshot_channels(): array {
+        if (function_exists('oyiso_get_active_telegram_channels_for_scope')) {
+            $activeRows = oyiso_get_active_telegram_channels_for_scope('screenshot');
+            $channels = [];
+            foreach ($activeRows as $row) {
+                $token = oyiso_sanitize_telegram_bot_token($row['token']);
+                if (!oyiso_is_valid_telegram_bot_token($token)) {
+                    continue;
+                }
+                $chatIds = array_values(array_filter($row['chat_ids'], 'oyiso_is_valid_telegram_chat_id'));
+                if ([] === $chatIds) {
+                    continue;
+                }
+                $baseName = '' !== $row['name'] ? $row['name'] : 'Telegram 群组';
+                $multi = count($chatIds) > 1;
+                foreach ($chatIds as $chatId) {
+                    $channelId = Oyiso_Telegram_Order_Image_Forwarder::getChannelId($token, $chatId);
+                    $channels[$channelId] = [
+                        'name'       => $multi ? sprintf('%s (%s)', $baseName, $chatId) : $baseName,
+                        'token'      => $token,
+                        'chat_id'    => $chatId,
+                        'send_mode'  => $row['send_mode'],
+                        'channel_id' => $channelId,
+                    ];
+                }
+            }
+            return array_values($channels);
+        }
+
         $options = get_option('oyiso', []);
         if (!is_array($options)) {
             return [];

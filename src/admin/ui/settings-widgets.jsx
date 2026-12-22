@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
@@ -12,6 +12,7 @@ import {
     Eye,
     FolderOpen,
     LoaderCircle,
+    MessageSquare,
     RefreshCw,
     Send,
     ShieldCheck,
@@ -1264,6 +1265,187 @@ function ProductTableAccessKeyWidget({ field, revertEpoch = 0 }) {
     );
 }
 
+function readLiveUnifiedChannels(form, fallback = []) {
+    if (!form) return fallback;
+    const section = form.querySelector('[data-setting-id="oyiso_notify_channels"]');
+    if (!section) return fallback;
+    const specs = [
+        { group: 'wecom_webhooks', platform: 'wecom', fallbackName: '企业微信群' },
+        { group: 'telegram_channels', platform: 'telegram', fallbackName: 'Telegram 群组' },
+    ];
+    const list = [];
+    let foundHost = false;
+    for (const { group, platform, fallbackName } of specs) {
+        const host = section.querySelector(`[data-setting-group="${group}"]`);
+        if (!host) continue;
+        foundHost = true;
+        const items = host.querySelectorAll('.oyiso-setting-group-item');
+        items.forEach((item, index) => {
+            const idInput = item.querySelector('input[type="hidden"][name$="[id]"]');
+            const id = String(idInput?.value || '').trim();
+            if (!id) return;
+            const nameInput = item.querySelector('input[name$="[name]"]');
+            const enabledInput = item.querySelector('input[name$="[enabled]"]');
+            const rawName = String(nameInput?.value || '').trim();
+            const rawEnabled = String(enabledInput?.value ?? '0');
+            list.push({
+                id,
+                platform,
+                name: rawName || `${fallbackName} ${index + 1}`,
+                enabled: rawEnabled === '1' || rawEnabled === 'true',
+            });
+        });
+    }
+    return foundHost ? list : fallback;
+}
+
+function NotifyChannelPickerWidget({ field, data, revertEpoch = 0 }) {
+    const initialList = Array.isArray(data?.channels) ? data.channels : [];
+    const normalizeSelected = raw => (Array.isArray(raw)
+        ? [...new Set(raw.map(item => String(item ?? '').trim()).filter(Boolean))]
+        : []);
+    const [selected, setSelected] = useState(() => normalizeSelected(field.value));
+    const [channels, setChannels] = useState(initialList);
+    const wrapRef = useRef(null);
+    const markerRef = useRef(null);
+    const prevRevertEpochRef = useRef(revertEpoch);
+    const mountedRef = useRef(false);
+
+    if (prevRevertEpochRef.current !== revertEpoch) {
+        prevRevertEpochRef.current = revertEpoch;
+        setSelected(normalizeSelected(field.value));
+    }
+
+    const availableIds = new Set(channels.map(c => c.id));
+    const activeSelected = selected.filter(id => availableIds.has(id));
+    const activeSelectedKey = activeSelected.join('\u0001');
+    const prevActiveKeyRef = useRef(activeSelectedKey);
+
+    useLayoutEffect(() => {
+        const form = wrapRef.current?.closest('form');
+        const nextChannels = form ? readLiveUnifiedChannels(form, initialList) : initialList;
+        const nextIds = new Set(nextChannels.map(c => c.id));
+        const nextKey = selected.filter(id => nextIds.has(id)).join('\u0001');
+        prevActiveKeyRef.current = nextKey;
+        setChannels(nextChannels);
+    }, [revertEpoch]);
+
+    useEffect(() => {
+        const form = wrapRef.current?.closest('form');
+        if (!form) return;
+        const sync = () => setChannels(readLiveUnifiedChannels(form, initialList));
+        sync();
+        const section = form.querySelector('[data-setting-id="oyiso_notify_channels"]');
+        if (!section) return;
+        const onEvent = () => sync();
+        section.addEventListener('input', onEvent, true);
+        section.addEventListener('change', onEvent, true);
+        let observer = null;
+        if (typeof MutationObserver !== 'undefined') {
+            observer = new MutationObserver(sync);
+            observer.observe(section, { childList: true, subtree: true });
+        }
+        return () => {
+            section.removeEventListener('input', onEvent, true);
+            section.removeEventListener('change', onEvent, true);
+            observer?.disconnect();
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!mountedRef.current) {
+            mountedRef.current = true;
+            prevActiveKeyRef.current = activeSelectedKey;
+            return;
+        }
+        if (prevActiveKeyRef.current === activeSelectedKey) {
+            return;
+        }
+        prevActiveKeyRef.current = activeSelectedKey;
+        markerRef.current?.dispatchEvent(new Event('change', { bubbles: true }));
+    }, [activeSelectedKey]);
+
+    const allSelected = channels.length > 0 && activeSelected.length === channels.length;
+
+    function updateSelected(next) {
+        setSelected(next);
+    }
+
+    function toggleId(id, checked) {
+        const nextSet = new Set(activeSelected);
+        if (checked) nextSet.add(id);
+        else nextSet.delete(id);
+        updateSelected([...nextSet]);
+    }
+
+    function toggleAll() {
+        updateSelected(allSelected ? [] : channels.map(c => c.id));
+    }
+
+    function scrollToChannels() {
+        const form = wrapRef.current?.closest('form');
+        const target = form?.querySelector('[data-setting-id="oyiso_notify_channels"]');
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+
+    return (
+        <div ref={wrapRef} className="oyiso-channel-picker" data-notify-channel-picker={field.id || ''}>
+            <input type="hidden" ref={markerRef} name={field.name} value="" />
+            {activeSelected.map(id => (
+                <input key={id} type="hidden" name={`${field.name}[]`} value={id} />
+            ))}
+            {channels.length === 0 ? (
+                <div className="oyiso-channel-picker-empty">
+                    <span>暂未配置通知渠道</span>
+                    <button type="button" className="oyiso-channel-picker-link" onClick={scrollToChannels}>
+                        前往上方添加
+                    </button>
+                </div>
+            ) : (
+                <>
+                    <div className="oyiso-channel-picker-list" role="group" aria-label={field.title || '选择渠道'}>
+                        {channels.map(channel => {
+                            const isChecked = activeSelected.includes(channel.id);
+                            const isWeCom = channel.platform === 'wecom';
+                            return (
+                                <label
+                                    key={channel.id}
+                                    className={'oyiso-channel-picker-item' + (isChecked ? ' is-selected' : '') + (!channel.enabled ? ' is-disabled-channel' : '')}
+                                >
+                                    <SettingsCheckbox
+                                        checked={isChecked}
+                                        onCheckedChange={next => toggleId(channel.id, Boolean(next))}
+                                    />
+                                    <span className="oyiso-channel-picker-platform" data-platform={channel.platform}>
+                                        {isWeCom
+                                            ? <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                                            : <Send size={12.5} strokeWidth={1.9} aria-hidden="true" />}
+                                        {isWeCom ? '企微' : 'TG'}
+                                    </span>
+                                    <span className="oyiso-channel-picker-name">{channel.name}</span>
+                                    {!channel.enabled ? (
+                                        <span className="oyiso-badge" data-tone="neutral">未启用</span>
+                                    ) : null}
+                                </label>
+                            );
+                        })}
+                    </div>
+                    {channels.length > 1 ? (
+                        <div className="oyiso-channel-picker-foot">
+                            <span className="oyiso-channel-picker-count">
+                                已选 {activeSelected.length} / {channels.length}
+                            </span>
+                            <button type="button" className="oyiso-channel-picker-link" onClick={toggleAll}>
+                                {allSelected ? '清空选择' : '全选渠道'}
+                            </button>
+                        </div>
+                    ) : null}
+                </>
+            )}
+        </div>
+    );
+}
+
 import { PluginBackupWidget, PluginUpdateWidget, RestApiDocsWidget } from './maintenance-widgets';
 import { McpServerDocsWidget } from './mcp-server-widget';
 import { AgentPermissionsWidget } from './agent-permissions-widget';
@@ -1286,6 +1468,7 @@ import {
 } from './checkout-form-widgets';
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
+    if (field.widget === 'notify-channel-picker') return <NotifyChannelPickerWidget field={field} data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
     if (field.widget === 'plugin-cache-clear') return <PluginCacheClearWidget />;
     if (field.widget === 'content-view-metrics-clear') return <ContentViewMetricsClearWidget data={field.widget_data} />;

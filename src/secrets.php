@@ -32,6 +32,8 @@ final class Oyiso_Secrets
 
     /** Repeater group rows [parentKey, groupKey, itemSecretKey] stored encrypted at rest. */
     private const GROUP_KEYS = [
+        ['oyiso_notify_channels', 'wecom_webhooks', 'wecom_webhook_key'],
+        ['oyiso_notify_channels', 'telegram_channels', 'bot_token'],
         ['woo_new_order_email_forward_options', 'wecom_webhooks', 'wecom_webhook_key'],
         ['woo_new_order_email_forward_options', 'telegram_channels', 'bot_token'],
         ['woo_notify_channels', 'wecom_webhooks', 'wecom_webhook_key'],
@@ -430,6 +432,49 @@ final class Oyiso_Secrets
                 }
             }
         }
+        // Seamless unified channel library migration: resolve secrets from legacy 1.x & 2.0.0 paths.
+        if ($parent === 'oyiso_notify_channels' && $group === 'wecom_webhooks' && $field === 'wecom_webhook_key') {
+            $candidates = [];
+            foreach (['woo_notify_channels', 'woo_new_order_email_forward_options'] as $legacyParent) {
+                $legacyRows = $existing[$legacyParent]['wecom_webhooks'] ?? null;
+                if (is_array($legacyRows)) {
+                    foreach ($legacyRows as $row) {
+                        if (is_array($row) && is_string($row['wecom_webhook_key'] ?? null)) {
+                            $candidates[] = trim($row['wecom_webhook_key']);
+                        }
+                    }
+                }
+            }
+            if (is_array($existing['woo_new_order_email_forward_options'] ?? null) && is_string($existing['woo_new_order_email_forward_options']['wecom_webhook_key'] ?? null)) {
+                $candidates[] = trim($existing['woo_new_order_email_forward_options']['wecom_webhook_key']);
+            }
+            foreach ($candidates as $candidate) {
+                if ($candidate !== '' && !self::isReference($candidate) && hash_equals(self::slotIdFor($path, $candidate), $ref)) {
+                    return $candidate;
+                }
+            }
+        }
+        if ($parent === 'oyiso_notify_channels' && $group === 'telegram_channels' && $field === 'bot_token') {
+            $candidates = [];
+            foreach (['woo_notify_channels', 'woo_new_order_email_forward_options'] as $legacyParent) {
+                $legacyRows = $existing[$legacyParent]['telegram_channels'] ?? null;
+                if (is_array($legacyRows)) {
+                    foreach ($legacyRows as $row) {
+                        if (is_array($row) && is_string($row['bot_token'] ?? null)) {
+                            $candidates[] = trim($row['bot_token']);
+                        }
+                    }
+                }
+            }
+            if (is_string($existing['bot_token'] ?? null)) {
+                $candidates[] = trim($existing['bot_token']);
+            }
+            foreach ($candidates as $candidate) {
+                if ($candidate !== '' && !self::isReference($candidate) && hash_equals(self::slotIdFor($path, $candidate), $ref)) {
+                    return $candidate;
+                }
+            }
+        }
         // Seamless legacy migration: allow pre-populated Telegram event channel row to preserve legacy `bot_token`.
         if ($parent === 'woo_notify_channels' && $group === 'telegram_channels' && $field === 'bot_token') {
             $legacyToken = is_string($existing['bot_token'] ?? null) ? trim($existing['bot_token']) : '';
@@ -563,14 +608,14 @@ final class Oyiso_Secrets
                             }
                         } elseif ($oldRows === [] && count($incoming[$parent][$group]) === 1) {
                             // Belt-and-suspenders legacy migration fallback when first save omits `__secret_ref_*`.
-                            if ($parent === 'woo_notify_channels' && $group === 'telegram_channels' && $field === 'bot_token') {
+                            if (in_array($parent, ['oyiso_notify_channels', 'woo_notify_channels'], true) && $group === 'telegram_channels' && $field === 'bot_token') {
                                 $legacy = is_string($existing['bot_token'] ?? null) ? trim($existing['bot_token']) : '';
                                 if ($legacy !== '' && !self::isReference($legacy)) {
                                     $resolved = $legacy;
                                 }
-                            } elseif ($parent === 'woo_new_order_email_forward_options' && $group === 'wecom_webhooks' && $field === 'wecom_webhook_key') {
-                                $legacy = is_array($existing[$parent] ?? null) && is_string($existing[$parent]['wecom_webhook_key'] ?? null)
-                                    ? trim($existing[$parent]['wecom_webhook_key'])
+                            } elseif (in_array($parent, ['oyiso_notify_channels', 'woo_new_order_email_forward_options'], true) && $group === 'wecom_webhooks' && $field === 'wecom_webhook_key') {
+                                $legacy = is_array($existing['woo_new_order_email_forward_options'] ?? null) && is_string($existing['woo_new_order_email_forward_options']['wecom_webhook_key'] ?? null)
+                                    ? trim($existing['woo_new_order_email_forward_options']['wecom_webhook_key'])
                                     : '';
                                 if ($legacy !== '' && !self::isReference($legacy)) {
                                     $resolved = $legacy;

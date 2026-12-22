@@ -227,7 +227,7 @@ final class Oyiso_Admin_Settings_Fields
     {
         $result = array_intersect_key($field, array_flip([
             'id', 'type', 'title', 'label', 'desc', 'placeholder', 'attributes', 'class', 'unit', 'min', 'max',
-            'step', 'default', 'multiple', 'refreshable', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
+            'step', 'default', 'default_id_prefix', 'multiple', 'refreshable', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
             'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency', 'height', 'variables', 'tokens', 'preview',
         ]));
         if (array_key_exists('default', $result)) {
@@ -285,7 +285,7 @@ final class Oyiso_Admin_Settings_Fields
         $id = $field['id'] ?? '';
         $value = $id !== ''
             ? ($field['value'] ?? $values[$id] ?? (array_key_exists('default', $field) ? self::resolveDefault($field['default']) : ''))
-            : $values;
+            : ($field['value'] ?? '');
         $conditions = self::conditions($field, $prefix);
         $class = 'oyiso-setting oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         if ($attached !== null) $class .= ' oyiso-setting-has-config';
@@ -532,7 +532,7 @@ final class Oyiso_Admin_Settings_Fields
         $name = self::name($field, $prefix);
         $value = $id !== ''
             ? ($field['value'] ?? $values[$id] ?? (array_key_exists('default', $field) ? self::resolveDefault($field['default']) : ''))
-            : $values;
+            : ($field['value'] ?? '');
         $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         $resetIds = self::collectOptionIds($field);
         $resetTitle = wp_strip_all_tags($parentTitle !== '' ? $parentTitle : ($field['title'] ?? ''));

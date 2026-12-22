@@ -5330,3 +5330,144 @@ test('SecretInput reveals saved secret on demand without dirtying form, edits cl
     assert.ok(saveCall, 'save request should fire after editing revealed secret');
     assert.deepEqual(JSON.parse(saveCall.params.settings), { woo_new_order_email_render_api_key: 'sk-render-updated-9999' });
 });
+
+test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs, reverts cleanly, and submits delta selections', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-wc-group',
+                id: 'wecom_webhooks',
+                name: 'oyiso[oyiso_notify_channels][wecom_webhooks]',
+                type: 'group',
+                title: '企业微信',
+                button_title: '添加企业微信群',
+                accordion_title_prefix: '企业微信群',
+                value: [
+                    { id: 'wc_alpha000001', enabled: true, name: '运维群', wecom_webhook_key: '', __has_secret_wecom_webhook_key: true, __masked_wecom_webhook_key: '••••0001' },
+                ],
+                default: [],
+                fields: [
+                    { id: 'id', type: 'hidden', default: '', default_id_prefix: 'wc' },
+                    { id: 'enabled', type: 'switcher', title: '启用', default: true },
+                    { id: 'name', type: 'text', title: '名称', default: '' },
+                    { id: 'wecom_webhook_key', type: 'text', title: 'Webhook Key', class: 'oyiso-secret-field', attributes: { type: 'password' } },
+                ],
+            },
+            {
+                key: 'oyiso-setting-tg-group',
+                id: 'telegram_channels',
+                name: 'oyiso[oyiso_notify_channels][telegram_channels]',
+                type: 'group',
+                title: 'Telegram',
+                button_title: '添加 Telegram 渠道',
+                accordion_title_prefix: 'Telegram 群组',
+                value: [
+                    { id: 'tg_beta0000002', enabled: true, name: 'TG 主群', bot_token: '', chat_ids: '7997698960', __has_secret_bot_token: true, __masked_bot_token: '••••3456' },
+                ],
+                default: [],
+                fields: [
+                    { id: 'id', type: 'hidden', default: '', default_id_prefix: 'tg' },
+                    { id: 'enabled', type: 'switcher', title: '启用', default: true },
+                    { id: 'name', type: 'text', title: '名称', default: '' },
+                    { id: 'bot_token', type: 'text', title: 'Bot Token', class: 'oyiso-secret-field', attributes: { type: 'password' } },
+                    { id: 'chat_ids', type: 'textarea', title: '接收者 Chat ID', default: '' },
+                ],
+            },
+            {
+                key: 'oyiso-setting-event-picker',
+                id: 'woo_notify_selected_channels',
+                name: 'oyiso[woo_notify_selected_channels]',
+                type: 'widget',
+                widget: 'notify-channel-picker',
+                title: '推送渠道',
+                value: ['wc_alpha000001'],
+                default: ['wc_alpha000001'],
+                widget_data: {
+                    channels: [
+                        { id: 'wc_alpha000001', platform: 'wecom', name: '运维群', enabled: true },
+                        { id: 'tg_beta0000002', platform: 'telegram', name: 'TG 主群', enabled: true },
+                    ],
+                },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="oyiso_notify_channels">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-wc-group"></div>
+                    <div data-setting-control="oyiso-setting-tg-group"></div>
+                </div>
+            </div>
+            <div class="oyiso-setting oyiso-setting-widget" data-setting-id="woo_notify_selected_channels">
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">推送渠道</span></div>
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-event-picker"></div>
+                </div>
+            </div>
+        `,
+    });
+    await settle(60);
+
+    const picker = () => f.document.querySelector('[data-notify-channel-picker="woo_notify_selected_channels"]');
+    assert.ok(picker(), 'notify channel picker should mount');
+    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 2);
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'initial mount must be clean');
+
+    // 1. Adding a new WeCom channel in top library generates wc_<12hex> id and live-appears in picker.
+    const addWcBtn = f.document.querySelector('[data-setting-group="wecom_webhooks"] .oyiso-setting-add');
+    assert.ok(addWcBtn);
+    addWcBtn.click();
+    await settle(60);
+
+    const idInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[type="hidden"][name$="[id]"]')];
+    assert.equal(idInputs.length, 2);
+    assert.match(idInputs[1].value, /^wc_[0-9a-f]{12}$/, 'new WeCom channel must auto-generate a wc_<12hex> id');
+    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 3, 'newly added channel must live-appear in picker');
+
+    // Rename newly added channel -> live-updates label in picker.
+    const nameInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[name$="[name]"]')];
+    nameInputs[1].value = '财务通知群';
+    nameInputs[1].dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle(40);
+    const pickerNames = [...picker().querySelectorAll('.oyiso-channel-picker-name')].map(el => el.textContent);
+    assert.ok(pickerNames.includes('财务通知群'), 'renaming a channel in top library must live-update picker label');
+
+    // 2. Top-bar 撤回 cleanly reverts both top library and picker back to baseline.
+    f.document.querySelector('.oyiso-settings-revert').click();
+    await settle(60);
+    assert.equal(f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] .oyiso-setting-group-item').length, 1);
+    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 2);
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+
+    // 3. Toggling Telegram channel selection in picker shows exact diff and saves only the selected channels delta.
+    const items = [...picker().querySelectorAll('.oyiso-channel-picker-item')];
+    const tgCheckbox = items[1].querySelector('button[role="checkbox"], [role="checkbox"]');
+    assert.ok(tgCheckbox);
+    tgCheckbox.click();
+    await settle(60);
+
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'checking a channel must mark form dirty');
+    unsavedTrigger.click();
+    await settle(40);
+    assert.equal(f.document.querySelector('.oyiso-unsaved-item-summary')?.textContent, '已选 1 个 → 已选 2 个');
+
+    const savedPayloads = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        if (params.get('action') === 'oyiso_save') {
+            savedPayloads.push(JSON.parse(params.get('settings') || '{}'));
+        }
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, data: { notice: '设置已保存', errors: {} } };
+            },
+        };
+    };
+
+    f.document.querySelector('.oyiso-settings-save').click();
+    await settle(80);
+    assert.equal(savedPayloads.length, 1);
+    assert.deepEqual(savedPayloads[0], { woo_notify_selected_channels: ['wc_alpha000001', 'tg_beta0000002'] });
+});

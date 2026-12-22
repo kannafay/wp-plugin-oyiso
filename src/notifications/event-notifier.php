@@ -157,6 +157,9 @@ if (!function_exists('oyiso_get_enabled_event_wecom_webhook_keys')) {
      */
     function oyiso_get_enabled_event_wecom_webhook_keys(?array $options = null): array
     {
+        if (function_exists('oyiso_get_active_wecom_keys_for_scope')) {
+            return oyiso_get_active_wecom_keys_for_scope('event', $options);
+        }
         $channels = oyiso_get_event_notify_channels_option($options);
         $webhooks = $channels['wecom_webhooks'] ?? [];
         if (!is_array($webhooks)) {
@@ -188,6 +191,16 @@ if (!function_exists('oyiso_get_enabled_event_telegram_channels')) {
      */
     function oyiso_get_enabled_event_telegram_channels(?array $options = null): array
     {
+        if (function_exists('oyiso_get_active_telegram_channels_for_scope')) {
+            return array_map(
+                static fn(array $row): array => [
+                    'name'     => $row['name'],
+                    'token'    => $row['token'],
+                    'chat_ids' => $row['chat_ids'],
+                ],
+                oyiso_get_active_telegram_channels_for_scope('event', $options)
+            );
+        }
         if ($options === null) {
             $stored = get_option('oyiso', []);
             $options = is_array($stored) ? $stored : [];
@@ -251,6 +264,26 @@ if (!function_exists('oyiso_get_default_event_telegram_bot_token')) {
         if ($options === null) {
             $stored = get_option('oyiso', []);
             $options = is_array($stored) ? $stored : [];
+        }
+
+        if (function_exists('oyiso_resolve_unified_notify_config')) {
+            $resolved = oyiso_resolve_unified_notify_config($options);
+            $firstAny = '';
+            foreach ($resolved['channels']['telegram_channels'] as $row) {
+                $token = trim((string) ($row['bot_token'] ?? ''));
+                if ($token === '') {
+                    continue;
+                }
+                if (!empty($row['enabled'])) {
+                    return $token;
+                }
+                if ($firstAny === '') {
+                    $firstAny = $token;
+                }
+            }
+            if ($firstAny !== '') {
+                return $firstAny;
+            }
         }
 
         $channelsOpt = oyiso_get_event_notify_channels_option($options);

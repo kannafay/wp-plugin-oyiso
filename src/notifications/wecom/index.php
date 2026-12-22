@@ -188,6 +188,9 @@ if (!function_exists('oyiso_get_enabled_wecom_webhook_keys')) {
      * @return array<int, string>
      */
     function oyiso_get_enabled_wecom_webhook_keys(): array {
+        if (function_exists('oyiso_get_active_wecom_keys_for_scope')) {
+            return oyiso_get_active_wecom_keys_for_scope('screenshot');
+        }
         $options = oyiso_get_wecom_forward_options();
         $keys    = [];
 

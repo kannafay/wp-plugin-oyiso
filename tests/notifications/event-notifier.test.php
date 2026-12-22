@@ -48,11 +48,17 @@ try {
     $check(($notifyMenuItem['title'] ?? '') === '消息通知', 'Sidebar menu label must be 消息通知.');
     $check(isset($pages['shop/order-notifications']), 'Notification settings page must be registered.');
     $pageFields = $pages['shop/order-notifications']['fields'] ?? [];
-    $check(($pageFields[0]['id'] ?? '') === 'woo_notify' && ($pageFields[0]['title'] ?? '') === '事件通知', 'Primary switcher must be titled 事件通知.');
-    $channelsField = $pageFields[1]['fields'][0] ?? [];
-    $check(($channelsField['id'] ?? '') === 'woo_notify_channels' && ($channelsField['title'] ?? '') === '通知渠道', 'Event notify fieldset must expose 通知渠道 tabbed config.');
+    $channelsField = $pageFields[0] ?? [];
+    $check(($channelsField['id'] ?? '') === 'oyiso_notify_channels' && ($channelsField['title'] ?? '') === '通知渠道', 'Top-level unified 通知渠道 tabbed config must come first.');
     $channelTabTitles = array_map(static fn(array $tab): string => (string) ($tab['title'] ?? ''), $channelsField['tabs'] ?? []);
-    $check($channelTabTitles === ['企业微信', 'Telegram'], 'Event notification channels must include 企业微信 and Telegram tabs.');
+    $check($channelTabTitles === ['企业微信', 'Telegram'], 'Unified notification channels must include 企业微信 and Telegram tabs.');
+    $check(($pageFields[1]['id'] ?? '') === 'woo_notify' && ($pageFields[1]['title'] ?? '') === '事件通知', 'Event notify switcher must be titled 事件通知.');
+    $eventPickerField = $pageFields[2]['fields'][0] ?? [];
+    $check(
+        ($eventPickerField['id'] ?? '') === 'woo_notify_selected_channels'
+        && ($eventPickerField['widget'] ?? '') === 'notify-channel-picker',
+        'Event notify fieldset must use notify-channel-picker widget.'
+    );
 
     // 2. HTML -> WeCom Markdown formatting
     $sampleHtml = "<b>🎉您有一个新订单【Test &amp; Shop】：</b>\n<b>站点：</b>https://vape.local\n<b>邮箱：</b>u&#8203;s&#8203;e&#8203;r&#8203;@&#8203;example.com";
@@ -153,7 +159,7 @@ try {
         remove_filter('pre_http_request', $httpStub, 10);
     }
 
-    // 6. Resetting shop/order-notifications clears woo_notify_channels and legacy bot_token/tg_chatids
+    // 6. Resetting shop/order-notifications clears unified channels, selections, and legacy fields
     wp_set_current_user(1);
     update_option('oyiso', [
         'woo_notify' => true,
@@ -164,7 +170,8 @@ try {
     $check(!is_wp_error($resetRes) && $resetRes['errors'] === [], 'Resetting notification page succeeds.');
     $afterReset = get_option('oyiso', []);
     $check(($afterReset['bot_token'] ?? '') === '' && ($afterReset['tg_chatids'] ?? '') === '', 'Resetting notification page clears legacy Telegram fields.');
-    $check(($afterReset['woo_notify_channels'] ?? null) === ['wecom_webhooks' => [], 'telegram_channels' => []], 'Resetting notification page clears multi-channel groups.');
+    $check(($afterReset['oyiso_notify_channels'] ?? null) === ['wecom_webhooks' => [], 'telegram_channels' => []], 'Resetting notification page clears unified channel library.');
+    $check(($afterReset['woo_notify_selected_channels'] ?? null) === [] && ($afterReset['woo_new_order_email_selected_channels'] ?? null) === [], 'Resetting notification page clears selected channel bindings.');
 
     // 7. Legacy single WeCom key migrates seamlessly on save, backup sanitize, and never resurrects once wecom_webhooks exists
     $legacyWecomKey = 'legacy_single_wecom_key_180';
@@ -185,21 +192,26 @@ try {
         && !empty($sanitizedLegacy['wecom_webhooks'][0]['enabled']),
         'Sanitizing legacy single-key WeCom forward options migrates into wecom_webhooks.'
     );
-    $legacyWecomRef = Oyiso_Secrets::slotIdFor('woo_new_order_email_forward_options.wecom_webhooks.wecom_webhook_key', $legacyWecomKey);
+    $legacyResolved = oyiso_resolve_unified_notify_config();
+    $legacyWecomId = $legacyResolved['channels']['wecom_webhooks'][0]['id'] ?? '';
+    $check($legacyWecomId !== '' && $legacyResolved['screenshot_selected'] === [$legacyWecomId], 'Legacy single WeCom key pre-populates unified channel and screenshot selection.');
+    $legacyWecomRef = Oyiso_Secrets::slotIdFor('oyiso_notify_channels.wecom_webhooks.wecom_webhook_key', $legacyWecomKey);
     $wecomSaveRes = Oyiso_Admin_Settings::save('save', 'shop/order-notifications', [
         'woo_new_order_email_html_archive' => '1',
-        'woo_new_order_email_forward_options' => [
+        'oyiso_notify_channels' => [
             'wecom_webhooks' => [[
+                'id' => $legacyWecomId,
                 'enabled' => '1',
                 'name' => '企业微信群',
                 'wecom_webhook_key' => '',
                 '__secret_ref_wecom_webhook_key' => $legacyWecomRef,
             ]],
+            'telegram_channels' => [],
         ],
     ]);
-    $check(!is_wp_error($wecomSaveRes) && $wecomSaveRes['errors'] === [], 'Saving settings preserves legacy single WeCom key via secret_ref.');
-    $check(oyiso_get_enabled_wecom_webhook_keys() === [$legacyWecomKey], 'Legacy single WeCom key remains active after settings save.');
-    $check(oyiso_get_wecom_webhook_group_default() === [], 'WeCom group default stays empty once wecom_webhooks key exists.');
+    $check(!is_wp_error($wecomSaveRes) && $wecomSaveRes['errors'] === [], 'Saving unified settings preserves legacy single WeCom key via secret_ref.');
+    $check(oyiso_get_enabled_wecom_webhook_keys() === [$legacyWecomKey], 'Legacy single WeCom key remains active after unified settings save.');
+    $check(oyiso_get_unified_wecom_group_default() === [], 'Unified WeCom group default stays empty once oyiso_notify_channels exists.');
 
     // 8. Upgrading from 1.x triggers 2.x Welcome Onboarding while flagging hasExistingConfig to echo existing settings
     delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
@@ -293,23 +305,23 @@ try {
     ]);
     $renderer = new Oyiso_Admin_Settings_Fields();
     ob_start();
-    $renderer->renderPage(oyiso_telegram_notify_get_fields(), Oyiso_Admin_Settings::options(), 'oyiso');
+    $renderer->renderPage($pages['shop/order-notifications']['fields'], Oyiso_Admin_Settings::options(), 'oyiso');
     ob_end_clean();
     $renderedJson = (string) wp_json_encode($renderer->controls());
     $check(!str_contains($renderedJson, 'BB_LEGACY_MIGRATE_TOKEN'), 'Rendered notification schema must never expose plaintext bot_token in default or value.');
     $check(str_contains($renderedJson, '"__has_secret_bot_token":true'), 'Rendered legacy Telegram default row must mark __has_secret_bot_token=true.');
 
     $noRefMerged = Oyiso_Secrets::mergeSubmittedSecrets([
-        'woo_notify_channels' => [
+        'oyiso_notify_channels' => [
             'wecom_webhooks' => [],
             'telegram_channels' => [
-                ['name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', 'chat_ids' => '7997698960'],
+                ['id' => 'tg_legacy_single', 'name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', 'chat_ids' => '7997698960'],
             ],
         ],
     ], get_option('oyiso', []), true);
     $check(
-        ($noRefMerged['woo_notify_channels']['telegram_channels'][0]['bot_token'] ?? '') === $legacyToken2,
-        'First single-row migration save preserves legacy 1.x bot_token even if __secret_ref_bot_token is absent.'
+        ($noRefMerged['oyiso_notify_channels']['telegram_channels'][0]['bot_token'] ?? '') === $legacyToken2,
+        'First single-row unified migration save preserves legacy 1.x bot_token even if __secret_ref_bot_token is absent.'
     );
 
     // 12. Authenticated secret reveal allowlist
@@ -322,13 +334,13 @@ try {
         Oyiso_Secrets::resolveSecretByPath($currentOpts, 'oyiso_registration_captcha_options.turnstile_secret_key') === '0x4_turnstile_secret',
         'resolveSecretByPath reveals allowlisted nested turnstile secret.'
     );
-    $legacyRef2 = Oyiso_Secrets::slotIdFor('woo_notify_channels.telegram_channels.bot_token', $legacyToken2);
+    $legacyRef2 = Oyiso_Secrets::slotIdFor('oyiso_notify_channels.telegram_channels.bot_token', $legacyToken2);
     $check(
-        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'woo_notify_channels.telegram_channels.bot_token', $legacyRef2) === $legacyToken2,
-        'resolveSecretByPath reveals migrated group bot_token by opaque secret_ref.'
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'oyiso_notify_channels.telegram_channels.bot_token', $legacyRef2) === $legacyToken2,
+        'resolveSecretByPath reveals migrated unified group bot_token by opaque secret_ref.'
     );
     $check(
-        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'woo_notify_channels.telegram_channels.bot_token', '000000000000000000000000') === '',
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'oyiso_notify_channels.telegram_channels.bot_token', '000000000000000000000000') === '',
         'resolveSecretByPath rejects wrong secret_ref.'
     );
     $check(
@@ -436,14 +448,23 @@ try {
         'Renderer loopback signature must be domain-separated from event notifier signature.'
     );
 
-    // 16. Order screenshot Telegram channel supports multiline Chat IDs consistent with event notifications
-    $imgFields = oyiso_order_email_html_get_fields();
-    $tgImgChatField = $imgFields[1]['fields'][2]['tabs'][1]['fields'][0]['fields'][3] ?? [];
+    // 16. Unified Telegram channel supports multiline Chat IDs & screenshot module uses picker + send_mode
+    $unifiedFields = oyiso_notify_channels_get_fields();
+    $tgUnifiedChatField = $unifiedFields[0]['tabs'][1]['fields'][0]['fields'][4] ?? [];
     $check(
-        ($tgImgChatField['id'] ?? '') === 'chat_id'
-        && ($tgImgChatField['type'] ?? '') === 'textarea'
-        && ($tgImgChatField['title'] ?? '') === '接收者 Chat ID',
-        'Order screenshot Telegram Chat ID field must be a multiline textarea titled 接收者 Chat ID.'
+        ($tgUnifiedChatField['id'] ?? '') === 'chat_ids'
+        && ($tgUnifiedChatField['type'] ?? '') === 'textarea'
+        && ($tgUnifiedChatField['title'] ?? '') === '接收者 Chat ID',
+        'Unified Telegram Chat ID field must be a multiline textarea titled 接收者 Chat ID.'
+    );
+    $imgFields = oyiso_order_email_html_get_fields();
+    $imgPickerField = $imgFields[1]['fields'][2] ?? [];
+    $imgSendModeField = $imgFields[1]['fields'][3] ?? [];
+    $check(
+        ($imgPickerField['id'] ?? '') === 'woo_new_order_email_selected_channels'
+        && ($imgPickerField['widget'] ?? '') === 'notify-channel-picker'
+        && ($imgSendModeField['id'] ?? '') === 'woo_new_order_email_tg_send_mode',
+        'Order screenshot module must reuse notify-channel-picker and expose Telegram send mode select.'
     );
     $sanitizedMulti = oyiso_sanitize_order_image_forward_options([
         'telegram_channels' => [[
@@ -456,7 +477,7 @@ try {
     ]);
     $check(
         ($sanitizedMulti['telegram_channels'][0]['chat_id'] ?? '') === "7997698960\n-1001234567890\n@my_channel",
-        'Sanitizing order screenshot Telegram channel preserves and deduplicates multiline Chat IDs.'
+        'Sanitizing legacy order screenshot Telegram channel preserves and deduplicates multiline Chat IDs.'
     );
     update_option('oyiso', [
         'woo_new_order_email_html_archive' => '1',
@@ -468,6 +489,96 @@ try {
         && array_column($expandedTgImg, 'chat_id') === ['7997698960', '-1001234567890', '@my_channel']
         && count(array_unique(array_column($expandedTgImg, 'channel_id'))) === 3,
         'Multiline screenshot Telegram Chat IDs expand into distinct concurrent delivery targets.'
+    );
+
+    // 17. Plan A unified channel library: deduplicating 2.0.0 migration, module isolation, delta save materialization, & single-module reset
+    $sharedWcKey = 'wk_shared_both_modules_001';
+    $eventOnlyWcKey = 'wk_event_only_002';
+    $imgOnlyWcKey = 'wk_screenshot_only_003';
+    $sharedTgToken = '444444:TG_SHARED_MIGRATE_TOKEN_001';
+    update_option('oyiso', [
+        'woo_notify' => '1',
+        'woo_notify_channels' => [
+            'wecom_webhooks' => [
+                ['name' => '公共群', 'enabled' => true, 'wecom_webhook_key' => $sharedWcKey],
+                ['name' => '仅事件群', 'enabled' => true, 'wecom_webhook_key' => $eventOnlyWcKey],
+            ],
+            'telegram_channels' => [
+                ['name' => '公共TG', 'enabled' => true, 'bot_token' => $sharedTgToken, 'chat_ids' => "7997698960\n-100555"],
+            ],
+        ],
+        'woo_new_order_email_html_archive' => '1',
+        'woo_new_order_email_forward_options' => [
+            'wecom_webhooks' => [
+                ['name' => '公共群(截图)', 'enabled' => true, 'wecom_webhook_key' => $sharedWcKey],
+                ['name' => '仅截图群', 'enabled' => true, 'wecom_webhook_key' => $imgOnlyWcKey],
+            ],
+            'telegram_channels' => [
+                ['name' => '公共TG(截图)', 'enabled' => true, 'bot_token' => '', 'chat_id' => "-100555\n7997698960", 'send_mode' => 'document'],
+            ],
+        ],
+    ]);
+    $resolved = oyiso_resolve_unified_notify_config();
+    $check($resolved['is_migrated'] === false, 'Unmigrated 2.0.0 options must flag is_migrated=false.');
+    $check(count($resolved['channels']['wecom_webhooks']) === 3, 'Identical WeCom webhook key across event & screenshot must deduplicate into 3 total rows.');
+    $check(count($resolved['channels']['telegram_channels']) === 1, 'Identical Telegram token (including empty fallback token) + identical Chat ID set must deduplicate into 1 row.');
+    $check($resolved['tg_send_mode'] === 'document', 'Screenshot Telegram send_mode migrates to top-level tg_send_mode.');
+    $sharedWcId = $resolved['channels']['wecom_webhooks'][0]['id'];
+    $eventOnlyWcId = $resolved['channels']['wecom_webhooks'][1]['id'];
+    $imgOnlyWcId = $resolved['channels']['wecom_webhooks'][2]['id'];
+    $sharedTgId = $resolved['channels']['telegram_channels'][0]['id'];
+    $check(
+        $resolved['event_selected'] === [$sharedWcId, $eventOnlyWcId, $sharedTgId]
+        && $resolved['screenshot_selected'] === [$sharedWcId, $imgOnlyWcId, $sharedTgId],
+        'Deduplicated migration binds shared channels to both modules and exclusive channels strictly to their source module.'
+    );
+    $check(
+        oyiso_get_enabled_event_wecom_webhook_keys() === [$sharedWcKey, $eventOnlyWcKey]
+        && oyiso_get_enabled_wecom_webhook_keys() === [$sharedWcKey, $imgOnlyWcKey],
+        'Runtime WeCom getters isolate event and screenshot scopes accurately before save.'
+    );
+
+    // Delta-only save of ONLY woo_notify_selected_channels on an unmigrated 2.0.0 site must materialize oyiso_notify_channels & preserve screenshot bindings + secrets!
+    $deltaRes = Oyiso_Admin_Settings::save('save', 'shop/order-notifications', [
+        'woo_notify_selected_channels' => [$eventOnlyWcId],
+    ]);
+    $check(!is_wp_error($deltaRes) && $deltaRes['errors'] === [], 'Delta save of event selected channels on unmigrated 2.0.0 site succeeds.');
+    $afterDelta = get_option('oyiso', []);
+    $check(
+        isset($afterDelta['oyiso_notify_channels'])
+        && !isset($afterDelta['woo_notify_channels'])
+        && !isset($afterDelta['woo_new_order_email_forward_options']),
+        'First unified delta save materializes oyiso_notify_channels and cleans up legacy duplicate channel options.'
+    );
+    $check(
+        oyiso_get_enabled_event_wecom_webhook_keys() === [$eventOnlyWcKey]
+        && oyiso_get_enabled_event_telegram_channels() === []
+        && oyiso_get_enabled_wecom_webhook_keys() === [$sharedWcKey, $imgOnlyWcKey]
+        && count(oyiso_get_enabled_telegram_screenshot_channels()) === 2,
+        'After delta save, event selection changes cleanly while screenshot channels and secrets remain intact.'
+    );
+
+    // Disabling a channel globally in oyiso_notify_channels suppresses delivery for BOTH modules even if selected
+    $afterDelta['oyiso_notify_channels']['wecom_webhooks'][0]['enabled'] = false;
+    update_option('oyiso', $afterDelta);
+    $check(
+        oyiso_get_enabled_wecom_webhook_keys() === [$imgOnlyWcKey],
+        'Globally disabling a channel in oyiso_notify_channels suppresses it in screenshot forwarding even while selected.'
+    );
+
+    // Single-module reset_fields on woo_notify preserves shared oyiso_notify_channels & screenshot bindings
+    $modReset = Oyiso_Admin_Settings::save('reset_fields', 'shop/order-notifications', [
+        'woo_notify',
+        'woo_notify_selected_channels',
+        'woo_notify_options',
+    ]);
+    $check(!is_wp_error($modReset) && $modReset['errors'] === [], 'Module-scoped reset_fields for 事件通知 succeeds.');
+    $afterModReset = get_option('oyiso', []);
+    $check(
+        ($afterModReset['woo_notify_selected_channels'] ?? null) === []
+        && count($afterModReset['oyiso_notify_channels']['wecom_webhooks'] ?? []) === 3
+        && ($afterModReset['woo_new_order_email_selected_channels'] ?? []) === [$sharedWcId, $imgOnlyWcId, $sharedTgId],
+        'Resetting 事件通知 clears only event bindings and never wipes shared channels or screenshot bindings.'
     );
 
     echo "OK ({$checks} checks passed)\n";

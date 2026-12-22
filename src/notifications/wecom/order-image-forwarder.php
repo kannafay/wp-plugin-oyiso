@@ -94,7 +94,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 if ('' !== $secretRef && class_exists('Oyiso_Secrets')) {
                     $options = get_option('oyiso', []);
                     if (is_array($options)) {
-                        foreach (['woo_notify_channels', 'woo_new_order_email_forward_options'] as $parentKey) {
+                        foreach (['oyiso_notify_channels', 'woo_notify_channels', 'woo_new_order_email_forward_options'] as $parentKey) {
                             $resolved = Oyiso_Secrets::resolveGroupSecretRef(
                                 $options,
                                 $parentKey,

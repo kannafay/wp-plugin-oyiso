@@ -1653,12 +1653,31 @@ function GroupField({ field, config, onNotify }) {
         }
     }, [items]);
 
+    function generateChannelId(prefix) {
+        const cleanPrefix = typeof prefix === 'string' && /^[a-z]{2}$/.test(prefix) ? prefix : 'ch';
+        let hex = '';
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+            const bytes = new Uint8Array(6);
+            crypto.getRandomValues(bytes);
+            hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+        } else {
+            hex = (Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0, 12).padEnd(12, '0');
+        }
+        return `${cleanPrefix}_${hex}`;
+    }
+
     function add() {
         if (items.length >= maximum) return;
         const key = sequence.current++;
         enteringKeysRef.current.add(key);
         pendingNotifyRef.current = true;
-        setItems(previous => [...previous, { key, value: {}, added: true, entering: !reducedMotion() }]);
+        const initialValue = {};
+        for (const source of field.fields || []) {
+            if (source.type === 'hidden' && source.id && source.default_id_prefix) {
+                initialValue[source.id] = generateChannelId(source.default_id_prefix);
+            }
+        }
+        setItems(previous => [...previous, { key, value: initialValue, added: true, entering: !reducedMotion() }]);
     }
 
     function remove(key) {
@@ -1784,6 +1803,16 @@ function GroupField({ field, config, onNotify }) {
                                                 {(() => {
                                                     const renderNestedFields = nodes => nodes.map(({ source, children }) => {
                                                         const key = field.key + '-' + item.key + '-' + source.id;
+                                                        if (source.type === 'hidden') {
+                                                            return (
+                                                                <input
+                                                                    key={key}
+                                                                    type="hidden"
+                                                                    name={scope + '[' + source.id + ']'}
+                                                                    value={text(item.value[source.id] ?? source.default ?? '')}
+                                                                />
+                                                            );
+                                                        }
                                                         const child = {
                                                             ...source,
                                                             key,

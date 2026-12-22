@@ -777,6 +777,11 @@ function formatFieldChange(field, beforeValues, afterValues) {
             truncateText(optionLabelFor(field.options, after), 16)
         );
     }
+    if (field.widget === 'notify-channel-picker') {
+        const prevCount = normalizeListValue(before).length;
+        const nextCount = normalizeListValue(after).length;
+        return diffPair(`已选 ${prevCount} 个`, `已选 ${nextCount} 个`);
+    }
     if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
         const cleaned = String(after ?? '').trim();
         return diffNote(cleaned && cleaned !== '__oyiso_secret_clear__' ? '密钥已修改' : '密钥已清空');
@@ -800,6 +805,7 @@ function formatFieldChange(field, beforeValues, afterValues) {
 }
 
 const WIDGET_FALLBACK_TITLES = {
+    'notify-channel-picker': '通知渠道',
     'agent-permissions': '工具与写操作权限',
     'checkout-maintenance-template': '弹窗样式与主题',
     'checkout-maintenance-accent': '主题强调色',
@@ -2993,6 +2999,7 @@ function Settings({ schema, config, form }) {
             || field.widget === 'color-picker'
             || field.widget === 'product-table-routes'
             || field.widget === 'product-table-access-key'
+            || field.widget === 'notify-channel-picker'
             || field.widget === 'checkout-form-core-fields'
             || field.widget === 'checkout-form-custom-fields'
         );

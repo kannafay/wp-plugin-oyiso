@@ -81,119 +81,13 @@ function oyiso_telegram_notify_get_fields(): array
             'dependency' => ['woo_notify', '==', true],
             'fields' => [
                 [
-                    'id'       => 'woo_notify_channels',
-                    'type'     => 'tabbed',
-                    'title'    => '通知渠道',
-                    'sanitize' => 'oyiso_sanitize_event_notify_channels',
-                    'tabs'     => [
-                        [
-                            'title'  => '企业微信',
-                            'icon'   => 'fab fa-weixin',
-                            'fields' => [
-                                [
-                                    'id'                     => 'wecom_webhooks',
-                                    'type'                   => 'group',
-                                    'accordion_title_prefix' => 'Webhook 配置',
-                                    'button_title'           => '添加 Key',
-                                    'accordion_title_number' => true,
-                                    'accordion_title_auto'   => true,
-                                    'accordion_title_by'     => ['name'],
-                                    'min'                    => 0,
-                                    'max'                    => 20,
-                                    'default'                => [],
-                                    'desc'                   => '每个 Webhook Key 对应一个企业微信群，仅已启用的渠道会接收订单与购物车事件通知。',
-                                    'fields'                 => [
-                                        [
-                                            'id'      => 'enabled',
-                                            'type'    => 'switcher',
-                                            'title'   => '启用',
-                                            'default' => false,
-                                        ],
-                                        [
-                                            'id'         => 'name',
-                                            'type'       => 'text',
-                                            'title'      => '名称',
-                                            'default'    => '企业微信群',
-                                            'attributes' => [
-                                                'maxlength' => 50,
-                                            ],
-                                            'desc'       => '用于区分不同的接收群。',
-                                        ],
-                                        [
-                                            'id'           => 'wecom_webhook_key',
-                                            'type'         => 'text',
-                                            'title'        => 'Webhook Key',
-                                            'class'        => 'oyiso-secret-field',
-                                            'attributes'   => [
-                                                'type'         => 'password',
-                                                'autocomplete' => 'new-password',
-                                                'spellcheck'   => 'false',
-                                            ],
-                                            'after_widget' => 'wecom-test',
-                                            'desc'         => '仅填写 Webhook 地址中 key= 之后的参数值。',
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                        [
-                            'title'  => 'Telegram',
-                            'icon'   => 'fab fa-telegram-plane',
-                            'fields' => [
-                                [
-                                    'id'                     => 'telegram_channels',
-                                    'type'                   => 'group',
-                                    'accordion_title_prefix' => 'Telegram 渠道',
-                                    'button_title'           => '添加渠道',
-                                    'accordion_title_number' => true,
-                                    'accordion_title_auto'   => true,
-                                    'accordion_title_by'     => ['name'],
-                                    'min'                    => 0,
-                                    'max'                    => 20,
-                                    'default'                => 'oyiso_get_event_notify_telegram_group_default',
-                                    'desc'                   => '每个渠道对应一个 Telegram 机器人与接收会话列表，仅已启用的渠道会接收事件通知。',
-                                    'fields'                 => [
-                                        [
-                                            'id'      => 'enabled',
-                                            'type'    => 'switcher',
-                                            'title'   => '启用',
-                                            'default' => false,
-                                        ],
-                                        [
-                                            'id'         => 'name',
-                                            'type'       => 'text',
-                                            'title'      => '名称',
-                                            'default'    => 'Telegram 群组',
-                                            'attributes' => [
-                                                'maxlength' => 50,
-                                            ],
-                                            'desc'       => '用于区分不同的接收群组或会话。',
-                                        ],
-                                        [
-                                            'id'         => 'bot_token',
-                                            'type'       => 'text',
-                                            'title'      => 'Bot Token',
-                                            'class'      => 'oyiso-secret-field',
-                                            'attributes' => [
-                                                'type'         => 'password',
-                                                'autocomplete' => 'new-password',
-                                                'spellcheck'   => 'false',
-                                            ],
-                                            'desc'       => '填写从 BotFather 获取的 Telegram Bot Token。',
-                                        ],
-                                        [
-                                            'id'           => 'chat_ids',
-                                            'type'         => 'textarea',
-                                            'title'        => '接收者 Chat ID',
-                                            'placeholder'  => "例如 -1001234567890 或 @channel\n每行填写一个",
-                                            'after_widget' => 'telegram-notify-channel-test',
-                                            'desc'         => '每行填写一个接收者 Chat ID（支持数字 ID 或 @频道名）。',
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
+                    'id'          => 'woo_notify_selected_channels',
+                    'type'        => 'widget',
+                    'widget'      => 'notify-channel-picker',
+                    'title'       => '推送渠道',
+                    'default'     => 'oyiso_get_event_selected_channels_default',
+                    'sanitize'    => 'oyiso_sanitize_selected_notify_channel_ids',
+                    'widget_data' => 'oyiso_get_notify_channel_picker_widget_data',
                 ],
                 [
                     'id' => 'woo_notify_options',
@@ -342,13 +236,19 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
     $secretRef = isset($_POST['secret_ref']) && is_string($_POST['secret_ref']) ? trim(wp_unslash($_POST['secret_ref'])) : '';
 
     if ($token === '' && $secretRef !== '' && class_exists('Oyiso_Secrets')) {
-        $token = Oyiso_Secrets::resolveGroupSecretRef(
-            $options,
-            'woo_notify_channels',
-            'telegram_channels',
-            'bot_token',
-            $secretRef
-        );
+        foreach (['oyiso_notify_channels', 'woo_notify_channels'] as $parentKey) {
+            $resolved = Oyiso_Secrets::resolveGroupSecretRef(
+                $options,
+                $parentKey,
+                'telegram_channels',
+                'bot_token',
+                $secretRef
+            );
+            if ($resolved !== '') {
+                $token = $resolved;
+                break;
+            }
+        }
     }
 
     if ($token === '' && !array_key_exists('token', $_POST)) {

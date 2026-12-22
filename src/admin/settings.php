@@ -2796,7 +2796,11 @@ final class Oyiso_Admin_Settings
                 }
             }
             if ($page === 'shop/order-notifications') {
-                $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+                $options['oyiso_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+                $options['woo_notify_selected_channels'] = [];
+                $options['woo_new_order_email_selected_channels'] = [];
+                $options['woo_new_order_email_tg_send_mode'] = 'photo';
+                unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
             }
@@ -2807,7 +2811,11 @@ final class Oyiso_Admin_Settings
                     $options[(string) $resetField['settings']['filesOption']] = [];
                 }
             }
-            $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+            $options['oyiso_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+            $options['woo_notify_selected_channels'] = [];
+            $options['woo_new_order_email_selected_channels'] = [];
+            $options['woo_new_order_email_tg_send_mode'] = 'photo';
+            unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
             $options['bot_token'] = '';
             $options['tg_chatids'] = '';
         } elseif ($operation === 'reset_fields') {
@@ -2830,10 +2838,20 @@ final class Oyiso_Admin_Settings
                     $options[(string) $resetField['settings']['filesOption']] = [];
                 }
             }
-            if (in_array('woo_notify', $ids, true) || in_array('woo_notify_channels', $ids, true)) {
-                $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+            if (in_array('oyiso_notify_channels', $ids, true) || in_array('woo_notify_channels', $ids, true)) {
+                $options['oyiso_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+                $options['woo_notify_selected_channels'] = [];
+                $options['woo_new_order_email_selected_channels'] = [];
+                unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
+            }
+            if (in_array('woo_notify', $ids, true) || in_array('woo_notify_selected_channels', $ids, true)) {
+                $options['woo_notify_selected_channels'] = [];
+            }
+            if (in_array('woo_new_order_email_html_archive', $ids, true) || in_array('woo_new_order_email_selected_channels', $ids, true)) {
+                $options['woo_new_order_email_selected_channels'] = [];
+                $options['woo_new_order_email_tg_send_mode'] = 'photo';
             }
         } elseif ($operation === 'complete_onboarding') {
             $appliedCount = 0;
@@ -2882,6 +2900,26 @@ final class Oyiso_Admin_Settings
                 'errors' => $errors,
             ];
         } elseif ($operation === 'save') {
+            $touchedUnifiedNotify = array_key_exists('oyiso_notify_channels', $incoming)
+                || array_key_exists('woo_notify_selected_channels', $incoming)
+                || array_key_exists('woo_new_order_email_selected_channels', $incoming)
+                || array_key_exists('woo_new_order_email_tg_send_mode', $incoming);
+            $migratingToUnified = $touchedUnifiedNotify
+                && !array_key_exists('oyiso_notify_channels', $options)
+                && function_exists('oyiso_resolve_unified_notify_config');
+            if ($migratingToUnified) {
+                $resolvedUnified = oyiso_resolve_unified_notify_config($options);
+                $options['oyiso_notify_channels'] = $resolvedUnified['channels'];
+                if (!array_key_exists('woo_notify_selected_channels', $options)) {
+                    $options['woo_notify_selected_channels'] = $resolvedUnified['event_selected'];
+                }
+                if (!array_key_exists('woo_new_order_email_selected_channels', $options)) {
+                    $options['woo_new_order_email_selected_channels'] = $resolvedUnified['screenshot_selected'];
+                }
+                if (!array_key_exists('woo_new_order_email_tg_send_mode', $options)) {
+                    $options['woo_new_order_email_tg_send_mode'] = $resolvedUnified['tg_send_mode'];
+                }
+            }
             if (class_exists('Oyiso_Secrets')) {
                 $incoming = Oyiso_Secrets::mergeSubmittedSecrets($incoming, $options, true);
             }
@@ -2914,7 +2952,11 @@ final class Oyiso_Admin_Settings
                     }
                 }
             }
-            if (array_key_exists('woo_notify_channels', $incoming)) {
+            if ($touchedUnifiedNotify && array_key_exists('oyiso_notify_channels', $options)) {
+                $options['bot_token'] = '';
+                $options['tg_chatids'] = '';
+                unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
+            } elseif (array_key_exists('woo_notify_channels', $incoming)) {
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
             }

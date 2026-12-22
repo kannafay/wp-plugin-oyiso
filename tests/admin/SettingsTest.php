@@ -74,10 +74,13 @@ final class SettingsTest extends TestCase
                 $groupsByName[$control['name']] = $control;
             }
         }
-        self::assertArrayHasKey('oyiso[woo_notify_channels][wecom_webhooks]', $groupsByName);
-        self::assertArrayHasKey('oyiso[woo_notify_channels][telegram_channels]', $groupsByName);
-        self::assertArrayHasKey('oyiso[' . $rules . '][wecom_webhooks]', $groupsByName);
-        self::assertSame($legacy[$rules]['wecom_webhooks'], $groupsByName['oyiso[' . $rules . '][wecom_webhooks]']['value']);
+        self::assertArrayHasKey('oyiso[oyiso_notify_channels][wecom_webhooks]', $groupsByName);
+        self::assertArrayHasKey('oyiso[oyiso_notify_channels][telegram_channels]', $groupsByName);
+        $migratedWecom = $groupsByName['oyiso[oyiso_notify_channels][wecom_webhooks]']['value'];
+        self::assertCount(1, $migratedWecom);
+        self::assertSame('旧通知', $migratedWecom[0]['name']);
+        self::assertTrue((bool) ($migratedWecom[0]['enabled'] ?? false));
+        self::assertTrue((bool) ($migratedWecom[0]['__has_secret_wecom_webhook_key'] ?? false));
 
         $next = [
             $checkout => ['template' => 'dark', 'title' => '新标题', 'message' => '<p>更新 <strong>提示</strong></p>'],
