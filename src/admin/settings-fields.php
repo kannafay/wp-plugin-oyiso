@@ -494,6 +494,9 @@ final class Oyiso_Admin_Settings_Fields
             printf('<div class="oyiso-settings-tab-panels" data-settings-tab-panels="%s">', esc_attr($key));
             foreach ($field['tabs'] as $index => $tab) {
                 printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === 0 ? '' : 'hidden');
+                if (!empty($tab['desc'])) {
+                    printf('<p class="oyiso-setting-description">%s</p>', wp_kses_post($tab['desc']));
+                }
                 $this->renderList($tab['fields'], $childValues, $childPrefix);
                 echo '</div>';
             }

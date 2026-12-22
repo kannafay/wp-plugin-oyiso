@@ -12,12 +12,27 @@ if (!class_exists('Oyiso_Email_Control', false)) {
         public const HOOK_PASSWORD_CHANGE_ADMIN = 'oyiso_email_disable_password_change_admin';
         public const HOOK_NEW_USER_ADMIN = 'oyiso_email_disable_new_user_admin';
 
-        // 5 native-backed switches (Single Source of Truth: read/write original WP or plugin options directly, NO hooks).
-        public const NATIVE_WP_COMMENT = 'oyiso_email_sync_wp_comment_notify';
-        public const NATIVE_WC_STOCK = 'oyiso_email_sync_wc_stock_alerts';
+        // WordPress native discussion email options (Single Source of Truth).
+        public const NATIVE_WP_COMMENT_AUTHOR = 'oyiso_email_sync_wp_comments_notify';
+        public const NATIVE_WP_COMMENT_MODERATION = 'oyiso_email_sync_wp_moderation_notify';
+
+        // WooCommerce native email options (Single Source of Truth).
+        public const NATIVE_WC_LOW_STOCK = 'oyiso_email_sync_wc_low_stock';
+        public const NATIVE_WC_NO_STOCK = 'oyiso_email_sync_wc_no_stock';
         public const NATIVE_WC_CANCELLED_ADMIN = 'oyiso_email_sync_wc_cancelled_order_admin';
+
+        // Fluent Forms native email summary option (Single Source of Truth).
         public const NATIVE_FF_WEEKLY_SUMMARY = 'oyiso_email_sync_fluentform_weekly_summary';
-        public const NATIVE_WF_NON_CRITICAL = 'oyiso_email_sync_wordfence_non_critical';
+
+        // Wordfence native email alert & summary options (Single Source of Truth; fatal WAF/plugin deactivation alerts untouched).
+        public const NATIVE_WF_SUMMARY = 'oyiso_email_sync_wf_summary';
+        public const NATIVE_WF_SCAN = 'oyiso_email_sync_wf_scan';
+        public const NATIVE_WF_UPDATE = 'oyiso_email_sync_wf_update';
+        public const NATIVE_WF_ADMIN_LOGIN = 'oyiso_email_sync_wf_admin_login';
+        public const NATIVE_WF_NON_ADMIN_LOGIN = 'oyiso_email_sync_wf_non_admin_login';
+        public const NATIVE_WF_BLOCK = 'oyiso_email_sync_wf_block';
+        public const NATIVE_WF_LOCKOUT = 'oyiso_email_sync_wf_lockout';
+        public const NATIVE_WF_PASSWORD = 'oyiso_email_sync_wf_password';
 
         /** @var list<string> */
         public const HOOK_SWITCH_KEYS = [
@@ -28,35 +43,60 @@ if (!class_exists('Oyiso_Email_Control', false)) {
 
         /** @var list<string> */
         public const NATIVE_SWITCH_KEYS = [
-            self::NATIVE_WP_COMMENT,
-            self::NATIVE_WC_STOCK,
+            self::NATIVE_WP_COMMENT_AUTHOR,
+            self::NATIVE_WP_COMMENT_MODERATION,
+            self::NATIVE_WC_LOW_STOCK,
+            self::NATIVE_WC_NO_STOCK,
             self::NATIVE_WC_CANCELLED_ADMIN,
             self::NATIVE_FF_WEEKLY_SUMMARY,
-            self::NATIVE_WF_NON_CRITICAL,
+            self::NATIVE_WF_SUMMARY,
+            self::NATIVE_WF_SCAN,
+            self::NATIVE_WF_UPDATE,
+            self::NATIVE_WF_ADMIN_LOGIN,
+            self::NATIVE_WF_NON_ADMIN_LOGIN,
+            self::NATIVE_WF_BLOCK,
+            self::NATIVE_WF_LOCKOUT,
+            self::NATIVE_WF_PASSWORD,
         ];
 
         public const WF_BACKUP_OPTION = 'oyiso_wordfence_email_backup';
 
         /**
-         * Wordfence non-critical alert & summary keys to silence.
-         * Fatal alerts (`alertOn_wafDeactivated`, `alertOn_wordfenceDeactivated`) are intentionally preserved.
+         * Maps each Wordfence UI switch to its native `wfConfig` key(s) and default enabled values.
+         * Fatal alerts (`alertOn_wafDeactivated`, `alertOn_wordfenceDeactivated`) are intentionally excluded.
          *
-         * @var array<string, string> Key => standard Wordfence default value when re-enabling without backup.
+         * @var array<string, array<string, string>>
          */
-        public const WORDFENCE_NON_CRITICAL_DEFAULTS = [
-            'email_summary_enabled'          => '1',
-            'alertOn_scanIssues'             => '1',
-            'alertOn_severityLevel'          => '100',
-            'alertOn_update'                 => '1',
-            'alertOn_block'                  => '1',
-            'alertOn_loginLockout'           => '1',
-            'alertOn_breachLogin'            => '1',
-            'alertOn_lostPasswdForm'         => '1',
-            'alertOn_adminLogin'             => '1',
-            'alertOn_firstAdminLoginOnly'    => '0',
-            'alertOn_nonAdminLogin'          => '0',
-            'alertOn_firstNonAdminLoginOnly' => '0',
-            'wafAlertOnAttacks'              => '1',
+        public const WORDFENCE_SWITCH_MAP = [
+            self::NATIVE_WF_SUMMARY => [
+                'email_summary_enabled' => '1',
+            ],
+            self::NATIVE_WF_SCAN => [
+                'alertOn_scanIssues'    => '1',
+                'alertOn_severityLevel' => '100',
+            ],
+            self::NATIVE_WF_UPDATE => [
+                'alertOn_update' => '1',
+            ],
+            self::NATIVE_WF_ADMIN_LOGIN => [
+                'alertOn_adminLogin'          => '1',
+                'alertOn_firstAdminLoginOnly' => '0',
+            ],
+            self::NATIVE_WF_NON_ADMIN_LOGIN => [
+                'alertOn_nonAdminLogin'          => '1',
+                'alertOn_firstNonAdminLoginOnly' => '0',
+            ],
+            self::NATIVE_WF_BLOCK => [
+                'alertOn_block'     => '1',
+                'wafAlertOnAttacks' => '1',
+            ],
+            self::NATIVE_WF_LOCKOUT => [
+                'alertOn_loginLockout' => '1',
+            ],
+            self::NATIVE_WF_PASSWORD => [
+                'alertOn_breachLogin'    => '1',
+                'alertOn_lostPasswdForm' => '1',
+            ],
         ];
 
         private static bool $settingsRegistered = false;
@@ -99,18 +139,30 @@ if (!class_exists('Oyiso_Email_Control', false)) {
             return $val === false || $val === null || $val === 0 || $val === '0' || $val === '';
         }
 
-        public static function readNativeWpCommentDisabled(): bool
+        public static function readNativeWpCommentAuthorDisabled(): bool
         {
-            return empty(get_option('comments_notify')) && empty(get_option('moderation_notify'));
+            return empty(get_option('comments_notify'));
         }
 
-        public static function readNativeWcStockDisabled(): bool
+        public static function readNativeWpCommentModerationDisabled(): bool
+        {
+            return empty(get_option('moderation_notify'));
+        }
+
+        public static function readNativeWcLowStockDisabled(): bool
         {
             if (!self::isWooCommerceActive()) {
                 return false;
             }
-            return get_option('woocommerce_notify_low_stock', 'yes') === 'no'
-                && get_option('woocommerce_notify_no_stock', 'yes') === 'no';
+            return get_option('woocommerce_notify_low_stock', 'yes') === 'no';
+        }
+
+        public static function readNativeWcNoStockDisabled(): bool
+        {
+            if (!self::isWooCommerceActive()) {
+                return false;
+            }
+            return get_option('woocommerce_notify_no_stock', 'yes') === 'no';
         }
 
         public static function readNativeWcCancelledAdminDisabled(): bool
@@ -131,48 +183,74 @@ if (!class_exists('Oyiso_Email_Control', false)) {
             return is_array($settings) && ($settings['status'] ?? 'yes') === 'no';
         }
 
-        public static function readNativeWordfenceNonCriticalDisabled(): bool
+        private static function readWordfenceSwitchDisabled(string $switchKey): bool
         {
-            if (!self::isWordfenceActive()) {
+            if (!self::isWordfenceActive() || !isset(self::WORDFENCE_SWITCH_MAP[$switchKey])) {
                 return false;
             }
-            foreach (array_keys(self::WORDFENCE_NON_CRITICAL_DEFAULTS) as $key) {
-                if (!self::isWordfenceValueOff(wfConfig::get($key))) {
+            foreach (array_keys(self::WORDFENCE_SWITCH_MAP[$switchKey]) as $wfKey) {
+                if (!self::isWordfenceValueOff(wfConfig::get($wfKey))) {
                     return false;
                 }
             }
             return true;
         }
 
+        public static function readNativeWfSummaryDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_SUMMARY); }
+        public static function readNativeWfScanDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_SCAN); }
+        public static function readNativeWfUpdateDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_UPDATE); }
+        public static function readNativeWfAdminLoginDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_ADMIN_LOGIN); }
+        public static function readNativeWfNonAdminLoginDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_NON_ADMIN_LOGIN); }
+        public static function readNativeWfBlockDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_BLOCK); }
+        public static function readNativeWfLockoutDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_LOCKOUT); }
+        public static function readNativeWfPasswordDisabled(): bool { return self::readWordfenceSwitchDisabled(self::NATIVE_WF_PASSWORD); }
+
         /** @return array<string, bool> */
         public static function readAllNativeSwitchStates(): array
         {
             return [
-                self::NATIVE_WP_COMMENT         => self::readNativeWpCommentDisabled(),
-                self::NATIVE_WC_STOCK           => self::readNativeWcStockDisabled(),
-                self::NATIVE_WC_CANCELLED_ADMIN => self::readNativeWcCancelledAdminDisabled(),
-                self::NATIVE_FF_WEEKLY_SUMMARY  => self::readNativeFluentFormSummaryDisabled(),
-                self::NATIVE_WF_NON_CRITICAL    => self::readNativeWordfenceNonCriticalDisabled(),
+                self::NATIVE_WP_COMMENT_AUTHOR     => self::readNativeWpCommentAuthorDisabled(),
+                self::NATIVE_WP_COMMENT_MODERATION => self::readNativeWpCommentModerationDisabled(),
+                self::NATIVE_WC_LOW_STOCK          => self::readNativeWcLowStockDisabled(),
+                self::NATIVE_WC_NO_STOCK           => self::readNativeWcNoStockDisabled(),
+                self::NATIVE_WC_CANCELLED_ADMIN    => self::readNativeWcCancelledAdminDisabled(),
+                self::NATIVE_FF_WEEKLY_SUMMARY     => self::readNativeFluentFormSummaryDisabled(),
+                self::NATIVE_WF_SUMMARY            => self::readNativeWfSummaryDisabled(),
+                self::NATIVE_WF_SCAN               => self::readNativeWfScanDisabled(),
+                self::NATIVE_WF_UPDATE             => self::readNativeWfUpdateDisabled(),
+                self::NATIVE_WF_ADMIN_LOGIN        => self::readNativeWfAdminLoginDisabled(),
+                self::NATIVE_WF_NON_ADMIN_LOGIN    => self::readNativeWfNonAdminLoginDisabled(),
+                self::NATIVE_WF_BLOCK              => self::readNativeWfBlockDisabled(),
+                self::NATIVE_WF_LOCKOUT            => self::readNativeWfLockoutDisabled(),
+                self::NATIVE_WF_PASSWORD           => self::readNativeWfPasswordDisabled(),
             ];
         }
 
         public static function writeNativeSwitch(string $key, bool $disable): bool
         {
-            if ($key === self::NATIVE_WP_COMMENT) {
+            if ($key === self::NATIVE_WP_COMMENT_AUTHOR) {
                 update_option('comments_notify', $disable ? '' : '1');
+                return true;
+            }
+            if ($key === self::NATIVE_WP_COMMENT_MODERATION) {
                 update_option('moderation_notify', $disable ? '' : '1');
                 return true;
             }
 
-            if ($key === self::NATIVE_WC_STOCK) {
+            if ($key === self::NATIVE_WC_LOW_STOCK) {
                 if (!self::isWooCommerceActive()) {
                     return false;
                 }
                 update_option('woocommerce_notify_low_stock', $disable ? 'no' : 'yes');
+                return true;
+            }
+            if ($key === self::NATIVE_WC_NO_STOCK) {
+                if (!self::isWooCommerceActive()) {
+                    return false;
+                }
                 update_option('woocommerce_notify_no_stock', $disable ? 'no' : 'yes');
                 return true;
             }
-
             if ($key === self::NATIVE_WC_CANCELLED_ADMIN) {
                 if (!self::isWooCommerceActive()) {
                     return false;
@@ -201,34 +279,36 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 return true;
             }
 
-            if ($key === self::NATIVE_WF_NON_CRITICAL) {
+            if (isset(self::WORDFENCE_SWITCH_MAP[$key])) {
                 if (!self::isWordfenceActive()) {
                     return false;
                 }
+                $wfMap = self::WORDFENCE_SWITCH_MAP[$key];
+                $backup = get_option(self::WF_BACKUP_OPTION, []);
+                $backup = is_array($backup) ? $backup : [];
+
                 if ($disable) {
-                    $existingBackup = get_option(self::WF_BACKUP_OPTION, null);
-                    if (!is_array($existingBackup)) {
-                        $snapshot = [];
-                        foreach (array_keys(self::WORDFENCE_NON_CRITICAL_DEFAULTS) as $wfKey) {
+                    foreach (array_keys($wfMap) as $wfKey) {
+                        if (!array_key_exists($wfKey, $backup)) {
                             $val = wfConfig::get($wfKey);
-                            $snapshot[$wfKey] = is_scalar($val) ? (string) $val : '';
+                            $backup[$wfKey] = is_scalar($val) ? (string) $val : '';
                         }
-                        update_option(self::WF_BACKUP_OPTION, $snapshot, false);
-                    }
-                    foreach (array_keys(self::WORDFENCE_NON_CRITICAL_DEFAULTS) as $wfKey) {
                         wfConfig::set($wfKey, '0');
                     }
+                    update_option(self::WF_BACKUP_OPTION, $backup, false);
                     return true;
                 }
 
-                $backup = get_option(self::WF_BACKUP_OPTION, null);
-                foreach (self::WORDFENCE_NON_CRITICAL_DEFAULTS as $wfKey => $defaultVal) {
-                    $restoreVal = is_array($backup) && array_key_exists($wfKey, $backup)
-                        ? (string) $backup[$wfKey]
-                        : $defaultVal;
+                foreach ($wfMap as $wfKey => $defaultVal) {
+                    $restoreVal = array_key_exists($wfKey, $backup) ? (string) $backup[$wfKey] : $defaultVal;
                     wfConfig::set($wfKey, $restoreVal);
+                    unset($backup[$wfKey]);
                 }
-                delete_option(self::WF_BACKUP_OPTION);
+                if ($backup === []) {
+                    delete_option(self::WF_BACKUP_OPTION);
+                } else {
+                    update_option(self::WF_BACKUP_OPTION, $backup, false);
+                }
                 return true;
             }
 
@@ -292,20 +372,26 @@ if (!class_exists('Oyiso_Email_Control', false)) {
         {
             $opts = self::options($options);
             $active = 0;
-            $total = 4; // 3 WP hook switches + 1 WP native comment switch
+            $total = 5; // 3 WP hook switches + 2 WP native discussion switches
 
             foreach (self::HOOK_SWITCH_KEYS as $key) {
                 if (self::isHookFlagEnabled($key, $opts)) {
                     $active++;
                 }
             }
-            if (self::readNativeWpCommentDisabled()) {
+            if (self::readNativeWpCommentAuthorDisabled()) {
+                $active++;
+            }
+            if (self::readNativeWpCommentModerationDisabled()) {
                 $active++;
             }
 
             if (self::isWooCommerceActive()) {
-                $total += 2;
-                if (self::readNativeWcStockDisabled()) {
+                $total += 3;
+                if (self::readNativeWcLowStockDisabled()) {
+                    $active++;
+                }
+                if (self::readNativeWcNoStockDisabled()) {
                     $active++;
                 }
                 if (self::readNativeWcCancelledAdminDisabled()) {
@@ -321,9 +407,11 @@ if (!class_exists('Oyiso_Email_Control', false)) {
             }
 
             if (self::isWordfenceActive()) {
-                $total += 1;
-                if (self::readNativeWordfenceNonCriticalDisabled()) {
-                    $active++;
+                $total += count(self::WORDFENCE_SWITCH_MAP);
+                foreach (array_keys(self::WORDFENCE_SWITCH_MAP) as $wfSwitchKey) {
+                    if (self::readWordfenceSwitchDisabled($wfSwitchKey)) {
+                        $active++;
+                    }
                 }
             }
 
@@ -340,82 +428,180 @@ if (!class_exists('Oyiso_Email_Control', false)) {
             $ffActive = self::isFluentFormsActive();
             $wfActive = self::isWordfenceActive();
 
+            $wcAttrs = $wcActive ? [] : ['disabled' => true];
+            $ffAttrs = $ffActive ? [] : ['disabled' => true];
+            $wfAttrs = $wfActive ? [] : ['disabled' => true];
+
             return [
                 [
                     'type'    => 'heading',
                     'content' => '禁用邮件通知',
                 ],
                 [
-                    'type'    => 'heading',
-                    'content' => 'WordPress 核心',
-                ],
-                [
-                    'id'      => self::HOOK_AUTO_UPDATE,
-                    'type'    => 'switcher',
-                    'title'   => '自动更新通知',
-                    'label'   => '禁用核心、插件与主题自动更新邮件（WP 原生无开关，由本插件接管）。',
-                    'default' => false,
-                ],
-                [
-                    'id'      => self::HOOK_PASSWORD_CHANGE_ADMIN,
-                    'type'    => 'switcher',
-                    'title'   => '用户改密抄送管理员',
-                    'label'   => '拦截用户重置密码时抄送管理员的邮件，不影响客户本人收件（WP 原生无开关，由本插件接管）。',
-                    'default' => false,
-                ],
-                [
-                    'id'      => self::HOOK_NEW_USER_ADMIN,
-                    'type'    => 'switcher',
-                    'title'   => '新用户注册抄送管理员',
-                    'label'   => '拦截新用户注册时抄送管理员的邮件，不影响客户接收注册邮件（WP 原生无开关，由本插件接管）。',
-                    'default' => false,
-                ],
-                [
-                    'id'      => self::NATIVE_WP_COMMENT,
-                    'type'    => 'switcher',
-                    'title'   => '文章评论与待审核提醒',
-                    'label'   => '同步读写「设置 → 讨论」中的新评论与待审核邮件开关。',
-                    'default' => self::class . '::readNativeWpCommentDisabled',
-                ],
-                [
-                    'type'    => 'heading',
-                    'content' => '第三方插件',
-                ],
-                [
-                    'id'         => self::NATIVE_WC_STOCK,
-                    'type'       => 'switcher',
-                    'title'      => 'WooCommerce 低库存 / 缺货提醒',
-                    'label'      => '同步读写「WooCommerce → 商品 → 库存」中的低库存与缺货管理员提醒开关。',
-                    'desc'       => $wcActive ? '' : '当前未检测到 WooCommerce 插件。',
-                    'attributes' => $wcActive ? [] : ['disabled' => true],
-                    'default'    => self::class . '::readNativeWcStockDisabled',
-                ],
-                [
-                    'id'         => self::NATIVE_WC_CANCELLED_ADMIN,
-                    'type'       => 'switcher',
-                    'title'      => 'WooCommerce 取消订单管理员通知',
-                    'label'      => '同步读写「WooCommerce → 电子邮件 → 已取消的订单」开关（不影响客户侧取消邮件）。',
-                    'desc'       => $wcActive ? '' : '当前未检测到 WooCommerce 插件。',
-                    'attributes' => $wcActive ? [] : ['disabled' => true],
-                    'default'    => self::class . '::readNativeWcCancelledAdminDisabled',
-                ],
-                [
-                    'id'         => self::NATIVE_FF_WEEKLY_SUMMARY,
-                    'type'       => 'switcher',
-                    'title'      => 'Fluent Forms 7 日表单汇总周报',
-                    'label'      => '同步读写「Fluent Forms → Global Settings → Email Summaries」开关（不影响表单提交管理员通知）。',
-                    'desc'       => $ffActive ? '' : '当前未检测到 Fluent Forms 插件。',
-                    'attributes' => $ffActive ? [] : ['disabled' => true],
-                    'default'    => self::class . '::readNativeFluentFormSummaryDisabled',
-                ],
-                [
-                    'id'         => self::NATIVE_WF_NON_CRITICAL,
-                    'type'       => 'switcher',
-                    'title'      => 'Wordfence 非致命安全告警与周报',
-                    'label'      => '同步读写 Wordfence 邮件告警配置，关闭周报、扫描、登录、拦截、锁定与找回密码告警，仅保留防火墙与插件停用告警。',
-                    'desc'       => $wfActive ? '' : '当前未检测到 Wordfence 插件。',
-                    'attributes' => $wfActive ? [] : ['disabled' => true],
-                    'default'    => self::class . '::readNativeWordfenceNonCriticalDisabled',
+                    'type'  => 'tabbed',
+                    'title' => '通知来源',
+                    'tabs'  => [
+                        [
+                            'title'  => 'WordPress',
+                            'icon'   => 'fas fa-globe',
+                            'fields' => [
+                                [
+                                    'id'      => self::HOOK_AUTO_UPDATE,
+                                    'type'    => 'switcher',
+                                    'title'   => '自动更新通知',
+                                    'label'   => '禁用核心、插件与主题自动更新邮件（WP 原生无开关，由本插件接管）。',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id'      => self::HOOK_PASSWORD_CHANGE_ADMIN,
+                                    'type'    => 'switcher',
+                                    'title'   => '用户改密抄送管理员',
+                                    'label'   => '拦截改密抄送管理员邮件，不影响用户收件（WP 原生无开关，由本插件接管）。',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id'      => self::HOOK_NEW_USER_ADMIN,
+                                    'type'    => 'switcher',
+                                    'title'   => '新用户注册抄送管理员',
+                                    'label'   => '拦截新用户注册抄送管理员邮件，不影响用户收件（WP 原生无开关，由本插件接管）。',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id'      => self::NATIVE_WP_COMMENT_AUTHOR,
+                                    'type'    => 'switcher',
+                                    'title'   => '新评论通知作者',
+                                    'label'   => '同步「设置 → 讨论」中的有人发表评论提醒开关。',
+                                    'default' => self::class . '::readNativeWpCommentAuthorDisabled',
+                                ],
+                                [
+                                    'id'      => self::NATIVE_WP_COMMENT_MODERATION,
+                                    'type'    => 'switcher',
+                                    'title'   => '评论待审核提醒',
+                                    'label'   => '同步「设置 → 讨论」中的评论待审核提醒开关。',
+                                    'default' => self::class . '::readNativeWpCommentModerationDisabled',
+                                ],
+                            ],
+                        ],
+                        [
+                            'title'  => 'WooCommerce',
+                            'icon'   => 'fas fa-shopping-cart',
+                            'desc'   => $wcActive ? '' : '当前未检测到 WooCommerce，激活后即可同步管理以下原生开关。',
+                            'fields' => [
+                                [
+                                    'id'         => self::NATIVE_WC_LOW_STOCK,
+                                    'type'       => 'switcher',
+                                    'title'      => '低库存提醒',
+                                    'label'      => '同步「商品 → 库存」中的低库存管理员邮件开关。',
+                                    'attributes' => $wcAttrs,
+                                    'default'    => self::class . '::readNativeWcLowStockDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WC_NO_STOCK,
+                                    'type'       => 'switcher',
+                                    'title'      => '缺货提醒',
+                                    'label'      => '同步「商品 → 库存」中的缺货管理员邮件开关。',
+                                    'attributes' => $wcAttrs,
+                                    'default'    => self::class . '::readNativeWcNoStockDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WC_CANCELLED_ADMIN,
+                                    'type'       => 'switcher',
+                                    'title'      => '取消订单管理员通知',
+                                    'label'      => '同步「电子邮件 → 已取消的订单」开关，不影响客户邮件。',
+                                    'attributes' => $wcAttrs,
+                                    'default'    => self::class . '::readNativeWcCancelledAdminDisabled',
+                                ],
+                            ],
+                        ],
+                        [
+                            'title'  => 'Fluent Forms',
+                            'icon'   => 'fas fa-file',
+                            'desc'   => $ffActive ? '' : '当前未检测到 Fluent Forms，激活后即可同步管理以下原生开关。',
+                            'fields' => [
+                                [
+                                    'id'         => self::NATIVE_FF_WEEKLY_SUMMARY,
+                                    'type'       => 'switcher',
+                                    'title'      => '7 日表单汇总周报',
+                                    'label'      => '同步「Global Settings → Email Summaries」开关，不影响表单提交通知。',
+                                    'attributes' => $ffAttrs,
+                                    'default'    => self::class . '::readNativeFluentFormSummaryDisabled',
+                                ],
+                            ],
+                        ],
+                        [
+                            'title'  => 'Wordfence',
+                            'icon'   => 'fas fa-shield-alt',
+                            'desc'   => $wfActive
+                                ? '以下均为非致命安全通知（直接同步 Wordfence 原生选项），防火墙与插件停用告警始终保留。'
+                                : '当前未检测到 Wordfence，激活后即可同步管理以下原生开关。',
+                            'fields' => [
+                                [
+                                    'id'         => self::NATIVE_WF_SUMMARY,
+                                    'type'       => 'switcher',
+                                    'title'      => '活动摘要周报',
+                                    'label'      => '关闭定期安全活动汇总周报。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfSummaryDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_SCAN,
+                                    'type'       => 'switcher',
+                                    'title'      => '扫描问题告警',
+                                    'label'      => '关闭安全扫描发现问题时的邮件告警。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfScanDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_UPDATE,
+                                    'type'       => 'switcher',
+                                    'title'      => '更新提醒',
+                                    'label'      => '关闭核心、插件与主题更新邮件提醒。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfUpdateDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_ADMIN_LOGIN,
+                                    'type'       => 'switcher',
+                                    'title'      => '管理员登录提醒',
+                                    'label'      => '关闭管理员账号登录时的邮件通知。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfAdminLoginDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_NON_ADMIN_LOGIN,
+                                    'type'       => 'switcher',
+                                    'title'      => '非管理员登录提醒',
+                                    'label'      => '关闭普通用户账号登录时的邮件通知。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfNonAdminLoginDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_BLOCK,
+                                    'type'       => 'switcher',
+                                    'title'      => 'IP 拦截与攻击告警',
+                                    'label'      => '关闭 IP 拦截及攻击量激增邮件告警。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfBlockDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_LOCKOUT,
+                                    'type'       => 'switcher',
+                                    'title'      => '登录锁定告警',
+                                    'label'      => '关闭触发登录失败锁定时的邮件告警。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfLockoutDisabled',
+                                ],
+                                [
+                                    'id'         => self::NATIVE_WF_PASSWORD,
+                                    'type'       => 'switcher',
+                                    'title'      => '泄露与找回密码告警',
+                                    'label'      => '关闭密码泄露登录与找回密码表单邮件告警。',
+                                    'attributes' => $wfAttrs,
+                                    'default'    => self::class . '::readNativeWfPasswordDisabled',
+                                ],
+                            ],
+                        ],
+                    ],
                 ],
             ];
         }

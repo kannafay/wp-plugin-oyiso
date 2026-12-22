@@ -31,6 +31,7 @@ import {
     Palette,
     PanelBottom,
     PanelTop,
+    Plug,
     Plus,
     RefreshCw,
     Send,
@@ -70,6 +71,7 @@ const SETTINGS_TAB_ICONS = {
     'fas fa-window-maximize': PanelTop,
     'fas fa-window-minimize': PanelBottom,
     'fas fa-globe': Globe,
+    'fas fa-plug': Plug,
     'fas fa-list-ul': List,
 };
 

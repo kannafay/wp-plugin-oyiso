@@ -3707,7 +3707,9 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     padding-block-start: 0;
 }
 
-.oyiso-settings .oyiso-settings-tab-content > .oyiso-setting-description + .oyiso-settings-nested-panel > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])):not(:has(> .oyiso-setting-body:only-child)) {
+.oyiso-settings .oyiso-settings-tab-content > .oyiso-setting-description + .oyiso-settings-nested-panel > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])):not(:has(> .oyiso-setting-body:only-child)),
+.oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting-description + .oyiso-setting {
+    margin-block-start: 12px;
     border-block-start: 1px solid var(--oyiso-row-border);
     padding-block-start: 12px;
 }
