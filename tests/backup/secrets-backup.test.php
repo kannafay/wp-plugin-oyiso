@@ -210,6 +210,38 @@ try {
         && !str_contains($scrubbed, 'tok_xyz'),
         'redactString strips bot tokens, webhook keys, and Bearer tokens.'
     );
+
+    // 8. Backup export URLs and plugin upgrade URL returned to React/JSON must be raw URLs (never HTML-entity &amp; from wp_nonce_url)
+    $prevUserId = get_current_user_id();
+    $adminIds = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+    $adminId = !empty($adminIds) ? (int) $adminIds[0] : 1;
+    wp_set_current_user($adminId);
+    try {
+        $backupWidget = Oyiso_Plugin_Backup::widgetData();
+        foreach ([
+            'exportUrl' => ['action' => 'oyiso_plugin_backup_export', 'nonceAction' => 'oyiso_plugin_backup_export', 'secrets' => null],
+            'exportWithSecretsUrl' => ['action' => 'oyiso_plugin_backup_export', 'nonceAction' => 'oyiso_plugin_backup_export_secrets', 'secrets' => '1'],
+        ] as $key => $expected) {
+            $url = (string) ($backupWidget[$key] ?? '');
+            $check($url !== '' && !str_contains($url, '&amp;') && !str_contains($url, '&#038;'), "Backup {$key} must not contain HTML-escaped ampersands.");
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+            $check(($q['action'] ?? '') === $expected['action'], "Backup {$key} preserves action query param.");
+            $check($expected['secrets'] === null ? !isset($q['include_secrets']) : ($q['include_secrets'] ?? '') === $expected['secrets'], "Backup {$key} preserves include_secrets query param.");
+            $check(wp_verify_nonce((string) ($q['_wpnonce'] ?? ''), $expected['nonceAction']) !== false, "Backup {$key} carries a valid _wpnonce.");
+        }
+        if (class_exists('Oyiso_GitHub_Updater')) {
+            $updater = new Oyiso_GitHub_Updater();
+            $ref = new ReflectionMethod($updater, 'getUpgradeUrl');
+            $upgradeUrl = (string) $ref->invoke($updater);
+            $pluginFile = plugin_basename(oyiso_get_plugin_update_main_file());
+            $check($upgradeUrl !== '' && !str_contains($upgradeUrl, '&amp;') && !str_contains($upgradeUrl, '&#038;'), 'Updater upgradeUrl must not contain HTML-escaped ampersands.');
+            parse_str((string) parse_url($upgradeUrl, PHP_URL_QUERY), $uq);
+            $check(($uq['action'] ?? '') === 'upgrade-plugin' && ($uq['plugin'] ?? '') === $pluginFile, 'Updater upgradeUrl preserves action and plugin query params.');
+            $check(wp_verify_nonce((string) ($uq['_wpnonce'] ?? ''), 'upgrade-plugin_' . $pluginFile) !== false, 'Updater upgradeUrl carries a valid upgrade-plugin _wpnonce.');
+        }
+    } finally {
+        wp_set_current_user($prevUserId);
+    }
 } catch (Throwable $e) {
     $failed = $e;
 } finally {

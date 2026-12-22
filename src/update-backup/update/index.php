@@ -383,9 +383,12 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             }
 
             $pluginFile = plugin_basename(oyiso_get_plugin_update_main_file());
-            $url = self_admin_url('update.php?action=upgrade-plugin&plugin=' . rawurlencode($pluginFile));
 
-            return wp_nonce_url($url, 'upgrade-plugin_' . $pluginFile);
+            return add_query_arg([
+                'action'   => 'upgrade-plugin',
+                'plugin'   => $pluginFile,
+                '_wpnonce' => wp_create_nonce('upgrade-plugin_' . $pluginFile),
+            ], self_admin_url('update.php'));
         }
 
         private function getStoredRelease(): ?array {

@@ -360,8 +360,15 @@ final class Oyiso_Plugin_Backup
     public static function widgetData(): array
     {
         return [
-            'exportUrl' => wp_nonce_url(admin_url('admin-post.php?action=oyiso_plugin_backup_export'), 'oyiso_plugin_backup_export'),
-            'exportWithSecretsUrl' => wp_nonce_url(admin_url('admin-post.php?action=oyiso_plugin_backup_export&include_secrets=1'), 'oyiso_plugin_backup_export_secrets'),
+            'exportUrl' => add_query_arg([
+                'action'   => 'oyiso_plugin_backup_export',
+                '_wpnonce' => wp_create_nonce('oyiso_plugin_backup_export'),
+            ], admin_url('admin-post.php')),
+            'exportWithSecretsUrl' => add_query_arg([
+                'action'          => 'oyiso_plugin_backup_export',
+                'include_secrets' => '1',
+                '_wpnonce'        => wp_create_nonce('oyiso_plugin_backup_export_secrets'),
+            ], admin_url('admin-post.php')),
             'isMultisite' => is_multisite(),
             'blogId' => function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 1,
         ];

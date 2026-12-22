@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 const repo = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const phpPath = path.join(repo, 'src/update-backup/backup/index.php').replaceAll('\\', '/').replaceAll("'", "\\'");
-const widgetData = JSON.parse(execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_nonce_url($url,$action){return $url.(str_contains($url,'?')?'&':'?').'_wpnonce=fixture-'.$action;} function is_multisite(){return false;} function get_current_blog_id(){return 1;} require '${phpPath}'; echo json_encode(Oyiso_Plugin_Backup::widgetData());`], { encoding: 'utf8' }));
+const widgetData = JSON.parse(execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_create_nonce($action){return 'fixture-'.$action;} function add_query_arg($args,$url){return $url.(str_contains($url,'?')?'&':'?').http_build_query($args);} function is_multisite(){return false;} function get_current_blog_id(){return 1;} require '${phpPath}'; echo json_encode(Oyiso_Plugin_Backup::widgetData());`], { encoding: 'utf8' }));
 const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
     .map(file => {
