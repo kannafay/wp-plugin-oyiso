@@ -125,6 +125,16 @@ final class Oyiso_Secrets
         if ($trimmed === '') {
             return '';
         }
+        if (str_contains($trimmed, "\n") || str_contains($trimmed, "\r")) {
+            $lines = array_values(array_filter(
+                array_map('trim', preg_split('/\r\n|\r|\n/', $trimmed) ?: []),
+                static fn(string $line): bool => $line !== ''
+            ));
+            if (count($lines) > 1) {
+                return sprintf('%d 条', count($lines));
+            }
+            $trimmed = $lines[0] ?? $trimmed;
+        }
         if (strlen($trimmed) >= 10) {
             return '••••' . substr($trimmed, -4);
         }

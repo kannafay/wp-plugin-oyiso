@@ -5351,7 +5351,7 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                     { id: 'id', type: 'hidden', default: '', default_id_prefix: 'wc' },
                     { id: 'enabled', type: 'switcher', title: '启用', default: true },
                     { id: 'name', type: 'text', title: '名称', default: '企业微信群' },
-                    { id: 'wecom_webhook_key', type: 'text', title: 'Webhook Key', class: 'oyiso-secret-field', attributes: { type: 'password' } },
+                    { id: 'wecom_webhook_key', type: 'textarea', title: 'Webhook Key', class: 'oyiso-secret-field', attributes: { rows: 3 } },
                 ],
             },
             {
@@ -5363,7 +5363,7 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                 button_title: '添加 Telegram 渠道',
                 accordion_title_prefix: 'Telegram 群组',
                 value: [
-                    { id: 'tg_beta0000002', enabled: true, name: 'TG 主群', bot_token: '', chat_id: '7997698960', __has_secret_bot_token: true, __masked_bot_token: '••••3456' },
+                    { id: 'tg_beta0000002', enabled: true, name: 'TG 主群', bot_token: '', chat_ids: '7997698960', __has_secret_bot_token: true, __masked_bot_token: '••••3456' },
                 ],
                 default: [],
                 fields: [
@@ -5371,7 +5371,7 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                     { id: 'enabled', type: 'switcher', title: '启用', default: true },
                     { id: 'name', type: 'text', title: '名称', default: 'Telegram 群组' },
                     { id: 'bot_token', type: 'text', title: 'Bot Token', class: 'oyiso-secret-field', attributes: { type: 'password' } },
-                    { id: 'chat_id', type: 'text', title: 'Chat ID', default: '' },
+                    { id: 'chat_ids', type: 'textarea', title: 'Chat ID', default: '' },
                 ],
             },
             {
@@ -5421,6 +5421,7 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
         await settle(40);
     };
     assert.ok(picker(), 'notify channel picker should mount');
+    assert.ok(f.document.querySelector('[data-setting-group="wecom_webhooks"] .oyiso-secret-input.is-multiline textarea'), 'WeCom webhook key renders as multiline secret textarea');
     assert.equal(picker().querySelectorAll('.oyiso-combobox-chip').length, 1, 'initial selected channel renders as chip');
     assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'initial mount must be clean');
 

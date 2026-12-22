@@ -156,6 +156,7 @@ function RenderServiceCheckWidget() {
 function WeComTestWidget({ scope }) {
     const config = window.oyisoWeComTest || {};
     const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
     const wrapRef = useRef(null);
     const notify = useNotifyToast();
 
@@ -163,7 +164,7 @@ function WeComTestWidget({ scope }) {
         if (!config.ajaxUrl || busy) return;
         const item = wrapRef.current?.closest('.oyiso-setting-group-item');
         const input = (scope && document.querySelector(`[name="${CSS.escape(scope + '[wecom_webhook_key]')}"]`))
-            || item?.querySelector('input[name$="[wecom_webhook_key]"]');
+            || item?.querySelector('textarea[name$="[wecom_webhook_key]"], input[name$="[wecom_webhook_key]"]');
         const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_wecom_webhook_key]')}"]`))
             || item?.querySelector('input[name$="[__secret_ref_wecom_webhook_key]"]');
         const key = String(input?.value || '').trim();
@@ -174,6 +175,7 @@ function WeComTestWidget({ scope }) {
             return;
         }
         setBusy(true);
+        setResult(null);
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_test_wecom_webhook',
@@ -181,8 +183,12 @@ function WeComTestWidget({ scope }) {
                 key,
                 secret_ref: key ? '' : secretRef,
             });
-            if (ok && json?.success) {
-                notify(responseMessage(json, '测试消息已发送。'), 'success');
+            if (ok && json?.success && json?.data) {
+                const status = json.data.status || 'success';
+                const message = responseMessage(json, '测试消息已发送。');
+                const details = Array.isArray(json.data.results) ? json.data.results : [];
+                notify(message, status === 'success' ? 'success' : status === 'partial' ? 'warning' : 'error');
+                setResult(details.length > 1 ? { status, message, results: details } : null);
                 return;
             }
             notify(responseMessage(json, '测试发送失败。'), 'error');
@@ -193,8 +199,16 @@ function WeComTestWidget({ scope }) {
         }
     }
 
+    const toneClass = result?.status === 'success'
+        ? 'is-success'
+        : result?.status === 'partial'
+            ? 'is-warning'
+            : result?.status === 'failed'
+                ? 'is-error'
+                : '';
+
     return (
-        <div ref={wrapRef} className="oyiso-render-service-checks">
+        <div ref={wrapRef} className="oyiso-tg-test-field">
             <SettingsButton
                 variant="secondary"
                 className="oyiso-wecom-test-button"
@@ -204,6 +218,36 @@ function WeComTestWidget({ scope }) {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? '发送中…' : '发送测试消息'}
             </SettingsButton>
+            <Collapsible.Root open={Boolean(result?.results?.length)}>
+                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                    <div className="oyiso-settings-collapsible-clip">
+                        <div className="oyiso-tg-test-status-wrap">
+                            <div className={['oyiso-tg-test-status', toneClass].filter(Boolean).join(' ')} role="status" aria-live="polite">
+                                {result?.results?.length ? (
+                                    <div className="oyiso-tg-test-summary">
+                                        <ul className="oyiso-tg-test-results">
+                                            {result.results.map((entry, idx) => {
+                                                const ok = !!entry?.success;
+                                                const target = entry?.target || '-';
+                                                const detail = ok ? '发送成功' : (entry?.message || '发送失败');
+                                                return (
+                                                    <li key={target + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
+                                                        {ok
+                                                            ? <CircleCheck size={14} strokeWidth={2} className="oyiso-tg-test-icon" aria-hidden="true" />
+                                                            : <CircleX size={14} strokeWidth={2} className="oyiso-tg-test-icon" aria-hidden="true" />}
+                                                        <code>{target}</code>
+                                                        <span>{detail}</span>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </div>
+                                ) : null}
+                            </div>
+                        </div>
+                    </div>
+                </Collapsible.Panel>
+            </Collapsible.Root>
         </div>
     );
 }

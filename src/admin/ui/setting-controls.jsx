@@ -1358,6 +1358,7 @@ function SecretInput({ field, props, config, onNotify, revertEpoch = 0 }) {
     const pendingEditNotifyRef = useRef(false);
     const mountedRef = useRef(true);
     const hasSecret = Boolean(field.has_secret);
+    const isMultiline = field.type === 'textarea';
     const maskedHint = typeof field.masked_hint === 'string' ? field.masked_hint : '';
     const secretRef = typeof field.secret_ref === 'string' ? field.secret_ref : '';
     const showingRevealed = Boolean(visible && hasSecret && !clearing && revealedSecret !== null);
@@ -1489,7 +1490,7 @@ function SecretInput({ field, props, config, onNotify, revertEpoch = 0 }) {
     }
 
     return (
-        <span className={'oyiso-secret-input' + (hasSecret ? ' has-secret' : '') + (clearing ? ' is-clearing' : '')}>
+        <span className={'oyiso-secret-input' + (isMultiline ? ' is-multiline' : '') + (hasSecret ? ' has-secret' : '') + (clearing ? ' is-clearing' : '')}>
             {clearing ? (
                 <input type="hidden" name={props.name} value={SECRET_CLEAR_SENTINEL} />
             ) : showingRevealed ? (
@@ -1498,17 +1499,32 @@ function SecretInput({ field, props, config, onNotify, revertEpoch = 0 }) {
             {!clearing && refName ? (
                 <input type="hidden" name={refName} value={secretRef} data-oyiso-secret-ref={field.id || ''} />
             ) : null}
-            <Input
-                {...props}
-                ref={inputRef}
-                name={clearing || showingRevealed ? undefined : props.name}
-                disabled={Boolean(props.disabled || clearing)}
-                type={visible ? 'text' : 'password'}
-                defaultValue={text(field.value)}
-                placeholder={placeholder}
-                data-has-secret={hasSecret && !clearing ? '1' : undefined}
-                onInput={handleRevealedEdit}
-            />
+            {isMultiline ? (
+                <textarea
+                    {...props}
+                    ref={inputRef}
+                    rows={props.rows ?? 3}
+                    name={clearing || showingRevealed ? undefined : props.name}
+                    disabled={Boolean(props.disabled || clearing)}
+                    className={[props.className, !visible ? 'is-secret-masked' : ''].filter(Boolean).join(' ') || undefined}
+                    defaultValue={text(field.value)}
+                    placeholder={placeholder}
+                    data-has-secret={hasSecret && !clearing ? '1' : undefined}
+                    onInput={handleRevealedEdit}
+                />
+            ) : (
+                <Input
+                    {...props}
+                    ref={inputRef}
+                    name={clearing || showingRevealed ? undefined : props.name}
+                    disabled={Boolean(props.disabled || clearing)}
+                    type={visible ? 'text' : 'password'}
+                    defaultValue={text(field.value)}
+                    placeholder={placeholder}
+                    data-has-secret={hasSecret && !clearing ? '1' : undefined}
+                    onInput={handleRevealedEdit}
+                />
+            )}
             {hasSecret ? (
                 <SettingsTooltip content={clearing ? '撤销清空' : '清空已保存密钥'}>
                     <button
@@ -2038,6 +2054,8 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
         control = <RichEditor field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'code_editor') {
         control = <CodeEditor field={field} config={config} inputProps={props} revertEpoch={revertEpoch} />;
+    } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
+        control = <SecretInput field={field} props={props} config={config} onNotify={onNotify} revertEpoch={revertEpoch} />;
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     } else if (field.type === 'cascader') {
@@ -2072,8 +2090,6 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
             );
     } else if (field.type === 'number') {
         control = <NumericField field={field} props={props} />;
-    } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
-        control = <SecretInput field={field} props={props} config={config} onNotify={onNotify} revertEpoch={revertEpoch} />;
     } else {
         const highlightTokens = resolveFieldTokens(field);
         control = highlightTokens.length ? (

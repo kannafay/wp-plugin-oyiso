@@ -115,27 +115,124 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 wp_send_json_error(['message' => '请先填写 Webhook Key。'], 400);
             }
 
-            if (!oyiso_is_valid_wecom_webhook_key($key)) {
+            $normalizedBlock = function_exists('oyiso_sanitize_wecom_webhook_keys_multiline')
+                ? oyiso_sanitize_wecom_webhook_keys_multiline($key)
+                : trim($key);
+            $keys = $normalizedBlock !== '' ? explode("\n", $normalizedBlock) : [];
+            if ([] === $keys) {
                 wp_send_json_error(['message' => 'Webhook Key 格式无效。'], 400);
             }
-
-            try {
-                self::sendText(
-                    sprintf(
-                        "Oyiso 企业微信测试消息\n站点：%s\n地址：%s\n时间：%s",
-                        wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES),
-                        home_url('/'),
-                        current_time('Y-m-d H:i:s')
-                    ),
-                    $key
-                );
-
-                wp_send_json_success(['message' => '测试消息已发送。']);
-            } catch (Throwable $exception) {
-                wp_send_json_error([
-                    'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), [$key]),
-                ], 502);
+            foreach ($keys as $singleKey) {
+                if (!oyiso_is_valid_wecom_webhook_key($singleKey)) {
+                    wp_send_json_error(['message' => 'Webhook Key 格式无效。'], 400);
+                }
             }
+
+            $testText = sprintf(
+                "Oyiso 企业微信测试消息\n站点：%s\n地址：%s\n时间：%s",
+                wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES),
+                home_url('/'),
+                current_time('Y-m-d H:i:s')
+            );
+
+            if (count($keys) === 1) {
+                try {
+                    self::sendText($testText, $keys[0]);
+                    wp_send_json_success([
+                        'status'  => 'success',
+                        'message' => '测试消息已发送。',
+                        'results' => [[
+                            'target'  => class_exists('Oyiso_Secrets') ? Oyiso_Secrets::mask($keys[0]) : '••••',
+                            'success' => true,
+                            'message' => '发送成功',
+                        ]],
+                    ]);
+                } catch (Throwable $exception) {
+                    wp_send_json_error([
+                        'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), $keys),
+                    ], 502);
+                }
+            }
+
+            $results = [];
+            $canMulti = !has_filter('pre_http_request') && class_exists(\WpOrg\Requests\Requests::class);
+            if ($canMulti) {
+                $body = wp_json_encode([
+                    'msgtype' => 'text',
+                    'text'    => ['content' => $testText],
+                ]);
+                $requests = [];
+                foreach ($keys as $idx => $singleKey) {
+                    $requests[$idx] = [
+                        'url'     => self::WEBHOOK_URL . rawurlencode($singleKey),
+                        'headers' => ['Content-Type' => 'application/json; charset=utf-8'],
+                        'data'    => is_string($body) ? $body : '{}',
+                        'type'    => 'POST',
+                    ];
+                }
+                $responses = \WpOrg\Requests\Requests::request_multiple($requests, [
+                    'timeout'         => 10,
+                    'connect_timeout' => 5,
+                    'useragent'       => 'Oyiso/WeComTest',
+                ]);
+                foreach ($keys as $idx => $singleKey) {
+                    $masked = class_exists('Oyiso_Secrets') ? Oyiso_Secrets::mask($singleKey) : '••••';
+                    $resp = $responses[$idx] ?? null;
+                    if ($resp instanceof Throwable) {
+                        $results[] = [
+                            'target'  => $masked,
+                            'success' => false,
+                            'message' => self::redactMessage($resp->getMessage(), $keys),
+                        ];
+                        continue;
+                    }
+                    $statusCode = is_object($resp) && isset($resp->status_code) ? (int) $resp->status_code : 0;
+                    $respBody = is_object($resp) && isset($resp->body) ? (string) $resp->body : '';
+                    $decoded = json_decode($respBody, true);
+                    if ($statusCode >= 200 && $statusCode < 300 && is_array($decoded) && (int) ($decoded['errcode'] ?? -1) === 0) {
+                        $results[] = ['target' => $masked, 'success' => true, 'message' => '发送成功'];
+                    } else {
+                        $errMsg = is_array($decoded) && !empty($decoded['errmsg'])
+                            ? (string) $decoded['errmsg']
+                            : ($statusCode > 0 ? 'HTTP ' . $statusCode : '请求失败');
+                        $results[] = [
+                            'target'  => $masked,
+                            'success' => false,
+                            'message' => self::redactMessage($errMsg, $keys),
+                        ];
+                    }
+                }
+            } else {
+                foreach ($keys as $singleKey) {
+                    $masked = class_exists('Oyiso_Secrets') ? Oyiso_Secrets::mask($singleKey) : '••••';
+                    try {
+                        self::sendText($testText, $singleKey);
+                        $results[] = ['target' => $masked, 'success' => true, 'message' => '发送成功'];
+                    } catch (Throwable $exception) {
+                        $results[] = [
+                            'target'  => $masked,
+                            'success' => false,
+                            'message' => self::redactMessage($exception->getMessage(), $keys),
+                        ];
+                    }
+                }
+            }
+
+            $total = count($results);
+            $okCount = count(array_filter($results, static fn(array $r): bool => !empty($r['success'])));
+            $failCount = $total - $okCount;
+            $status = $okCount === $total ? 'success' : ($okCount > 0 ? 'partial' : 'failed');
+            $summary = $status === 'success'
+                ? sprintf('测试成功：%1$d/%2$d 个企业微信群发送成功', $okCount, $total)
+                : ($status === 'partial'
+                    ? sprintf('测试部分成功：%1$d/%2$d 个发送成功，%3$d 个失败', $okCount, $total, $failCount)
+                    : sprintf('测试失败：0/%d 个企业微信群发送成功', $total));
+
+            wp_send_json_success([
+                'status'  => $status,
+                'message' => $summary,
+                'results' => $results,
+            ]);
         }
 
         public static function forward(

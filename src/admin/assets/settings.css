@@ -3109,8 +3109,31 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     display: none;
 }
 
-.oyiso-secret-input.has-secret input {
+.oyiso-secret-input.is-multiline {
+    align-items: flex-start;
+}
+
+.oyiso-secret-input.is-multiline textarea {
+    box-sizing: border-box;
+    inline-size: 100% !important;
+    max-inline-size: none !important;
+    min-height: 78px;
+    padding-inline-end: 40px;
+}
+
+.oyiso-secret-input.has-secret input,
+.oyiso-secret-input.has-secret textarea {
     padding-inline-end: 68px;
+}
+
+.oyiso-secret-input.is-multiline textarea.is-secret-masked {
+    -webkit-text-security: disc;
+}
+
+.oyiso-secret-input.is-multiline .oyiso-secret-clear,
+.oyiso-secret-input.is-multiline .oyiso-secret-toggle {
+    top: 6px;
+    transform: none;
 }
 
 .oyiso-secret-clear {
