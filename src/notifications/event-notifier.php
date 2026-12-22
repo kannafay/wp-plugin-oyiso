@@ -334,10 +334,14 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
     final class Oyiso_Event_Notifier
     {
         public const ASYNC_HOOK = 'oyiso_event_notify_async_deliver';
+        public const AJAX_DISPATCH_ACTION = 'oyiso_event_notify_dispatch';
         private const JOB_TRANSIENT_PREFIX = 'oyiso_evn_job_';
+        private const JOB_CLAIM_PREFIX = 'oyiso_evn_claim_';
 
         /** @var list<array{html: string, markdown: string, context: array<string, mixed>}> */
         private static array $deferredQueue = [];
+        /** @var list<string> */
+        private static array $loopbackJobIds = [];
         private static bool $shutdownRegistered = false;
 
         /**
@@ -366,21 +370,45 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
                 'context'  => $context,
             ];
 
-            // On PHP-FPM (`fastcgi_finish_request`), deliver right after flushing the HTTP response so
-            // frontend orders/cart events notify immediately without waiting on WP-Cron or admin loopback.
-            // Otherwise use WooCommerce Action Scheduler when initialized and WP-Cron is active.
-            $preferActionScheduler = !function_exists('fastcgi_finish_request')
-                && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON);
-            if (
-                function_exists('as_enqueue_async_action')
+            // Tier 1: PHP-FPM / LiteSpeed can flush the client response first, then deliver in-process (<1s).
+            $canFinishResponse = self::canFinishResponseEarly();
+            if ($canFinishResponse && apply_filters('oyiso_event_notify_use_fast_finish', true)) {
+                self::$deferredQueue[] = $payload;
+                self::registerDeferredSender();
+                return true;
+            }
+
+            // Tier 2: Non-FPM web requests (Apache mod_php, Windows php-cgi, etc.) fire an immediate
+            // non-blocking HMAC-signed loopback on shutdown (avoids Action Scheduler's 60s/admin-only delay),
+            // backed by a delayed Action Scheduler safety net if loopback is blocked by WAF/BasicAuth.
+            $useAsyncLoopback = PHP_SAPI !== 'cli'
+                && function_exists('admin_url')
+                && function_exists('wp_remote_post')
+                && (bool) apply_filters('oyiso_event_notify_use_loopback', true);
+
+            $useActionScheduler = function_exists('as_enqueue_async_action')
                 && did_action('action_scheduler_init') > 0
-                && apply_filters('oyiso_event_notify_use_action_scheduler', apply_filters('oyiso_tg_use_action_scheduler', $preferActionScheduler))
-                && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON && PHP_SAPI === 'cli')
-            ) {
+                && (bool) apply_filters('oyiso_event_notify_use_action_scheduler', apply_filters('oyiso_tg_use_action_scheduler', true))
+                && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON && PHP_SAPI === 'cli');
+
+            if ($useAsyncLoopback || $useActionScheduler) {
                 $jobId = bin2hex(random_bytes(12));
                 if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $payload, 2 * HOUR_IN_SECONDS)) {
-                    $actionId = as_enqueue_async_action(self::ASYNC_HOOK, [$jobId], 'oyiso');
-                    if ($actionId > 0) {
+                    $dispatched = false;
+                    if ($useAsyncLoopback) {
+                        self::$loopbackJobIds[] = $jobId;
+                        self::registerDeferredSender();
+                        $dispatched = true;
+                        // Safety-net retry after 30s in case localhost loopback is blocked; no-op once already delivered.
+                        if ($useActionScheduler && function_exists('as_schedule_single_action')) {
+                            as_schedule_single_action(time() + 30, self::ASYNC_HOOK, [$jobId], 'oyiso');
+                        }
+                    } elseif ($useActionScheduler) {
+                        $actionId = as_enqueue_async_action(self::ASYNC_HOOK, [$jobId], 'oyiso');
+                        $dispatched = $actionId > 0;
+                    }
+
+                    if ($dispatched) {
                         return true;
                     }
                     delete_transient(self::JOB_TRANSIENT_PREFIX . $jobId);
@@ -392,35 +420,71 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
             return true;
         }
 
+        public static function signJobId(string $jobId): string
+        {
+            $salt = function_exists('wp_salt') ? wp_salt('nonce') : (defined('NONCE_KEY') ? (string) NONCE_KEY : 'oyiso-evn');
+            return hash_hmac('sha256', 'oyiso_evn_dispatch|' . $jobId, $salt);
+        }
+
+        public static function handleAjaxDispatch(): void
+        {
+            if (function_exists('ignore_user_abort')) {
+                ignore_user_abort(true);
+            }
+            if (function_exists('session_write_close')) {
+                @session_write_close();
+            }
+
+            $jobId = isset($_POST['job_id']) && is_string($_POST['job_id']) ? trim(wp_unslash($_POST['job_id'])) : '';
+            $sig   = isset($_POST['sig']) && is_string($_POST['sig']) ? trim(wp_unslash($_POST['sig'])) : '';
+            if (!preg_match('/^[a-f0-9]{24}$/', $jobId) || $sig === '' || !hash_equals(self::signJobId($jobId), $sig)) {
+                wp_send_json_error(['error' => 'invalid_signature'], 403);
+            }
+
+            self::handleAsyncAction($jobId);
+            wp_send_json_success(['ok' => true]);
+        }
+
         public static function handleAsyncAction(string $jobId): void
         {
             if (!preg_match('/^[a-f0-9]{24}$/', $jobId)) {
                 return;
             }
 
-            $key = self::JOB_TRANSIENT_PREFIX . $jobId;
-            $payload = get_transient($key);
-            delete_transient($key);
-            if (!is_array($payload)) {
+            $claimKey = self::JOB_CLAIM_PREFIX . $jobId;
+            if (!add_option($claimKey, time(), '', false)) {
                 return;
             }
 
-            self::deliverPayload([
-                'html'     => (string) ($payload['html'] ?? ''),
-                'markdown' => (string) ($payload['markdown'] ?? ''),
-                'context'  => is_array($payload['context'] ?? null) ? $payload['context'] : [],
-            ]);
+            try {
+                $key = self::JOB_TRANSIENT_PREFIX . $jobId;
+                $payload = get_transient($key);
+                delete_transient($key);
+                if (!is_array($payload)) {
+                    return;
+                }
+
+                self::deliverPayload([
+                    'html'     => (string) ($payload['html'] ?? ''),
+                    'markdown' => (string) ($payload['markdown'] ?? ''),
+                    'context'  => is_array($payload['context'] ?? null) ? $payload['context'] : [],
+                ]);
+            } finally {
+                delete_option($claimKey);
+            }
         }
 
         public static function flushDeferredQueue(): void
         {
-            if (self::$deferredQueue === []) {
+            $queue = self::$deferredQueue;
+            $loopbackIds = self::$loopbackJobIds;
+            self::$deferredQueue = [];
+            self::$loopbackJobIds = [];
+            self::$shutdownRegistered = false;
+
+            if ($queue === [] && $loopbackIds === []) {
                 return;
             }
-
-            $queue = self::$deferredQueue;
-            self::$deferredQueue = [];
-            self::$shutdownRegistered = false;
 
             ignore_user_abort(true);
 
@@ -430,11 +494,38 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
 
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
+            } elseif (function_exists('litespeed_finish_request')) {
+                litespeed_finish_request();
+            }
+
+            foreach ($loopbackIds as $jobId) {
+                $url = add_query_arg('action', self::AJAX_DISPATCH_ACTION, admin_url('admin-ajax.php'));
+                $response = wp_remote_post($url, [
+                    'timeout'     => 0.25,
+                    'blocking'    => false,
+                    'redirection' => 0,
+                    'sslverify'   => apply_filters('https_local_ssl_verify', false, $url),
+                    'body'        => [
+                        'action' => self::AJAX_DISPATCH_ACTION,
+                        'job_id' => $jobId,
+                        'sig'    => self::signJobId($jobId),
+                    ],
+                ]);
+                // If loopback failed to connect immediately (e.g. DNS/localhost blocked), deliver directly now.
+                if (is_wp_error($response)) {
+                    self::handleAsyncAction($jobId);
+                }
             }
 
             foreach ($queue as $payload) {
                 self::deliverPayload($payload);
             }
+        }
+
+        private static function canFinishResponseEarly(): bool
+        {
+            return PHP_SAPI !== 'cli'
+                && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'));
         }
 
         /**
@@ -620,3 +711,5 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
 }
 
 add_action(Oyiso_Event_Notifier::ASYNC_HOOK, [Oyiso_Event_Notifier::class, 'handleAsyncAction'], 10, 1);
+add_action('wp_ajax_' . Oyiso_Event_Notifier::AJAX_DISPATCH_ACTION, [Oyiso_Event_Notifier::class, 'handleAjaxDispatch']);
+add_action('wp_ajax_nopriv_' . Oyiso_Event_Notifier::AJAX_DISPATCH_ACTION, [Oyiso_Event_Notifier::class, 'handleAjaxDispatch']);

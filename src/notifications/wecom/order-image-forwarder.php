@@ -447,7 +447,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 'markdown' => [
                     'content' => $markdown,
                 ],
-            ], $key);
+            ], $key, 10);
         }
 
         private static function sendText(string $message, string $key): void {
@@ -456,13 +456,13 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 'text'    => [
                     'content' => $message,
                 ],
-            ], $key);
+            ], $key, 10);
         }
 
         /**
          * @param array<string, mixed> $payload
          */
-        private static function sendPayload(array $payload, string $key): void {
+        private static function sendPayload(array $payload, string $key, int $timeout = 30): void {
             $body = wp_json_encode($payload, JSON_UNESCAPED_UNICODE);
 
             if (!is_string($body)) {
@@ -470,7 +470,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
             }
 
             $response = wp_remote_post(self::WEBHOOK_URL . rawurlencode($key), [
-                'timeout'     => 30,
+                'timeout'     => max(3, $timeout),
                 'redirection' => 0,
                 'headers'     => [
                     'Accept'       => 'application/json',

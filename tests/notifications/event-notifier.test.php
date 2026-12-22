@@ -336,6 +336,47 @@ try {
         'resolveSecretByPath rejects non-allowlisted option paths.'
     );
 
+    // 13. Fast loopback dispatch hooks, HMAC signature, and atomic single-delivery claim
+    $check(
+        (bool) has_action('wp_ajax_' . Oyiso_Event_Notifier::AJAX_DISPATCH_ACTION)
+        && (bool) has_action('wp_ajax_nopriv_' . Oyiso_Event_Notifier::AJAX_DISPATCH_ACTION),
+        'Event notifier must register authenticated loopback AJAX dispatch hooks.'
+    );
+    $testJobId = bin2hex(random_bytes(12));
+    $sigA = Oyiso_Event_Notifier::signJobId($testJobId);
+    $sigB = Oyiso_Event_Notifier::signJobId(bin2hex(random_bytes(12)));
+    $check(strlen($sigA) === 64 && hash_equals($sigA, Oyiso_Event_Notifier::signJobId($testJobId)) && !hash_equals($sigA, $sigB), 'Loopback HMAC job signature must be deterministic and job-bound.');
+
+    $claimHits = 0;
+    $claimStub = static function ($preempt, array $args, string $url) use (&$claimHits) {
+        if (str_contains($url, 'qyapi.weixin.qq.com')) {
+            $claimHits++;
+            return ['response' => ['code' => 200, 'message' => 'OK'], 'body' => '{"errcode":0,"errmsg":"ok"}'];
+        }
+        return ['response' => ['code' => 200, 'message' => 'OK'], 'body' => '{"ok":true}'];
+    };
+    update_option('oyiso', [
+        'woo_notify' => true,
+        'woo_notify_channels' => [
+            'wecom_webhooks' => [['name' => 'Fast群', 'enabled' => true, 'wecom_webhook_key' => 'wecom_fast_key_001']],
+            'telegram_channels' => [],
+        ],
+    ]);
+    set_transient('oyiso_evn_job_' . $testJobId, [
+        'html' => '<b>极速测试：</b>单次投递校验',
+        'markdown' => '**极速测试：** 单次投递校验',
+        'context' => [],
+    ], 300);
+    add_filter('pre_http_request', $claimStub, 10, 3);
+    try {
+        Oyiso_Event_Notifier::handleAsyncAction($testJobId);
+        Oyiso_Event_Notifier::handleAsyncAction($testJobId);
+        $check($claimHits === 1, 'Repeated handleAsyncAction calls for the same jobId must deliver strictly once.');
+    } finally {
+        remove_filter('pre_http_request', $claimStub, 10);
+        delete_transient('oyiso_evn_job_' . $testJobId);
+    }
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

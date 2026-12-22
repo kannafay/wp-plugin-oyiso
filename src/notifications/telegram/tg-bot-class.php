@@ -198,15 +198,25 @@ class OyisoTGBot {
     protected static function sendToChatDetailed(string $token, string $chatId, string $content): array {
         $url = "https://api.telegram.org/bot{$token}/sendMessage";
 
-        $response = wp_remote_post($url, [
-            'timeout' => 10,
-            'body'    => [
-                'chat_id'                  => $chatId,
-                'text'                     => $content,
-                'parse_mode'               => 'HTML',
-                'disable_web_page_preview' => true,
-            ],
-        ]);
+        $capConnectTimeout = static function ($handle): void {
+            if ((is_resource($handle) || $handle instanceof CurlHandle) && defined('CURLOPT_CONNECTTIMEOUT')) {
+                @curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, 4);
+            }
+        };
+        add_action('http_api_curl', $capConnectTimeout, 10, 1);
+        try {
+            $response = wp_remote_post($url, [
+                'timeout' => 10,
+                'body'    => [
+                    'chat_id'                  => $chatId,
+                    'text'                     => $content,
+                    'parse_mode'               => 'HTML',
+                    'disable_web_page_preview' => true,
+                ],
+            ]);
+        } finally {
+            remove_action('http_api_curl', $capConnectTimeout, 10);
+        }
 
         if (is_wp_error($response)) {
             return [
@@ -425,6 +435,8 @@ class OyisoTGBot {
 
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
         }
 
         foreach ($queue as $payload) {
