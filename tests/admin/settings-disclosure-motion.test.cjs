@@ -5409,11 +5409,22 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
     await settle(60);
 
     const picker = () => f.document.querySelector('[data-notify-channel-picker="woo_notify_selected_channels"]');
+    const openDropdown = async () => {
+        const trigger = picker().querySelector('.oyiso-combobox-trigger');
+        assert.ok(trigger, 'multi-select combobox trigger should exist');
+        trigger.click();
+        await settle(50);
+    };
+    const closeDropdown = async () => {
+        const trigger = picker().querySelector('.oyiso-combobox-trigger');
+        trigger?.click();
+        await settle(40);
+    };
     assert.ok(picker(), 'notify channel picker should mount');
-    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 2);
+    assert.equal(picker().querySelectorAll('.oyiso-combobox-chip').length, 1, 'initial selected channel renders as chip');
     assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'initial mount must be clean');
 
-    // 1. Adding a new WeCom channel in top library generates wc_<12hex> id and live-appears in picker.
+    // 1. Adding a new WeCom channel in top library generates wc_<12hex> id and live-appears in dropdown.
     const addWcBtn = f.document.querySelector('[data-setting-group="wecom_webhooks"] .oyiso-setting-add');
     assert.ok(addWcBtn);
     addWcBtn.click();
@@ -5424,32 +5435,36 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
     assert.match(idInputs[1].value, /^wc_[0-9a-f]{12}$/, 'new WeCom channel must auto-generate a wc_<12hex> id');
     const triggers = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] .oyiso-setting-group-trigger')];
     assert.ok(triggers[1].textContent.includes('企业微信群'), 'new group item accordion header must match default name input immediately');
-    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 3, 'newly added channel must live-appear in picker');
 
-    // Rename newly added channel -> live-updates label in picker.
+    // Rename newly added channel -> live-updates option label inside dropdown.
     const nameInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[name$="[name]"]')];
     nameInputs[1].value = '财务通知群';
     nameInputs[1].dispatchEvent(new f.window.Event('input', { bubbles: true }));
     await settle(40);
-    const pickerNames = [...picker().querySelectorAll('.oyiso-channel-picker-name')].map(el => el.textContent);
-    assert.ok(pickerNames.includes('财务通知群'), 'renaming a channel in top library must live-update picker label');
+
+    await openDropdown();
+    const dropdownOptions = [...f.document.querySelectorAll('.oyiso-combobox-option')].map(el => el.textContent.trim());
+    assert.equal(dropdownOptions.length, 3, 'newly added channel must live-appear in multi-select dropdown');
+    assert.ok(dropdownOptions.includes('财务通知群'), 'renaming a channel in top library must live-update dropdown option');
+    await closeDropdown();
 
     // 2. Top-bar 撤回 cleanly reverts both top library and picker back to baseline.
     f.document.querySelector('.oyiso-settings-revert').click();
     await settle(60);
     assert.equal(f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] .oyiso-setting-group-item').length, 1);
-    assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 2);
+    assert.equal(picker().querySelectorAll('.oyiso-combobox-chip').length, 1);
     assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
 
-    // 3. Toggling Telegram channel selection in picker shows exact diff and saves only the selected channels delta.
-    const items = [...picker().querySelectorAll('.oyiso-channel-picker-item')];
-    const tgCheckbox = items[1].querySelector('button[role="checkbox"], [role="checkbox"]');
-    assert.ok(tgCheckbox);
-    tgCheckbox.click();
+    // 3. Selecting Telegram channel from multi-select dropdown shows exact diff and saves only the selected channels delta.
+    await openDropdown();
+    const tgOption = [...f.document.querySelectorAll('.oyiso-combobox-option')].find(el => el.textContent.includes('TG 主群'));
+    assert.ok(tgOption, 'Telegram channel option must appear in dropdown');
+    tgOption.click();
     await settle(60);
+    assert.equal(picker().querySelectorAll('.oyiso-combobox-chip').length, 2, 'selecting Telegram adds chip');
 
     const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
-    assert.ok(unsavedTrigger, 'checking a channel must mark form dirty');
+    assert.ok(unsavedTrigger, 'selecting a channel must mark form dirty');
     unsavedTrigger.click();
     await settle(40);
     assert.equal(f.document.querySelector('.oyiso-unsaved-item-summary')?.textContent, '已选 1 个 → 已选 2 个');

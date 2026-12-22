@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
 import {
     Check,
+    ChevronDown,
     CircleAlert,
     CircleCheck,
     CircleX,
@@ -1307,6 +1309,7 @@ function NotifyChannelPickerWidget({ field, data, revertEpoch = 0 }) {
     const [selected, setSelected] = useState(() => normalizeSelected(field.value));
     const [channels, setChannels] = useState(initialList);
     const wrapRef = useRef(null);
+    const chipsRef = useRef(null);
     const markerRef = useRef(null);
     const prevRevertEpochRef = useRef(revertEpoch);
     const mountedRef = useRef(false);
@@ -1316,8 +1319,33 @@ function NotifyChannelPickerWidget({ field, data, revertEpoch = 0 }) {
         setSelected(normalizeSelected(field.value));
     }
 
-    const availableIds = new Set(channels.map(c => c.id));
-    const activeSelected = selected.filter(id => availableIds.has(id));
+    const { flatItems, groups, itemById } = useMemo(() => {
+        const wecom = [];
+        const telegram = [];
+        const map = new Map();
+        for (const c of channels) {
+            const item = {
+                value: c.id,
+                label: c.name,
+                platform: c.platform,
+                enabled: c.enabled,
+            };
+            map.set(c.id, item);
+            if (c.platform === 'wecom') wecom.push(item);
+            else telegram.push(item);
+        }
+        const grouped = [];
+        if (wecom.length) grouped.push({ value: '企业微信', items: wecom });
+        if (telegram.length) grouped.push({ value: 'Telegram', items: telegram });
+        return {
+            flatItems: [...wecom, ...telegram],
+            groups: grouped,
+            itemById: map,
+        };
+    }, [channels]);
+
+    const activeSelected = selected.filter(id => itemById.has(id));
+    const selectedItems = activeSelected.map(id => itemById.get(id)).filter(Boolean);
     const activeSelectedKey = activeSelected.join('\u0001');
     const prevActiveKeyRef = useRef(activeSelectedKey);
 
@@ -1365,83 +1393,85 @@ function NotifyChannelPickerWidget({ field, data, revertEpoch = 0 }) {
         markerRef.current?.dispatchEvent(new Event('change', { bubbles: true }));
     }, [activeSelectedKey]);
 
-    const allSelected = channels.length > 0 && activeSelected.length === channels.length;
-
-    function updateSelected(next) {
-        setSelected(next);
-    }
-
-    function toggleId(id, checked) {
-        const nextSet = new Set(activeSelected);
-        if (checked) nextSet.add(id);
-        else nextSet.delete(id);
-        updateSelected([...nextSet]);
-    }
-
-    function toggleAll() {
-        updateSelected(allSelected ? [] : channels.map(c => c.id));
-    }
-
-    function scrollToChannels() {
-        const form = wrapRef.current?.closest('form');
-        const target = form?.querySelector('[data-setting-id="oyiso_notify_channels"]');
-        target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    }
+    const renderPlatformIcon = platform => (platform === 'wecom'
+        ? <MessageSquare size={12.5} strokeWidth={1.9} className="oyiso-channel-chip-icon" aria-hidden="true" />
+        : <Send size={12.5} strokeWidth={1.9} className="oyiso-channel-chip-icon" aria-hidden="true" />);
 
     return (
         <div ref={wrapRef} className="oyiso-channel-picker" data-notify-channel-picker={field.id || ''}>
-            <input type="hidden" ref={markerRef} name={field.name} value="" />
-            {activeSelected.map(id => (
-                <input key={id} type="hidden" name={`${field.name}[]`} value={id} />
-            ))}
-            {channels.length === 0 ? (
-                <div className="oyiso-channel-picker-empty">
-                    <span>暂未配置通知渠道</span>
-                    <button type="button" className="oyiso-channel-picker-link" onClick={scrollToChannels}>
-                        前往上方添加
-                    </button>
-                </div>
-            ) : (
-                <>
-                    <div className="oyiso-channel-picker-list" role="group" aria-label={field.title || '选择渠道'}>
-                        {channels.map(channel => {
-                            const isChecked = activeSelected.includes(channel.id);
-                            const isWeCom = channel.platform === 'wecom';
-                            return (
-                                <label
-                                    key={channel.id}
-                                    className={'oyiso-channel-picker-item' + (isChecked ? ' is-selected' : '') + (!channel.enabled ? ' is-disabled-channel' : '')}
-                                >
-                                    <SettingsCheckbox
-                                        checked={isChecked}
-                                        onCheckedChange={next => toggleId(channel.id, Boolean(next))}
-                                    />
-                                    <span className="oyiso-channel-picker-platform" data-platform={channel.platform}>
-                                        {isWeCom
-                                            ? <MessageSquare size={12.5} strokeWidth={1.9} aria-hidden="true" />
-                                            : <Send size={12.5} strokeWidth={1.9} aria-hidden="true" />}
-                                        {isWeCom ? '企微' : 'TG'}
-                                    </span>
-                                    <span className="oyiso-channel-picker-name">{channel.name}</span>
-                                    {!channel.enabled ? (
-                                        <span className="oyiso-badge" data-tone="neutral">未启用</span>
-                                    ) : null}
-                                </label>
-                            );
-                        })}
-                    </div>
-                    {channels.length > 1 ? (
-                        <div className="oyiso-channel-picker-foot">
-                            <span className="oyiso-channel-picker-count">
-                                已选 {activeSelected.length} / {channels.length}
-                            </span>
-                            <button type="button" className="oyiso-channel-picker-link" onClick={toggleAll}>
-                                {allSelected ? '清空选择' : '全选渠道'}
-                            </button>
-                        </div>
-                    ) : null}
-                </>
-            )}
+            <Combobox.Root
+                items={groups.length > 0 ? groups : flatItems}
+                value={selectedItems}
+                multiple
+                itemToStringLabel={item => item.label}
+                isItemEqualToValue={(a, b) => a.value === b.value}
+                onValueChange={next => {
+                    setSelected(next.map(item => item.value));
+                }}
+            >
+                <input ref={markerRef} type="hidden" name={field.name} value="" />
+                {activeSelected.map(id => (
+                    <input key={id} type="hidden" name={`${field.name}[]`} value={id} />
+                ))}
+                <Combobox.Chips ref={chipsRef} className="oyiso-combobox">
+                    {selectedItems.map(item => (
+                        <Combobox.Chip
+                            key={item.value}
+                            className={'oyiso-combobox-chip' + (!item.enabled ? ' is-disabled-channel' : '')}
+                            aria-label={item.label}
+                        >
+                            {renderPlatformIcon(item.platform)}
+                            <span>{item.label}</span>
+                            {!item.enabled ? <span className="oyiso-channel-chip-muted">未启用</span> : null}
+                            <Combobox.ChipRemove aria-label={'移除' + item.label}>
+                                <X size={13} strokeWidth={2} aria-hidden="true" />
+                            </Combobox.ChipRemove>
+                        </Combobox.Chip>
+                    ))}
+                    <Combobox.Input
+                        id={field.key}
+                        className="oyiso-combobox-input"
+                        aria-labelledby={field.title ? field.key + '-label' : undefined}
+                        aria-label={!field.title ? '选择通知渠道' : undefined}
+                        placeholder={selectedItems.length ? undefined : (channels.length ? '搜索并选择通知渠道' : '暂未配置通知渠道，请先在上方添加')}
+                    />
+                    <Combobox.Trigger className="oyiso-combobox-trigger" aria-label="显示通知渠道">
+                        <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+                    </Combobox.Trigger>
+                </Combobox.Chips>
+                <Combobox.Portal>
+                    <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8} positionMethod="fixed">
+                        <Combobox.Popup className="oyiso-settings-options oyiso-settings-options-scroll">
+                            <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
+                                <Combobox.Empty className="oyiso-settings-empty">
+                                    {channels.length ? '没有匹配的渠道' : '暂未配置通知渠道，请先在上方添加'}
+                                </Combobox.Empty>
+                                <Combobox.List>
+                                    {group => (
+                                        <Combobox.Group key={group.value} items={group.items} className="oyiso-combobox-group">
+                                            <Combobox.GroupLabel className="oyiso-combobox-group-label">{group.value}</Combobox.GroupLabel>
+                                            <Combobox.Collection>
+                                                {item => (
+                                                    <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
+                                                        <span className="oyiso-channel-option-main">
+                                                            {renderPlatformIcon(item.platform)}
+                                                            <span>{item.label}</span>
+                                                            {!item.enabled ? <span className="oyiso-badge" data-tone="neutral">未启用</span> : null}
+                                                        </span>
+                                                        <Combobox.ItemIndicator>
+                                                            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                                        </Combobox.ItemIndicator>
+                                                    </Combobox.Item>
+                                                )}
+                                            </Combobox.Collection>
+                                        </Combobox.Group>
+                                    )}
+                                </Combobox.List>
+                            </OverlayScrollBox>
+                        </Combobox.Popup>
+                    </Combobox.Positioner>
+                </Combobox.Portal>
+            </Combobox.Root>
         </div>
     );
 }
