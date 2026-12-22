@@ -5435,10 +5435,11 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
     assert.equal(idInputs.length, 2);
     assert.match(idInputs[1].value, /^wc_[0-9a-f]{12}$/, 'new WeCom channel must auto-generate a wc_<12hex> id');
     const triggers = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] .oyiso-setting-group-trigger')];
-    assert.ok(triggers[1].textContent.includes('企业微信群'), 'new group item accordion header must match default name input immediately');
+    assert.ok(triggers[1].textContent.includes('企业微信群 1'), 'new group item accordion header must include auto-numbered default name');
+    const nameInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[name$="[name]"]')];
+    assert.equal(nameInputs[1].value, '企业微信群 1', 'new group item name input must match auto-numbered default name');
 
     // Rename newly added channel -> live-updates option label inside dropdown.
-    const nameInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[name$="[name]"]')];
     nameInputs[1].value = '财务通知群';
     nameInputs[1].dispatchEvent(new f.window.Event('input', { bubbles: true }));
     await settle(40);

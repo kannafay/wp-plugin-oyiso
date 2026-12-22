@@ -662,7 +662,7 @@ if (!function_exists('oyiso_notify_channels_get_fields')) {
                                 'min'                    => 0,
                                 'max'                    => 20,
                                 'default'                => 'oyiso_get_unified_wecom_group_default',
-                                'desc'                   => '每个 Webhook Key 对应一个企业微信群，下方事件通知与订单截图转发均可直接勾选复用。',
+                                'desc'                   => '每个渠道支持填写单个或多个企业微信 Webhook Key，下方事件通知与订单截图转发均可直接勾选复用。',
                                 'fields'                 => [
                                     [
                                         'id'                => 'id',

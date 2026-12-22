@@ -1694,6 +1694,17 @@ function GroupField({ field, config, onNotify }) {
                 initialValue[source.id] = generateChannelId(source.default_id_prefix);
             }
         }
+        if (titleField && titleSource && typeof titleSource.default === 'string' && titleSource.default.trim() !== '') {
+            const baseTitle = titleSource.default.trim();
+            const usedTitles = new Set(
+                items.map(item => String(titles[item.key] ?? item.value[titleField] ?? '').trim()).filter(Boolean)
+            );
+            let seq = 1;
+            while (usedTitles.has(`${baseTitle} ${seq}`)) {
+                seq++;
+            }
+            initialValue[titleField] = `${baseTitle} ${seq}`;
+        }
         setItems(previous => [...previous, { key, value: initialValue, added: true, entering: !reducedMotion() }]);
     }
 
