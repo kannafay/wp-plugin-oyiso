@@ -131,6 +131,22 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
             return self::$lastResult;
         }
 
+        /** @param array{sent: int, skipped: int, failed: int, errors: list<string>, retryable: bool} $result */
+        public static function setLastResult(array $result): void {
+            self::$lastResult = $result;
+        }
+
+        /** @return array<string, string> */
+        public static function getStoredSentHashes(WC_Order $order): array {
+            return self::getSentHashes($order);
+        }
+
+        /** @param array<string, string> $hashes */
+        public static function saveStoredSentHashes(WC_Order $order, array $hashes): void {
+            $order->update_meta_data(self::SENT_META_KEY, $hashes);
+            $order->save();
+        }
+
         public static function register(): void {
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets'], 25);
             add_action(

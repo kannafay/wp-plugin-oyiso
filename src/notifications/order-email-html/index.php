@@ -231,6 +231,7 @@ function oyiso_order_email_html_get_fields(): array
     ];
 }
 
+require_once __DIR__ . '/multi-forwarder.php';
 require_once __DIR__ . '/renderer.php';
 require_once __DIR__ . '/cleaner.php';
 require_once __DIR__ . '/archive-manager.php';

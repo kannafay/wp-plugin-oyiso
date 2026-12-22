@@ -19,6 +19,9 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Delivery', false)) {
         }
 
         public static function enqueue(string $imagePath, string $htmlPath, int $orderId, bool $force = false): void {
+            if (class_exists('Oyiso_Order_Image_Multi_Forwarder', false) && Oyiso_Order_Image_Multi_Forwarder::isHandled($imagePath, $orderId)) {
+                return;
+            }
             if ($force) {
                 Oyiso_Telegram_Order_Image_Forwarder::forward($imagePath, $htmlPath, $orderId, true);
                 return;
@@ -118,6 +121,16 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Delivery', false)) {
                     restore_current_blog();
                 }
             }
+        }
+
+        /** @param TelegramDeliveryArgs $args */
+        public static function scheduleRecovery(array $args): bool {
+            return self::schedule($args, self::RETRY_DELAYS[0]);
+        }
+
+        /** @param TelegramDeliveryArgs $args */
+        public static function cancelRecovery(array $args): void {
+            self::cancel($args);
         }
 
         /** @param TelegramDeliveryArgs $args */

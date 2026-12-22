@@ -12,6 +12,12 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
 
         private const ASYNC_RENDER_HOOK = 'oyiso_order_email_render_async';
 
+        public const AJAX_DISPATCH_ACTION = 'oyiso_render_order_email_dispatch';
+
+        private const LOOPBACK_TRANSIENT_PREFIX = 'oyiso_render_job_';
+
+        private const LOOPBACK_CLAIM_PREFIX = 'oyiso_render_claim_';
+
         private const LEGACY_ASYNC_HOOK = 'oyiso_render_new_order_email_image';
 
         private const LEGACY_ACTIONS_REMOVED_OPTION = 'oyiso_order_email_render_actions_removed';
@@ -30,6 +36,9 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
          * @var array<string, int>
          */
         private static array $shutdownJobs = [];
+
+        /** @var list<string> */
+        private static array $loopbackJobIds = [];
 
         private static bool $shutdownHookRegistered = false;
 
@@ -52,6 +61,8 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
             }
 
             add_action(self::ASYNC_RENDER_HOOK, [self::class, 'handleAsyncRender'], 10, 2);
+            add_action('wp_ajax_' . self::AJAX_DISPATCH_ACTION, [self::class, 'handleAjaxDispatch']);
+            add_action('wp_ajax_nopriv_' . self::AJAX_DISPATCH_ACTION, [self::class, 'handleAjaxDispatch']);
             add_action(
                 'oyiso_new_order_email_html_archived',
                 [self::class, 'queue'],
@@ -166,10 +177,39 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
             }
 
             $orderId = (int) $order->get_id();
-            if (
-                function_exists('as_enqueue_async_action')
-                && apply_filters('oyiso_order_email_use_action_scheduler', true)
-            ) {
+
+            // Tier 1: PHP-FPM / LiteSpeed can flush the client response first, then render & forward immediately.
+            $canFinishEarly = PHP_SAPI !== 'cli'
+                && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'));
+            if ($canFinishEarly && (bool) apply_filters('oyiso_order_email_use_fast_finish', true)) {
+                self::$shutdownJobs[$htmlPath] = $orderId;
+                self::registerShutdownHook();
+                return;
+            }
+
+            // Tier 2: Non-FPM web requests fire an immediate non-blocking HMAC-signed loopback on shutdown,
+            // backed by a delayed Action Scheduler safety net so checkout never waits and delivery never stalls 60s.
+            $useLoopback = PHP_SAPI !== 'cli'
+                && function_exists('admin_url')
+                && function_exists('wp_remote_post')
+                && (bool) apply_filters('oyiso_order_email_use_loopback', true);
+            $useActionScheduler = function_exists('as_enqueue_async_action')
+                && did_action('action_scheduler_init') > 0
+                && (bool) apply_filters('oyiso_order_email_use_action_scheduler', true);
+
+            if ($useLoopback) {
+                $jobId = bin2hex(random_bytes(12));
+                if (set_transient(self::LOOPBACK_TRANSIENT_PREFIX . $jobId, ['html_path' => $htmlPath, 'order_id' => $orderId], 2 * HOUR_IN_SECONDS)) {
+                    self::$loopbackJobIds[] = $jobId;
+                    self::registerShutdownHook();
+                    if ($useActionScheduler && function_exists('as_schedule_single_action')) {
+                        as_schedule_single_action(time() + 45, self::ASYNC_RENDER_HOOK, [$htmlPath, $orderId], 'oyiso');
+                    }
+                    return;
+                }
+            }
+
+            if ($useActionScheduler) {
                 $actionId = as_enqueue_async_action(self::ASYNC_RENDER_HOOK, [$htmlPath, $orderId], 'oyiso');
                 if ($actionId > 0) {
                     return;
@@ -177,10 +217,67 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
             }
 
             self::$shutdownJobs[$htmlPath] = $orderId;
+            self::registerShutdownHook();
+        }
 
+        private static function registerShutdownHook(): void {
             if (!self::$shutdownHookRegistered) {
                 add_action('shutdown', [self::class, 'runShutdownJobs'], PHP_INT_MAX);
                 self::$shutdownHookRegistered = true;
+            }
+        }
+
+        public static function signJobId(string $jobId): string {
+            $salt = function_exists('wp_salt') ? wp_salt('nonce') : (defined('NONCE_KEY') ? (string) NONCE_KEY : 'oyiso-render');
+            return hash_hmac('sha256', 'oyiso_render_dispatch|' . $jobId, $salt);
+        }
+
+        public static function handleAjaxDispatch(): void {
+            if (function_exists('ignore_user_abort')) {
+                ignore_user_abort(true);
+            }
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(300);
+            }
+            if (function_exists('session_status') && PHP_SESSION_ACTIVE === session_status()) {
+                session_write_close();
+            }
+
+            $jobId = isset($_POST['job_id']) && is_string($_POST['job_id']) ? trim(wp_unslash($_POST['job_id'])) : '';
+            $sig   = isset($_POST['sig']) && is_string($_POST['sig']) ? trim(wp_unslash($_POST['sig'])) : '';
+            if (!preg_match('/^[a-f0-9]{24}$/', $jobId) || $sig === '' || !hash_equals(self::signJobId($jobId), $sig)) {
+                wp_send_json_error(['error' => 'invalid_signature'], 403);
+            }
+
+            self::runLoopbackJob($jobId);
+            wp_send_json_success(['ok' => true]);
+        }
+
+        private static function runLoopbackJob(string $jobId): void {
+            if (!preg_match('/^[a-f0-9]{24}$/', $jobId)) {
+                return;
+            }
+            $claimKey = self::LOOPBACK_CLAIM_PREFIX . $jobId;
+            if (!add_option($claimKey, time(), '', false)) {
+                return;
+            }
+            try {
+                $key = self::LOOPBACK_TRANSIENT_PREFIX . $jobId;
+                $job = get_transient($key);
+                delete_transient($key);
+                if (!is_array($job)) {
+                    return;
+                }
+                $htmlPath = is_string($job['html_path'] ?? null) ? $job['html_path'] : '';
+                $orderId  = (int) ($job['order_id'] ?? 0);
+                if ($htmlPath !== '' && $orderId > 0) {
+                    $result = self::handle($htmlPath, $orderId);
+                    if (!is_wp_error($result) && function_exists('as_unschedule_all_actions') && did_action('action_scheduler_init') > 0) {
+                        as_unschedule_all_actions(self::ASYNC_RENDER_HOOK, [$htmlPath, $orderId], 'oyiso');
+                    }
+                }
+            } finally {
+                delete_option($claimKey);
             }
         }
 
@@ -195,12 +292,14 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
          * Render queued order emails after WordPress has prepared its response.
          */
         public static function runShutdownJobs(): void {
-            if ([] === self::$shutdownJobs) {
+            $jobs = self::$shutdownJobs;
+            $loopbackIds = self::$loopbackJobIds;
+            self::$shutdownJobs = [];
+            self::$loopbackJobIds = [];
+
+            if ([] === $jobs && [] === $loopbackIds) {
                 return;
             }
-
-            $jobs = self::$shutdownJobs;
-            self::$shutdownJobs = [];
 
             ignore_user_abort(true);
 
@@ -217,6 +316,26 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
 
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
+            } elseif (function_exists('litespeed_finish_request')) {
+                litespeed_finish_request();
+            }
+
+            foreach ($loopbackIds as $jobId) {
+                $url = add_query_arg('action', self::AJAX_DISPATCH_ACTION, admin_url('admin-ajax.php'));
+                $response = wp_remote_post($url, [
+                    'timeout'     => 0.25,
+                    'blocking'    => false,
+                    'redirection' => 0,
+                    'sslverify'   => apply_filters('https_local_ssl_verify', false, $url),
+                    'body'        => [
+                        'action' => self::AJAX_DISPATCH_ACTION,
+                        'job_id' => $jobId,
+                        'sig'    => self::signJobId($jobId),
+                    ],
+                ]);
+                if (is_wp_error($response)) {
+                    self::runLoopbackJob($jobId);
+                }
             }
 
             foreach ($jobs as $htmlPath => $orderId) {
@@ -270,21 +389,29 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
                     )
                 );
 
-                /**
-                 * Fires after a new-order email image has been rendered and saved.
-                 *
-                 * @param string $imagePath Absolute image file path.
-                 * @param string $htmlPath  Absolute source HTML file path.
-                 * @param int    $orderId   WooCommerce order ID.
-                 * @param bool   $forceForward Whether to resend to previously successful channels.
-                 */
-                do_action(
-                    'oyiso_new_order_email_image_rendered',
-                    $imagePath,
-                    $htmlPath,
-                    $orderId,
-                    $forceForward
-                );
+                $concurrentHandled = class_exists('Oyiso_Order_Image_Multi_Forwarder', false)
+                    && Oyiso_Order_Image_Multi_Forwarder::dispatch($imagePath, $htmlPath, $orderId, $forceForward);
+                try {
+                    /**
+                     * Fires after a new-order email image has been rendered and saved.
+                     *
+                     * @param string $imagePath Absolute image file path.
+                     * @param string $htmlPath  Absolute source HTML file path.
+                     * @param int    $orderId   WooCommerce order ID.
+                     * @param bool   $forceForward Whether to resend to previously successful channels.
+                     */
+                    do_action(
+                        'oyiso_new_order_email_image_rendered',
+                        $imagePath,
+                        $htmlPath,
+                        $orderId,
+                        $forceForward
+                    );
+                } finally {
+                    if ($concurrentHandled && class_exists('Oyiso_Order_Image_Multi_Forwarder', false)) {
+                        Oyiso_Order_Image_Multi_Forwarder::clearHandled($imagePath, $orderId);
+                    }
+                }
 
                 return $imagePath;
             } catch (Throwable $exception) {

@@ -377,6 +377,65 @@ try {
         delete_transient('oyiso_evn_job_' . $testJobId);
     }
 
+    // 14. Concurrent event response evaluation (WeCom + Telegram) & secret isolation
+    [$evOk, $evFail] = Oyiso_Event_Notifier::evaluateConcurrentResponses(
+        [
+            ['channel' => 'wecom', 'secret' => 'wk_concurrent_secret_1'],
+            ['channel' => 'wecom', 'secret' => 'wk_concurrent_secret_2'],
+            ['channel' => 'telegram', 'secret' => '111111:TG_CONCURRENT_SECRET', 'chat_id' => '7997698960'],
+            ['channel' => 'telegram', 'secret' => '111111:TG_CONCURRENT_SECRET', 'chat_id' => '-100999'],
+        ],
+        [
+            (object) ['status_code' => 200, 'body' => '{"errcode":0,"errmsg":"ok"}'],
+            (object) ['status_code' => 200, 'body' => '{"errcode":93000,"errmsg":"invalid webhook"}'],
+            (object) ['status_code' => 200, 'body' => '{"ok":true}'],
+            new RuntimeException('cURL error 28: https://api.telegram.org/bot111111:TG_CONCURRENT_SECRET/sendMessage'),
+        ]
+    );
+    $check($evOk === 2 && $evFail === 2, 'Concurrent event response evaluator must tally WeCom & Telegram successes/failures independently.');
+
+    // 15. Concurrent order screenshot forwarding (WeCom + Telegram) & renderer loopback registration
+    $check(class_exists('Oyiso_Order_Image_Multi_Forwarder'), 'Oyiso_Order_Image_Multi_Forwarder must be loaded.');
+    $imgOutcomes = Oyiso_Order_Image_Multi_Forwarder::evaluateResponses(
+        [
+            ['provider' => 'wecom', 'secret' => 'wk_img_secret_1'],
+            ['provider' => 'wecom', 'secret' => 'wk_img_secret_2'],
+            ['provider' => 'telegram', 'secret' => '222222:TG_IMG_SECRET', 'mode' => 'photo'],
+            ['provider' => 'telegram', 'secret' => '222222:TG_IMG_SECRET', 'mode' => 'document'],
+        ],
+        [
+            (object) ['status_code' => 200, 'body' => '{"errcode":0,"errmsg":"ok"}'],
+            (object) ['status_code' => 200, 'body' => '{"errcode":45009,"errmsg":"freq limit"}'],
+            (object) ['status_code' => 400, 'body' => '{"ok":false,"error_code":400,"description":"Bad Request: PHOTO_INVALID_DIMENSIONS"}'],
+            new RuntimeException('cURL error 28: https://api.telegram.org/bot222222:TG_IMG_SECRET/sendDocument'),
+        ]
+    );
+    $check($imgOutcomes[0]['ok'] === true && $imgOutcomes[0]['retryable'] === false, 'WeCom screenshot 200/errcode=0 succeeds.');
+    $check($imgOutcomes[1]['ok'] === false && $imgOutcomes[1]['retryable'] === true, 'WeCom screenshot errcode 45009 is marked retryable.');
+    $check(
+        $imgOutcomes[2]['ok'] === false
+        && $imgOutcomes[2]['retryable'] === false
+        && Oyiso_Order_Image_Multi_Forwarder::isTelegramPhotoDimensionError($imgOutcomes[2]['error']),
+        'Telegram PHOTO_INVALID_DIMENSIONS is non-retryable and triggers document fallback.'
+    );
+    $check(
+        $imgOutcomes[3]['ok'] === false
+        && $imgOutcomes[3]['retryable'] === true
+        && !str_contains($imgOutcomes[3]['error'], 'TG_IMG_SECRET'),
+        'Telegram transport failure is retryable and redacts bot token.'
+    );
+    $check(
+        (bool) has_action('wp_ajax_' . Oyiso_New_Order_Email_Image_Renderer::AJAX_DISPATCH_ACTION)
+        && (bool) has_action('wp_ajax_nopriv_' . Oyiso_New_Order_Email_Image_Renderer::AJAX_DISPATCH_ACTION),
+        'Order screenshot renderer must register authenticated loopback AJAX dispatch hooks.'
+    );
+    $renderJobId = bin2hex(random_bytes(12));
+    $check(
+        strlen(Oyiso_New_Order_Email_Image_Renderer::signJobId($renderJobId)) === 64
+        && Oyiso_New_Order_Email_Image_Renderer::signJobId($renderJobId) !== Oyiso_Event_Notifier::signJobId($renderJobId),
+        'Renderer loopback signature must be domain-separated from event notifier signature.'
+    );
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

@@ -235,11 +235,17 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                         $imagePath = Oyiso_New_Order_Email_Image_Renderer::handle($path, $order->get_id(), true);
                     } else {
                         $imagePath = $path;
-                        if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
-                            Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
-                        }
-                        if (class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
-                            Oyiso_Telegram_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        $dispatchedConcurrently = class_exists('Oyiso_Order_Image_Multi_Forwarder', false)
+                            && Oyiso_Order_Image_Multi_Forwarder::dispatch($imagePath, '', $order->get_id(), true);
+                        if ($dispatchedConcurrently) {
+                            Oyiso_Order_Image_Multi_Forwarder::clearHandled($imagePath, $order->get_id());
+                        } else {
+                            if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
+                                Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                            }
+                            if (class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
+                                Oyiso_Telegram_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                            }
                         }
                     }
                 } finally {

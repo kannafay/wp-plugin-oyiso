@@ -551,50 +551,60 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
                 $successCount = 0;
                 $failureCount = 0;
 
-                if ($wecomKeys !== [] && $markdown !== '') {
-                    if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
-                        require_once __DIR__ . '/wecom/index.php';
-                    }
-                    foreach ($wecomKeys as $webhookKey) {
-                        try {
-                            Oyiso_WeCom_Order_Image_Forwarder::sendMarkdown($markdown, $webhookKey);
-                            ++$successCount;
-                        } catch (Throwable $exception) {
-                            ++$failureCount;
-                            $safeError = class_exists('Oyiso_Secrets')
-                                ? Oyiso_Secrets::redactString($exception->getMessage(), [$webhookKey])
-                                : $exception->getMessage();
-                            self::logError('WeCom event delivery failed: ' . $safeError);
+                $targets = self::buildDeliveryTargets($wecomKeys, $tgChannels, $markdown, $html);
+                $canRunConcurrently = count($targets) > 1
+                    && class_exists(\WpOrg\Requests\Requests::class)
+                    && !(function_exists('has_filter') && has_filter('pre_http_request'))
+                    && (bool) apply_filters('oyiso_event_notify_concurrent', true);
+
+                if ($canRunConcurrently) {
+                    [$successCount, $failureCount] = self::deliverTargetsConcurrently($targets);
+                } else {
+                    if ($wecomKeys !== [] && $markdown !== '') {
+                        if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
+                            require_once __DIR__ . '/wecom/index.php';
+                        }
+                        foreach ($wecomKeys as $webhookKey) {
+                            try {
+                                Oyiso_WeCom_Order_Image_Forwarder::sendMarkdown($markdown, $webhookKey);
+                                ++$successCount;
+                            } catch (Throwable $exception) {
+                                ++$failureCount;
+                                $safeError = class_exists('Oyiso_Secrets')
+                                    ? Oyiso_Secrets::redactString($exception->getMessage(), [$webhookKey])
+                                    : $exception->getMessage();
+                                self::logError('WeCom event delivery failed: ' . $safeError);
+                            }
                         }
                     }
-                }
 
-                if ($tgChannels !== [] && $html !== '') {
-                    if (!class_exists('OyisoTGBot', false)) {
-                        require_once __DIR__ . '/telegram/tg-bot-class.php';
-                    }
-                    foreach ($tgChannels as $channel) {
-                        try {
-                            $bot = new OyisoTGBot($channel['token'], $channel['chat_ids']);
-                            $result = $bot->sendMessageNow($html);
-                            foreach ($result['results'] as $item) {
-                                if (!empty($item['success'])) {
-                                    ++$successCount;
-                                } else {
-                                    ++$failureCount;
-                                    self::logError(sprintf(
-                                        'Telegram event delivery failed for chat_id %s: %s',
-                                        (string) ($item['chat_id'] ?? '-'),
-                                        (string) ($item['message'] ?? 'unknown error')
-                                    ));
+                    if ($tgChannels !== [] && $html !== '') {
+                        if (!class_exists('OyisoTGBot', false)) {
+                            require_once __DIR__ . '/telegram/tg-bot-class.php';
+                        }
+                        foreach ($tgChannels as $channel) {
+                            try {
+                                $bot = new OyisoTGBot($channel['token'], $channel['chat_ids']);
+                                $result = $bot->sendMessageNow($html);
+                                foreach ($result['results'] as $item) {
+                                    if (!empty($item['success'])) {
+                                        ++$successCount;
+                                    } else {
+                                        ++$failureCount;
+                                        self::logError(sprintf(
+                                            'Telegram event delivery failed for chat_id %s: %s',
+                                            (string) ($item['chat_id'] ?? '-'),
+                                            (string) ($item['message'] ?? 'unknown error')
+                                        ));
+                                    }
                                 }
+                            } catch (Throwable $exception) {
+                                ++$failureCount;
+                                $safeError = class_exists('Oyiso_Secrets')
+                                    ? Oyiso_Secrets::redactString($exception->getMessage(), [$channel['token']])
+                                    : $exception->getMessage();
+                                self::logError('Telegram event delivery failed: ' . $safeError);
                             }
-                        } catch (Throwable $exception) {
-                            ++$failureCount;
-                            $safeError = class_exists('Oyiso_Secrets')
-                                ? Oyiso_Secrets::redactString($exception->getMessage(), [$channel['token']])
-                                : $exception->getMessage();
-                            self::logError('Telegram event delivery failed: ' . $safeError);
                         }
                     }
                 }
@@ -608,6 +618,203 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
                 self::handleFailure($context);
                 return false;
             });
+        }
+
+        /**
+         * Builds normalized HTTP delivery targets for WeCom webhooks and Telegram chats.
+         *
+         * @param list<string> $wecomKeys
+         * @param list<array{name: string, token: string, chat_ids: list<string>}> $tgChannels
+         * @return list<array<string, mixed>>
+         */
+        private static function buildDeliveryTargets(array $wecomKeys, array $tgChannels, string $markdown, string $html): array
+        {
+            $targets = [];
+
+            if ($wecomKeys !== [] && $markdown !== '') {
+                $wecomBody = wp_json_encode([
+                    'msgtype'  => 'markdown',
+                    'markdown' => ['content' => $markdown],
+                ], JSON_UNESCAPED_UNICODE);
+
+                if (is_string($wecomBody)) {
+                    foreach ($wecomKeys as $webhookKey) {
+                        $targets[] = [
+                            'channel' => 'wecom',
+                            'secret'  => $webhookKey,
+                            'url'     => 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=' . rawurlencode($webhookKey),
+                            'headers' => [
+                                'Accept'       => 'application/json',
+                                'Content-Type' => 'application/json; charset=UTF-8',
+                            ],
+                            'data'    => $wecomBody,
+                            'type'    => 'POST',
+                        ];
+                    }
+                }
+            }
+
+            if ($tgChannels !== [] && $html !== '') {
+                foreach ($tgChannels as $channel) {
+                    $token = $channel['token'];
+                    foreach ($channel['chat_ids'] as $chatId) {
+                        $targets[] = [
+                            'channel' => 'telegram',
+                            'secret'  => $token,
+                            'chat_id' => $chatId,
+                            'url'     => "https://api.telegram.org/bot{$token}/sendMessage",
+                            'headers' => [],
+                            'data'    => [
+                                'chat_id'                  => $chatId,
+                                'text'                     => $html,
+                                'parse_mode'               => 'HTML',
+                                'disable_web_page_preview' => true,
+                            ],
+                            'type'    => 'POST',
+                        ];
+                    }
+                }
+            }
+
+            return $targets;
+        }
+
+        /**
+         * Sends all WeCom and Telegram targets simultaneously via WordPress Requests (curl_multi)
+         * so slow/unreachable channels never delay fast channels.
+         *
+         * @param list<array<string, mixed>> $targets
+         * @return array{0: int, 1: int} [successCount, failureCount]
+         */
+        private static function deliverTargetsConcurrently(array $targets): array
+        {
+            $verify = defined('ABSPATH') && defined('WPINC') && is_readable(ABSPATH . WPINC . '/certificates/ca-bundle.crt')
+                ? ABSPATH . WPINC . '/certificates/ca-bundle.crt'
+                : true;
+            $baseOptions = [
+                'timeout'          => 10,
+                'connect_timeout'  => 10,
+                'follow_redirects' => false,
+                'verify'           => $verify,
+            ];
+            $proxy = class_exists('WP_HTTP_Proxy') ? new WP_HTTP_Proxy() : null;
+
+            $requests = [];
+            foreach ($targets as $idx => $target) {
+                $reqOptions = $baseOptions;
+                if ($proxy !== null && $proxy->is_enabled() && $proxy->send_through_proxy($target['url'])) {
+                    $reqProxy = new \WpOrg\Requests\Proxy\Http($proxy->host() . ':' . $proxy->port());
+                    if ($proxy->use_authentication()) {
+                        $reqProxy->use_authentication = true;
+                        $reqProxy->user = $proxy->username();
+                        $reqProxy->pass = $proxy->password();
+                    }
+                    $reqOptions['proxy'] = $reqProxy;
+                }
+                $requests[$idx] = [
+                    'url'     => $target['url'],
+                    'headers' => $target['headers'],
+                    'data'    => $target['data'],
+                    'type'    => $target['type'],
+                    'options' => $reqOptions,
+                ];
+            }
+
+            try {
+                $responses = \WpOrg\Requests\Requests::request_multiple($requests, $baseOptions);
+            } catch (Throwable $exception) {
+                $allSecrets = array_values(array_unique(array_filter(
+                    array_map(static fn(array $t): string => (string) ($t['secret'] ?? ''), $targets),
+                    static fn(string $s): bool => $s !== ''
+                )));
+                $safeError = class_exists('Oyiso_Secrets')
+                    ? Oyiso_Secrets::redactString($exception->getMessage(), $allSecrets)
+                    : $exception->getMessage();
+                self::logError('Concurrent event delivery failed: ' . $safeError);
+                return [0, count($targets)];
+            }
+
+            return self::evaluateConcurrentResponses($targets, $responses);
+        }
+
+        /**
+         * Validates per-target responses returned by `Requests::request_multiple()`.
+         *
+         * @param list<array<string, mixed>> $targets
+         * @param array<int|string, mixed>   $responses
+         * @return array{0: int, 1: int} [successCount, failureCount]
+         */
+        public static function evaluateConcurrentResponses(array $targets, array $responses): array
+        {
+            $successCount = 0;
+            $failureCount = 0;
+
+            foreach ($targets as $idx => $target) {
+                $channel = (string) ($target['channel'] ?? '');
+                $secret  = (string) ($target['secret'] ?? '');
+                $resp    = $responses[$idx] ?? null;
+
+                if ($resp instanceof Throwable) {
+                    ++$failureCount;
+                    $safeError = class_exists('Oyiso_Secrets')
+                        ? Oyiso_Secrets::redactString($resp->getMessage(), $secret !== '' ? [$secret] : [])
+                        : $resp->getMessage();
+                    if ($channel === 'telegram') {
+                        self::logError(sprintf(
+                            'Telegram event delivery failed for chat_id %s: %s',
+                            (string) ($target['chat_id'] ?? '-'),
+                            $safeError
+                        ));
+                    } else {
+                        self::logError('WeCom event delivery failed: ' . $safeError);
+                    }
+                    continue;
+                }
+
+                $statusCode = is_object($resp) && isset($resp->status_code) ? (int) $resp->status_code : 0;
+                $body       = is_object($resp) && isset($resp->body) && is_string($resp->body) ? $resp->body : '';
+                $decoded    = json_decode($body, true);
+
+                if ($channel === 'wecom') {
+                    if ($statusCode >= 200 && $statusCode < 300 && is_array($decoded) && isset($decoded['errcode']) && (int) $decoded['errcode'] === 0) {
+                        ++$successCount;
+                    } else {
+                        ++$failureCount;
+                        $errMsg = is_array($decoded) && isset($decoded['errcode'])
+                            ? sprintf('企业微信接口错误 %d：%s', (int) $decoded['errcode'], sanitize_text_field((string) ($decoded['errmsg'] ?? '未知错误')))
+                            : ($statusCode > 0 ? sprintf('企业微信接口返回HTTP %d。', $statusCode) : '企业微信接口返回无效响应。');
+                        $safeError = class_exists('Oyiso_Secrets')
+                            ? Oyiso_Secrets::redactString($errMsg, $secret !== '' ? [$secret] : [])
+                            : $errMsg;
+                        self::logError('WeCom event delivery failed: ' . $safeError);
+                    }
+                    continue;
+                }
+
+                // Telegram target
+                $tgOk = $statusCode >= 200
+                    && $statusCode < 300
+                    && (!is_array($decoded) || !array_key_exists('ok', $decoded) || !empty($decoded['ok']));
+
+                if ($tgOk) {
+                    ++$successCount;
+                } else {
+                    ++$failureCount;
+                    $desc = is_array($decoded) && isset($decoded['description'])
+                        ? (string) $decoded['description']
+                        : ($statusCode > 0 ? sprintf('HTTP %d', $statusCode) : 'Unknown Telegram API error');
+                    $safeError = class_exists('Oyiso_Secrets')
+                        ? Oyiso_Secrets::redactString($desc, $secret !== '' ? [$secret] : [])
+                        : $desc;
+                    self::logError(sprintf(
+                        'Telegram event delivery failed for chat_id %s: %s',
+                        (string) ($target['chat_id'] ?? '-'),
+                        $safeError
+                    ));
+                }
+            }
+
+            return [$successCount, $failureCount];
         }
 
         private static function registerDeferredSender(): void
