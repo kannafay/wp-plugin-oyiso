@@ -2414,6 +2414,8 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 .oyiso-views-ranking-footer {
+    display: flex;
+    justify-content: center;
     padding: 8px 8px 2px;
 }
 
@@ -2422,9 +2424,9 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    inline-size: 100%;
+    inline-size: auto;
     block-size: 30px;
-    padding: 0 12px;
+    padding: 0 14px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-sm);
     background: var(--oyiso-bg);
