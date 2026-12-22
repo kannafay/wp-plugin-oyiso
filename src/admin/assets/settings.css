@@ -12887,6 +12887,10 @@ body.oyiso-welcome-open {
     color: var(--oyiso-muted-fg);
 }
 
+.oyiso-channel-picker .oyiso-combobox-chip {
+    gap: 5px;
+}
+
 .oyiso-combobox-chip .oyiso-channel-chip-icon,
 .oyiso-combobox-option[data-selected] .oyiso-channel-chip-icon {
     color: currentColor;
@@ -12894,12 +12898,9 @@ body.oyiso-welcome-open {
 }
 
 .oyiso-combobox-chip.is-disabled-channel {
-    opacity: 0.72;
-}
-
-.oyiso-channel-chip-muted {
-    font-size: 11px;
+    background: var(--oyiso-muted);
     color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 1px var(--oyiso-border);
 }
 
 .oyiso-channel-option-main {

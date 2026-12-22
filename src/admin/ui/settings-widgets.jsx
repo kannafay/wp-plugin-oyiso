@@ -1487,11 +1487,11 @@ function NotifyChannelPickerWidget({ field, data, revertEpoch = 0 }) {
                         <Combobox.Chip
                             key={item.value}
                             className={'oyiso-combobox-chip' + (!item.enabled ? ' is-disabled-channel' : '')}
-                            aria-label={item.label}
+                            aria-label={!item.enabled ? `${item.label}（未启用）` : item.label}
+                            title={!item.enabled ? '该渠道当前未启用，开启后才会推送' : undefined}
                         >
                             {renderPlatformIcon(item.platform)}
                             <span>{item.label}</span>
-                            {!item.enabled ? <span className="oyiso-channel-chip-muted">未启用</span> : null}
                             <Combobox.ChipRemove aria-label={'移除' + item.label}>
                                 <X size={13} strokeWidth={2} aria-hidden="true" />
                             </Combobox.ChipRemove>
