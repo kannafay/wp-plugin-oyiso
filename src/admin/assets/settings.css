@@ -8188,12 +8188,14 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 .oyiso-combobox {
+    position: relative;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
     inline-size: min(100%, var(--oyiso-field-width));
-    padding: 4px 6px;
+    min-block-size: 36px;
+    padding: 4px 32px 4px 6px;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-md);
     background: var(--oyiso-bg);
@@ -8213,9 +8215,9 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:hover,
 .oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:focus,
 .oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:focus-visible {
-    flex: 1 1 120px;
-    inline-size: min(100%, 185px);
-    min-inline-size: 80px;
+    flex: 1 1 48px;
+    inline-size: auto;
+    min-inline-size: 40px;
     height: 26px;
     block-size: 26px;
     min-height: 26px;
@@ -8254,6 +8256,15 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     cursor: pointer;
     opacity: 0.78;
     transition: opacity 150ms ease, color 150ms ease;
+}
+
+.oyiso-combobox-trigger {
+    position: absolute;
+    inset-inline-end: 6px;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    inline-size: 22px;
+    block-size: 22px;
 }
 
 .oyiso-combobox-chip button:hover,
