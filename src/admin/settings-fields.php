@@ -181,6 +181,17 @@ final class Oyiso_Admin_Settings_Fields
         return array_values(array_unique($ids));
     }
 
+    /** @return list<string> */
+    public static function collectResetPaths(array $field, string $prefix): array
+    {
+        $ids = self::collectOptionIds($field);
+        $parentPath = self::extractOptionPath($prefix);
+        if ($parentPath === '' || $ids === []) {
+            return $ids;
+        }
+        return array_map(static fn(string $id): string => $parentPath . '.' . $id, $ids);
+    }
+
     private static function name(array $field, string $prefix): string
     {
         return $field['name'] ?? (!empty($field['id']) ? $prefix . '[' . $field['id'] . ']' : '');
@@ -329,7 +340,7 @@ final class Oyiso_Admin_Settings_Fields
                     if (!empty($field['before'])) echo $field['before'];
                     if ($collapsible) {
                         $collapsibleTitle = wp_strip_all_tags($title !== '' ? $title : '详细配置');
-                        $collapsibleResetIds = self::collectOptionIds($field);
+                        $collapsibleResetIds = self::collectResetPaths($field, $prefix);
                         $resetAttrs = $collapsibleResetIds !== []
                             ? sprintf(
                                 ' data-collapsible-reset-ids="%s" data-collapsible-title="%s"',
@@ -537,7 +548,7 @@ final class Oyiso_Admin_Settings_Fields
             ? ($field['value'] ?? $values[$id] ?? (array_key_exists('default', $field) ? self::resolveDefault($field['default']) : ''))
             : ($field['value'] ?? '');
         $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
-        $resetIds = self::collectOptionIds($field);
+        $resetIds = self::collectResetPaths($field, $prefix);
         $resetTitle = wp_strip_all_tags($parentTitle !== '' ? $parentTitle : ($field['title'] ?? ''));
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>">

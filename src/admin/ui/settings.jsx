@@ -2301,8 +2301,9 @@ function Settings({ schema, config, form }) {
                 const matchesReset = field => {
                     if (typeof field.name !== 'string') return false;
                     if (accentDefaults && typeof accentDefaults[field.name] === 'string') return true;
-                    const match = field.name.match(/^oyiso\[([^\]]+)\]/);
-                    return Boolean(match && idSet.has(match[1]));
+                    const parts = [...field.name.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
+                    if (parts.length === 0) return false;
+                    return idSet.has(parts[0]) || idSet.has(parts.join('.'));
                 };
                 const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
                 if (serverOptions) {
@@ -2875,7 +2876,19 @@ function Settings({ schema, config, form }) {
             const fresh = submittedSettings(form);
             const nextBaseline = { ...(baselineSettingsRef.current || {}) };
             for (const id of resetIdSet) {
-                if (Object.hasOwn(fresh, id)) {
+                if (id.includes('.')) {
+                    const [parentKey, childKey] = id.split('.', 2);
+                    const freshParent = fresh[parentKey];
+                    const nextParent = nextBaseline[parentKey] && typeof nextBaseline[parentKey] === 'object' && !Array.isArray(nextBaseline[parentKey])
+                        ? { ...nextBaseline[parentKey] }
+                        : {};
+                    if (freshParent && typeof freshParent === 'object' && Object.hasOwn(freshParent, childKey)) {
+                        nextParent[childKey] = freshParent[childKey];
+                    } else {
+                        delete nextParent[childKey];
+                    }
+                    nextBaseline[parentKey] = nextParent;
+                } else if (Object.hasOwn(fresh, id)) {
                     nextBaseline[id] = fresh[id];
                 } else {
                     delete nextBaseline[id];

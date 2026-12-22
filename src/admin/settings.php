@@ -2843,15 +2843,35 @@ final class Oyiso_Admin_Settings
                 static fn(mixed $item): bool => is_string($item) && $item !== ''
             )));
             $subset = [];
+            $nestedResets = [];
             foreach ($ids as $id) {
                 if (isset($fields[$id])) {
                     $subset[] = $fields[$id];
+                    continue;
+                }
+                if (str_contains($id, '.')) {
+                    [$parentId, $childId] = explode('.', $id, 2);
+                    if ($parentId !== '' && $childId !== '' && isset($fields[$parentId]) && !empty($fields[$parentId]['fields']) && is_array($fields[$parentId]['fields'])) {
+                        foreach (self::flattenFields($fields[$parentId]['fields']) as $childField) {
+                            if (($childField['id'] ?? '') === $childId) {
+                                $nestedResets[] = [$parentId, $childId, $childField];
+                                break;
+                            }
+                        }
+                    }
                 }
             }
-            if ($subset === []) {
+            if ($subset === [] && $nestedResets === []) {
                 return new WP_Error('oyiso_settings_reset_fields', '未找到可重置的配置项。', ['status' => 400]);
             }
-            $options = array_replace($options, self::defaults($subset));
+            if ($subset !== []) {
+                $options = array_replace($options, self::defaults($subset));
+            }
+            foreach ($nestedResets as [$parentId, $childId, $childField]) {
+                $parentVal = isset($options[$parentId]) && is_array($options[$parentId]) ? $options[$parentId] : [];
+                $parentVal[$childId] = self::defaultValue($childField);
+                $options[$parentId] = $parentVal;
+            }
             foreach ($subset as $resetField) {
                 if (($resetField['type'] ?? '') === 'code_editor' && !empty($resetField['settings']['filesOption'])) {
                     $options[(string) $resetField['settings']['filesOption']] = [];

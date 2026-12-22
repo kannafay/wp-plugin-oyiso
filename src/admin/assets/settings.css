@@ -3779,7 +3779,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     color: var(--oyiso-sidebar-fg);
 }
 
-.oyiso-setting.oyiso-product-variation-options .oyiso-setting:first-child {
+.oyiso-setting.oyiso-product-variation-options > .oyiso-setting-body > .oyiso-setting:first-child {
     border-block-start: 1px solid var(--oyiso-row-border);
 }
 

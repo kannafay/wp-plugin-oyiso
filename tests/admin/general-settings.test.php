@@ -328,20 +328,87 @@ try {
     $check(($restCustomUpdated['oyiso_wc_checkout_maintenance_options']['accent'] ?? '') === '#4f46e5', 'REST applyPatch cascades custom storefront brand color to following module.');
     $check(($restCustomUpdated['oyiso_compliance_popup_options']['accent'] ?? '') === '#16a34a', 'REST applyPatch preserves custom compliance popup accent in custom mode.');
 
-    // 7. Variation inline sub-options depend on oyiso_wc_variation_inline_enabled in UI & runtime gating, and batch custom_skus parses cleanly
+    // 7. Variation inline sub-options live inside a paired collapsible config fieldset depending on oyiso_wc_variation_inline_enabled, and support nested reset_fields
     if (function_exists('oyiso_wc_variation_inline_get_fields') && class_exists('Oyiso_WC_Variation_Inline')) {
         $varFields = oyiso_wc_variation_inline_get_fields()[0]['fields'] ?? [];
-        $byId = [];
-        foreach ($varFields as $vf) {
-            if (!empty($vf['id'])) {
-                $byId[$vf['id']] = $vf;
+        $inlineIndex = null;
+        foreach ($varFields as $idx => $vf) {
+            if (($vf['id'] ?? '') === 'oyiso_wc_variation_inline_enabled') {
+                $inlineIndex = $idx;
+                break;
             }
         }
-        foreach (['oyiso_wc_variation_image_match_enabled', 'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination'] as $childId) {
+        $pairedConfig = $inlineIndex !== null ? ($varFields[$inlineIndex + 1] ?? null) : null;
+        $check(
+            is_array($pairedConfig)
+            && ($pairedConfig['type'] ?? '') === 'fieldset'
+            && empty($pairedConfig['id'])
+            && ($pairedConfig['dependency'] ?? null) === ['oyiso_wc_variation_inline_enabled', '==', true],
+            'Variation inline pairs with an anonymous collapsible config fieldset depending on oyiso_wc_variation_inline_enabled.'
+        );
+        $pairedChildIds = array_column($pairedConfig['fields'] ?? [], 'id');
+        $check(
+            $pairedChildIds === [
+                'oyiso_wc_variation_image_match_enabled',
+                'oyiso_wc_variation_sku_batch_enabled',
+                'oyiso_wc_variation_inline_unlimited_pagination',
+            ],
+            'Collapsible config fieldset wraps all 3 variation inline sub-switches.'
+        );
+
+        if (class_exists('Oyiso_Admin_Settings_Fields') && class_exists('Oyiso_Admin_Settings')) {
+            $renderer = new Oyiso_Admin_Settings_Fields();
+            $sample = [
+                'oyiso_wc_variation_quick_ops' => [
+                    'oyiso_wc_quick_attributes_enabled' => '1',
+                    'oyiso_wc_variation_inline_enabled' => '1',
+                    'oyiso_wc_variation_image_match_enabled' => '1',
+                    'oyiso_wc_variation_sku_batch_enabled' => '1',
+                    'oyiso_wc_variation_inline_unlimited_pagination' => '1',
+                ],
+            ];
+            ob_start();
+            $renderer->renderPage(oyiso_wc_variation_inline_get_fields(), $sample, Oyiso_Admin_Settings::OPTION);
+            $renderedVarHtml = (string) ob_get_clean();
             $check(
-                ($byId[$childId]['dependency'] ?? null) === ['oyiso_wc_variation_inline_enabled', '==', true],
-                "{$childId} depends on oyiso_wc_variation_inline_enabled."
+                str_contains($renderedVarHtml, 'data-collapsible-attached="1"')
+                && str_contains($renderedVarHtml, 'data-collapsible-title="变体行内编辑"')
+                && str_contains($renderedVarHtml, 'oyiso_wc_variation_quick_ops.oyiso_wc_variation_image_match_enabled'),
+                'Renderer attaches a collapsible 配置 panel with nested dotted reset IDs for 变体行内编辑.'
             );
+            $controlNames = array_column($renderer->controls(), 'name');
+            foreach ([
+                'oyiso[oyiso_wc_variation_quick_ops][oyiso_wc_quick_attributes_enabled]',
+                'oyiso[oyiso_wc_variation_quick_ops][oyiso_wc_variation_inline_enabled]',
+                'oyiso[oyiso_wc_variation_quick_ops][oyiso_wc_variation_image_match_enabled]',
+                'oyiso[oyiso_wc_variation_quick_ops][oyiso_wc_variation_sku_batch_enabled]',
+                'oyiso[oyiso_wc_variation_quick_ops][oyiso_wc_variation_inline_unlimited_pagination]',
+            ] as $expectedName) {
+                $check(in_array($expectedName, $controlNames, true), "Control name preserved: {$expectedName}.");
+            }
+            $prevUser = get_current_user_id();
+            $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+            wp_set_current_user((int) ($admins[0] ?? 1));
+            try {
+                update_option('oyiso', $sample);
+                $resetRes = Oyiso_Admin_Settings::save('reset_fields', 'plugin-extensions/woocommerce-product-table', [
+                    'oyiso_wc_variation_quick_ops.oyiso_wc_variation_image_match_enabled',
+                    'oyiso_wc_variation_quick_ops.oyiso_wc_variation_sku_batch_enabled',
+                    'oyiso_wc_variation_quick_ops.oyiso_wc_variation_inline_unlimited_pagination',
+                ]);
+                $check(!is_wp_error($resetRes), 'Nested reset_fields succeeds for variation inline sub-switches.');
+                $afterReset = get_option('oyiso', [])['oyiso_wc_variation_quick_ops'] ?? [];
+                $check(
+                    !empty($afterReset['oyiso_wc_quick_attributes_enabled'])
+                    && !empty($afterReset['oyiso_wc_variation_inline_enabled'])
+                    && empty($afterReset['oyiso_wc_variation_image_match_enabled'])
+                    && empty($afterReset['oyiso_wc_variation_sku_batch_enabled'])
+                    && empty($afterReset['oyiso_wc_variation_inline_unlimited_pagination']),
+                    'Nested reset_fields resets only the 3 sub-switches while preserving parent and sibling switches.'
+                );
+            } finally {
+                wp_set_current_user($prevUser);
+            }
         }
 
         update_option('oyiso', [
