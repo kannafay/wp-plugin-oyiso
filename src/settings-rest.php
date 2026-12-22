@@ -286,7 +286,6 @@ final class Oyiso_Settings_REST
                 'oyiso_wc_quick_attributes_enabled' => ['type' => 'bool', 'label' => '快速属性', 'default' => false],
                 'oyiso_wc_variation_inline_enabled' => ['type' => 'bool', 'label' => '变体行内编辑', 'default' => false],
                 'oyiso_wc_variation_image_match_enabled' => ['type' => 'bool', 'label' => '变体封面匹配', 'default' => false],
-                'oyiso_wc_variation_sku_batch_enabled' => ['type' => 'bool', 'label' => '变体批量工具', 'default' => false],
                 'oyiso_wc_variation_inline_unlimited_pagination' => ['type' => 'bool', 'label' => '变体不分页加载', 'default' => false],
             ],
         ];

@@ -17,7 +17,7 @@
 | 商品目录配置 | `oyiso_wc_product_table_options` | 对象：`slug`（字符串，默认 `catalog`）、`access_mode`（`public`/`admin`/`token`，访问密钥不通过 API 暴露）、`extra_fields`（字段名数组） |
 | 变体拆分开关 | `oyiso_wc_variation_split_enabled` | 布尔值 |
 | 变体拆分配置 | `oyiso_wc_variation_split_options` | 对象：`naming_rule`、`new_product_status`（`publish`/`draft`/`pending`）、`original_product_action`（`keep`/`draft`/`trash`）、`copy_fields`（数组） |
-| 变体快捷运维 | `oyiso_wc_variation_quick_ops` | 对象内布尔值：`oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_sku_batch_enabled`、`oyiso_wc_variation_inline_unlimited_pagination` |
+| 变体快捷运维 | `oyiso_wc_variation_quick_ops` | 对象内布尔值：`oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_inline_unlimited_pagination` |
 
 #### 前台展示
 

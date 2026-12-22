@@ -40,7 +40,6 @@ final class Oyiso_WC_Variation_Image_Match
         $quickOps = $options['oyiso_wc_variation_quick_ops'] ?? [];
 
         return is_array($quickOps)
-            && !empty($quickOps['oyiso_wc_variation_inline_enabled'])
             && !empty($quickOps[self::OPTION]);
     }
 
@@ -60,6 +59,7 @@ final class Oyiso_WC_Variation_Image_Match
             'nonce' => wp_create_nonce(self::NONCE),
             'preview_action' => self::PREVIEW_ACTION,
             'apply_action' => self::APPLY_ACTION,
+            'hideStandaloneButton' => class_exists('Oyiso_WC_Variation_Inline') && Oyiso_WC_Variation_Inline::isEnabled(),
         ]);
     }
 

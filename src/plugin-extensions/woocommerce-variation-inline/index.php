@@ -49,12 +49,12 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
 
         public static function isUnlimitedPagination(): bool
         {
-            return self::isEnabled() && self::getSwitchValue(self::OPTION_UNLIMITED_PAGINATION);
+            return self::getSwitchValue(self::OPTION_UNLIMITED_PAGINATION);
         }
 
         public static function isSkuBatchEnabled(): bool
         {
-            return self::isEnabled() && self::getSwitchValue(self::OPTION_SKU_BATCH);
+            return self::isEnabled();
         }
 
         private static function getSwitchValue(string $key): bool

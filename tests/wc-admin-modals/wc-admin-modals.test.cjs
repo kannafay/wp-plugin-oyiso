@@ -2297,3 +2297,31 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
     assert.match(popup.querySelector('[data-split-item="501"]').textContent, /非可变产品，已跳过/);
     assert.match(popup.textContent, /全部完成/);
 });
+
+test('ImageMatch bridge hides duplicate top button when variation inline is active while keeping toolbar entry callable', async t => {
+    const env = createEnv(
+        t,
+        `<input id="post_ID" value="88" />` +
+        `<div id="product_images_container"><ul class="product_images"><li class="image" data-attachment_id="701"></li></ul></div>` +
+        `<div id="variable_product_options">` +
+        `<div class="toolbar-top"><button type="button" class="button add_variation_manually">添加</button></div>` +
+        `<div class="woocommerce_variation"><input class="variable_post_id" value="201" /><input class="upload_image_id" value="0" /></div></div>`,
+        window => {
+            window.oyisoVariationImageMatch = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                nonce: 'vim-nonce',
+                preview_action: 'vim_preview',
+                apply_action: 'vim_apply',
+                hideStandaloneButton: true,
+            };
+            window.eval(imageMatchBridge);
+        }
+    );
+
+    await flush();
+    assert.equal(env.window.document.querySelector('.oyiso-vim-launch'), null, 'standalone top button stays hidden when variation inline toolbar is active');
+    assert.equal(typeof env.window.oyisoOpenVariationImageMatch, 'function', 'toolbar bridge API remains exposed');
+    assert.equal(env.window.oyisoOpenVariationImageMatch(), true);
+    await flush();
+    assert.ok(env.window.document.querySelector('#oyiso-vim-modal'), 'opening via inline toolbar bridge still renders ImageMatchModal');
+});

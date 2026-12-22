@@ -35,7 +35,6 @@ const QUICK_OP_KEYS = [
     'oyiso_wc_quick_attributes_enabled',
     'oyiso_wc_variation_inline_enabled',
     'oyiso_wc_variation_image_match_enabled',
-    'oyiso_wc_variation_sku_batch_enabled',
     'oyiso_wc_variation_inline_unlimited_pagination',
 ];
 
@@ -74,7 +73,7 @@ function buildCatalog() {
                 {
                     key: 'wc_variation_ops',
                     title: '变体快捷运维',
-                    desc: '快速属性、行内编辑、封面匹配、批量工具与不分页加载',
+                    desc: '快速属性、行内编辑（含 SKU 批量工具）、封面匹配与不分页加载',
                     icon: Layers,
                     read: cur => {
                         const map = cur.oyiso_wc_variation_quick_ops || {};

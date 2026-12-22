@@ -213,16 +213,12 @@ final class Oyiso_Admin_Settings
         }
 
         $quick_ops = (array) ($values['oyiso_wc_variation_quick_ops'] ?? []);
-        $inline_enabled = !empty($quick_ops['oyiso_wc_variation_inline_enabled']);
         $variant_count = (int) !empty($quick_ops['oyiso_wc_quick_attributes_enabled'])
-            + (int) $inline_enabled
-            + ($inline_enabled ? (
-                (int) !empty($quick_ops['oyiso_wc_variation_image_match_enabled'])
-                + (int) !empty($quick_ops['oyiso_wc_variation_sku_batch_enabled'])
-                + (int) !empty($quick_ops['oyiso_wc_variation_inline_unlimited_pagination'])
-            ) : 0);
+            + (int) !empty($quick_ops['oyiso_wc_variation_inline_enabled'])
+            + (int) !empty($quick_ops['oyiso_wc_variation_image_match_enabled'])
+            + (int) !empty($quick_ops['oyiso_wc_variation_inline_unlimited_pagination']);
         $product_count = $variant_count + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
-        $setBadge('plugin-extensions/woocommerce-product-table', $product_count > 0 ? $product_count . '/7 已启用' : '未启用', $product_count > 0 ? 'success' : 'neutral');
+        $setBadge('plugin-extensions/woocommerce-product-table', $product_count > 0 ? $product_count . '/6 已启用' : '未启用', $product_count > 0 ? 'success' : 'neutral');
 
         // 编辑器与评论
         $postEditorMode = class_exists('Oyiso_Post_Editor')
@@ -2720,7 +2716,6 @@ final class Oyiso_Admin_Settings
                     'oyiso_wc_quick_attributes_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_quick_attributes_enabled'] ?? false),
                     'oyiso_wc_variation_inline_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_inline_enabled'] ?? false),
                     'oyiso_wc_variation_image_match_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_image_match_enabled'] ?? false),
-                    'oyiso_wc_variation_sku_batch_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_sku_batch_enabled'] ?? false),
                     'oyiso_wc_variation_inline_unlimited_pagination' => self::isTruthyFlag($quickOps['oyiso_wc_variation_inline_unlimited_pagination'] ?? false),
                 ],
                 'opt-checkout-input-protection' => self::isTruthyFlag($values['opt-checkout-input-protection'] ?? false),

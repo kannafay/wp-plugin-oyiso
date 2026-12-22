@@ -23,6 +23,10 @@
         }
 
         function mountButton() {
+            if (config.hideStandaloneButton) {
+                $('#variable_product_options .oyiso-vim-launch').remove();
+                return;
+            }
             const $anchor = $('#variable_product_options .toolbar-top .add_variation_manually');
             if ($anchor.length && !$('#variable_product_options .oyiso-vim-launch').length) {
                 $('<button type="button" class="button oyiso-vim-launch">匹配变体封面</button>').insertAfter($anchor);
