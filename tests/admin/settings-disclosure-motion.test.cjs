@@ -5363,15 +5363,15 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                 button_title: '添加 Telegram 渠道',
                 accordion_title_prefix: 'Telegram 群组',
                 value: [
-                    { id: 'tg_beta0000002', enabled: true, name: 'TG 主群', bot_token: '', chat_ids: '7997698960', __has_secret_bot_token: true, __masked_bot_token: '••••3456' },
+                    { id: 'tg_beta0000002', enabled: true, name: 'TG 主群', bot_token: '', chat_id: '7997698960', __has_secret_bot_token: true, __masked_bot_token: '••••3456' },
                 ],
                 default: [],
                 fields: [
                     { id: 'id', type: 'hidden', default: '', default_id_prefix: 'tg' },
                     { id: 'enabled', type: 'switcher', title: '启用', default: true },
-                    { id: 'name', type: 'text', title: '名称', default: '' },
+                    { id: 'name', type: 'text', title: '名称', default: 'Telegram 群组' },
                     { id: 'bot_token', type: 'text', title: 'Bot Token', class: 'oyiso-secret-field', attributes: { type: 'password' } },
-                    { id: 'chat_ids', type: 'textarea', title: '接收者 Chat ID', default: '' },
+                    { id: 'chat_id', type: 'text', title: 'Chat ID', default: '' },
                 ],
             },
             {

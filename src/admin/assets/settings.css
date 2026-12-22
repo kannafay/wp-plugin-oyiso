@@ -3623,7 +3623,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     padding-block-start: 4px;
 }
 
-:is(.oyiso-dependent-disclosure-panel, .oyiso-setting-group-body, .oyiso-settings-nested-panel, .oyiso-setting-children) {
+:is(.oyiso-dependent-disclosure-panel, .oyiso-setting-group-body, .oyiso-settings-nested-panel, .oyiso-setting-children, [data-setting-id="oyiso_notify_channels"] > .oyiso-setting-body) {
     --oyiso-field-width: 100%;
 }
 

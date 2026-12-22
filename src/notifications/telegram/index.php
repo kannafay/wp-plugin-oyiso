@@ -14,7 +14,17 @@ if (!function_exists('oyiso_summarize_tg_test_results')) {
         }));
         $failureCount = $totalCount - $successCount;
 
-        if ($totalCount > 0 && $successCount === $totalCount) {
+        if ($totalCount === 1) {
+            $first = $results[0] ?? [];
+            if ($successCount === 1) {
+                $status = 'success';
+                $message = '测试消息已发送。';
+            } else {
+                $status = 'failed';
+                $detail = is_scalar($first['message'] ?? null) ? trim((string) $first['message']) : '';
+                $message = $detail !== '' ? '发送失败：' . $detail : '测试消息发送失败。';
+            }
+        } elseif ($totalCount > 0 && $successCount === $totalCount) {
             $status = 'success';
             $message = sprintf('测试成功：%1$d/%2$d 个接收者发送成功', $successCount, $totalCount);
         } elseif ($successCount > 0) {
@@ -251,13 +261,15 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
         }
     }
 
-    if ($token === '' && !array_key_exists('token', $_POST)) {
+    if ($token === '') {
         $token = function_exists('oyiso_get_default_event_telegram_bot_token')
             ? oyiso_get_default_event_telegram_bot_token($options)
             : trim((string) ($options['bot_token'] ?? ''));
     }
 
-    if (array_key_exists('chat_ids', $_POST)) {
+    if (array_key_exists('chat_id', $_POST)) {
+        $rawChatIds = is_string($_POST['chat_id']) ? wp_unslash($_POST['chat_id']) : '';
+    } elseif (array_key_exists('chat_ids', $_POST)) {
         $rawChatIds = is_string($_POST['chat_ids']) ? wp_unslash($_POST['chat_ids']) : '';
     } else {
         $savedChannels = function_exists('oyiso_get_enabled_event_telegram_channels')
@@ -277,7 +289,7 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
 
     if (empty($chatIds)) {
         wp_send_json_error([
-            'message' => '请先填写至少一个 Chat ID。',
+            'message' => '请先填写 Chat ID。',
         ], 400);
     }
 

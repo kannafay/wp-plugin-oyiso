@@ -71,11 +71,32 @@ if (!function_exists('oyiso_sanitize_notify_chat_ids_multiline')) {
     }
 }
 
+if (!function_exists('oyiso_sanitize_single_notify_chat_id')) {
+    function oyiso_sanitize_single_notify_chat_id(mixed $value): string
+    {
+        if (!is_scalar($value)) {
+            return '';
+        }
+        $lines = preg_split('/\r\n|\r|\n/', (string) $value);
+        if (!is_array($lines)) {
+            return '';
+        }
+        foreach ($lines as $line) {
+            $id = trim((string) $line);
+            $id = (string) preg_replace('/[^A-Za-z0-9_@-]+/', '', $id);
+            if ($id !== '') {
+                return $id;
+            }
+        }
+        return '';
+    }
+}
+
 if (!function_exists('oyiso_sanitize_unified_notify_channels')) {
     /**
      * @return array{
      *     wecom_webhooks: list<array{id: string, name: string, enabled: bool, wecom_webhook_key: string}>,
-     *     telegram_channels: list<array{id: string, name: string, enabled: bool, bot_token: string, chat_ids: string}>
+     *     telegram_channels: list<array{id: string, name: string, enabled: bool, bot_token: string, chat_id: string}>
      * }
      */
     function oyiso_sanitize_unified_notify_channels(mixed $value): array
@@ -140,13 +161,13 @@ if (!function_exists('oyiso_sanitize_unified_notify_channels')) {
                         ? (string) preg_replace('/[^A-Za-z0-9:_-]+/', '', trim((string) $channel['bot_token']))
                         : '');
 
-                $rawChats = array_key_exists('chat_ids', $channel) ? $channel['chat_ids'] : ($channel['chat_id'] ?? '');
+                $rawChat = array_key_exists('chat_id', $channel) ? $channel['chat_id'] : ($channel['chat_ids'] ?? '');
                 $tgRows[] = [
                     'id'        => $allocateId($channel['id'] ?? '', 'tg'),
                     'name'      => $name,
                     'enabled'   => !empty($channel['enabled']),
                     'bot_token' => $token,
-                    'chat_ids'  => oyiso_sanitize_notify_chat_ids_multiline($rawChats),
+                    'chat_id'   => oyiso_sanitize_single_notify_chat_id($rawChat),
                 ];
             }
         }
@@ -167,7 +188,7 @@ if (!function_exists('oyiso_resolve_unified_notify_config')) {
      * @return array{
      *     channels: array{
      *         wecom_webhooks: list<array{id: string, name: string, enabled: bool, wecom_webhook_key: string}>,
-     *         telegram_channels: list<array{id: string, name: string, enabled: bool, bot_token: string, chat_ids: string}>
+     *         telegram_channels: list<array{id: string, name: string, enabled: bool, bot_token: string, chat_id: string}>
      *     },
      *     event_selected: list<string>,
      *     screenshot_selected: list<string>,
@@ -275,45 +296,48 @@ if (!function_exists('oyiso_resolve_unified_notify_config')) {
                 ? oyiso_sanitize_telegram_bot_token($token)
                 : (string) preg_replace('/[^A-Za-z0-9:_-]+/', '', trim($token));
             $cleanChats = oyiso_sanitize_notify_chat_ids_multiline($chatIdsRaw);
-            $cleanName = trim(sanitize_text_field($name));
-            $cleanName = $cleanName !== '' ? $cleanName : 'Telegram 群组';
+            $chatList = $cleanChats !== '' ? explode("\n", $cleanChats) : [''];
+            $baseName = trim(sanitize_text_field($name));
+            $baseName = $baseName !== '' ? $baseName : 'Telegram 群组';
+            $isSplit = count($chatList) > 1;
 
-            $sortedChats = $cleanChats !== '' ? explode("\n", $cleanChats) : [];
-            sort($sortedChats);
-            $sig = ($cleanToken !== '' && $sortedChats !== [])
-                ? $cleanToken . '|' . implode(',', $sortedChats)
-                : '';
+            foreach ($chatList as $idx => $singleChat) {
+                $rowName = $isSplit ? ($baseName . ' ' . ($idx + 1)) : $baseName;
+                $sig = ($cleanToken !== '' && $singleChat !== '')
+                    ? $cleanToken . '|' . $singleChat
+                    : '';
 
-            if ($sig !== '' && isset($tgSigToId[$sig])) {
-                $id = $tgSigToId[$sig];
-                foreach ($tgRows as $idx => $row) {
-                    if ($row['id'] === $id) {
-                        if ($enabled) {
-                            $tgRows[$idx]['enabled'] = true;
+                if ($sig !== '' && isset($tgSigToId[$sig])) {
+                    $id = $tgSigToId[$sig];
+                    foreach ($tgRows as $rowIdx => $row) {
+                        if ($row['id'] === $id) {
+                            if ($enabled) {
+                                $tgRows[$rowIdx]['enabled'] = true;
+                            }
+                            break;
                         }
-                        break;
                     }
+                } else {
+                    $seed = $sig !== '' ? 'sig:' . $sig : 'row:' . $scope . ':' . $rowName . ':' . count($tgRows);
+                    $id = $deterministicId('tg', $seed);
+                    if ($sig !== '') {
+                        $tgSigToId[$sig] = $id;
+                    }
+                    $tgRows[] = [
+                        'id'        => $id,
+                        'name'      => $rowName,
+                        'enabled'   => $enabled,
+                        'bot_token' => $cleanToken,
+                        'chat_id'   => $singleChat,
+                    ];
                 }
-            } else {
-                $seed = $sig !== '' ? 'sig:' . $sig : 'row:' . $scope . ':' . $cleanName . ':' . count($tgRows);
-                $id = $deterministicId('tg', $seed);
-                if ($sig !== '') {
-                    $tgSigToId[$sig] = $id;
-                }
-                $tgRows[] = [
-                    'id'        => $id,
-                    'name'      => $cleanName,
-                    'enabled'   => $enabled,
-                    'bot_token' => $cleanToken,
-                    'chat_ids'  => $cleanChats,
-                ];
-            }
 
-            if ($enabled) {
-                if ($scope === 'event') {
-                    $eventSelected[$id] = $id;
-                } elseif ($scope === 'screenshot') {
-                    $screenshotSelected[$id] = $id;
+                if ($enabled) {
+                    if ($scope === 'event') {
+                        $eventSelected[$id] = $id;
+                    } elseif ($scope === 'screenshot') {
+                        $screenshotSelected[$id] = $id;
+                    }
                 }
             }
         };
@@ -467,22 +491,32 @@ if (!function_exists('oyiso_get_active_telegram_channels_for_scope')) {
             return [];
         }
         $selectedSet = array_flip($selectedIds);
+        $fallbackToken = '';
+        foreach ($resolved['channels']['telegram_channels'] as $row) {
+            $candidate = trim((string) ($row['bot_token'] ?? ''));
+            if ($candidate !== '') {
+                $fallbackToken = $candidate;
+                break;
+            }
+        }
         $channels = [];
         foreach ($resolved['channels']['telegram_channels'] as $row) {
             if (empty($row['enabled']) || !isset($selectedSet[$row['id']])) {
                 continue;
             }
             $token = trim((string) ($row['bot_token'] ?? ''));
-            $chatText = oyiso_sanitize_notify_chat_ids_multiline($row['chat_ids'] ?? '');
-            $chatIds = $chatText !== '' ? explode("\n", $chatText) : [];
-            if ($token === '' || $chatIds === []) {
+            if ($token === '') {
+                $token = $fallbackToken;
+            }
+            $chatId = oyiso_sanitize_single_notify_chat_id($row['chat_id'] ?? ($row['chat_ids'] ?? ''));
+            if ($token === '' || $chatId === '') {
                 continue;
             }
             $channels[] = [
                 'id'        => $row['id'],
                 'name'      => $row['name'] !== '' ? $row['name'] : 'Telegram 群组',
                 'token'     => $token,
-                'chat_ids'  => $chatIds,
+                'chat_ids'  => [$chatId],
                 'send_mode' => $resolved['tg_send_mode'],
             ];
         }
@@ -652,7 +686,7 @@ if (!function_exists('oyiso_notify_channels_get_fields')) {
                                 'min'                    => 0,
                                 'max'                    => 20,
                                 'default'                => 'oyiso_get_unified_telegram_group_default',
-                                'desc'                   => '每个渠道对应一个 Telegram 机器人与接收会话列表，下方事件通知与订单截图转发均可直接勾选复用。',
+                                'desc'                   => '每个渠道对应一个 Telegram 群组、频道或个人会话，下方事件通知与订单截图转发均可直接勾选复用。',
                                 'fields'                 => [
                                     [
                                         'id'                => 'id',
@@ -676,24 +710,25 @@ if (!function_exists('oyiso_notify_channels_get_fields')) {
                                         'desc'       => '用于区分不同的接收群组或会话。',
                                     ],
                                     [
-                                        'id'         => 'bot_token',
-                                        'type'       => 'text',
-                                        'title'      => 'Bot Token',
-                                        'class'      => 'oyiso-secret-field',
-                                        'attributes' => [
+                                        'id'          => 'bot_token',
+                                        'type'        => 'text',
+                                        'title'       => 'Bot Token',
+                                        'placeholder' => '留空则默认复用首条已填的 Bot Token',
+                                        'class'       => 'oyiso-secret-field',
+                                        'attributes'  => [
                                             'type'         => 'password',
                                             'autocomplete' => 'new-password',
                                             'spellcheck'   => 'false',
                                         ],
-                                        'desc'       => '填写从 BotFather 获取的 Telegram Bot Token。',
+                                        'desc'        => '填写从 BotFather 获取的 Bot Token；同机器人添加多个群组时可留空复用首条。',
                                     ],
                                     [
-                                        'id'           => 'chat_ids',
-                                        'type'         => 'textarea',
-                                        'title'        => '接收者 Chat ID',
-                                        'placeholder'  => "例如 -1001234567890 或 @channel\n每行填写一个",
+                                        'id'           => 'chat_id',
+                                        'type'         => 'text',
+                                        'title'        => 'Chat ID',
+                                        'placeholder'  => '例如 -1001234567890 或 @channel',
                                         'after_widget' => 'telegram-notify-channel-test',
-                                        'desc'         => '每行填写一个接收者 Chat ID（支持数字 ID 或 @频道名）。',
+                                        'desc'         => '接收通知的群组、频道或个人 Chat ID。',
                                     ],
                                 ],
                             ],

@@ -81,7 +81,8 @@ try {
     $defaultRows = oyiso_get_event_notify_telegram_group_default();
     $check(count($defaultRows) === 1 && $defaultRows[0]['enabled'] === true && $defaultRows[0]['bot_token'] === $legacyToken, 'Legacy bot_token + tg_chatids pre-populate default Telegram channel row.');
     $legacyActiveTg = oyiso_get_enabled_event_telegram_channels();
-    $check(count($legacyActiveTg) === 1 && $legacyActiveTg[0]['chat_ids'] === ['7997698960', '-1001234567890'], 'Runtime event channels fall back to legacy Telegram settings before re-save.');
+    $legacyFlatChats = array_merge(...array_column($legacyActiveTg, 'chat_ids'));
+    $check(count($legacyActiveTg) === 2 && $legacyFlatChats === ['7997698960', '-1001234567890'], 'Runtime event channels split legacy multiline tg_chatids into individual single-Chat-ID targets before re-save.');
     $check(oyiso_get_default_event_telegram_bot_token() === $legacyToken, 'Screenshot fallback resolves legacy token before re-save.');
 
     $migratedRef = Oyiso_Secrets::slotIdFor('woo_notify_channels.telegram_channels.bot_token', $legacyToken);
@@ -315,7 +316,7 @@ try {
         'oyiso_notify_channels' => [
             'wecom_webhooks' => [],
             'telegram_channels' => [
-                ['id' => 'tg_legacy_single', 'name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', 'chat_ids' => '7997698960'],
+                ['id' => 'tg_legacy_single', 'name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', 'chat_id' => '7997698960'],
             ],
         ],
     ], get_option('oyiso', []), true);
@@ -448,14 +449,14 @@ try {
         'Renderer loopback signature must be domain-separated from event notifier signature.'
     );
 
-    // 16. Unified Telegram channel supports multiline Chat IDs & screenshot module uses picker + send_mode
+    // 16. Unified Telegram channel uses single Chat ID & screenshot module uses picker + send_mode
     $unifiedFields = oyiso_notify_channels_get_fields();
     $tgUnifiedChatField = $unifiedFields[0]['tabs'][1]['fields'][0]['fields'][4] ?? [];
     $check(
-        ($tgUnifiedChatField['id'] ?? '') === 'chat_ids'
-        && ($tgUnifiedChatField['type'] ?? '') === 'textarea'
-        && ($tgUnifiedChatField['title'] ?? '') === '接收者 Chat ID',
-        'Unified Telegram Chat ID field must be a multiline textarea titled 接收者 Chat ID.'
+        ($tgUnifiedChatField['id'] ?? '') === 'chat_id'
+        && ($tgUnifiedChatField['type'] ?? '') === 'text'
+        && ($tgUnifiedChatField['title'] ?? '') === 'Chat ID',
+        'Unified Telegram Chat ID field must be a single-line text input titled Chat ID.'
     );
     $imgFields = oyiso_order_email_html_get_fields();
     $imgPickerField = $imgFields[1]['fields'][2] ?? [];
@@ -488,10 +489,10 @@ try {
         count($expandedTgImg) === 3
         && array_column($expandedTgImg, 'chat_id') === ['7997698960', '-1001234567890', '@my_channel']
         && count(array_unique(array_column($expandedTgImg, 'channel_id'))) === 3,
-        'Multiline screenshot Telegram Chat IDs expand into distinct concurrent delivery targets.'
+        'Legacy multiline screenshot Telegram Chat IDs split into 3 distinct single-Chat-ID channels.'
     );
 
-    // 17. Plan A unified channel library: deduplicating 2.0.0 migration, module isolation, delta save materialization, & single-module reset
+    // 17. Plan A unified channel library: single-Chat-ID splitting, deduplicating 2.0.0 migration, Bot Token fallback, module isolation, delta save & reset
     $sharedWcKey = 'wk_shared_both_modules_001';
     $eventOnlyWcKey = 'wk_event_only_002';
     $imgOnlyWcKey = 'wk_screenshot_only_003';
@@ -514,23 +515,29 @@ try {
                 ['name' => '仅截图群', 'enabled' => true, 'wecom_webhook_key' => $imgOnlyWcKey],
             ],
             'telegram_channels' => [
-                ['name' => '公共TG(截图)', 'enabled' => true, 'bot_token' => '', 'chat_id' => "-100555\n7997698960", 'send_mode' => 'document'],
+                ['name' => '仅截图复用的TG', 'enabled' => true, 'bot_token' => '', 'chat_id' => '-100555', 'send_mode' => 'document'],
             ],
         ],
     ]);
     $resolved = oyiso_resolve_unified_notify_config();
     $check($resolved['is_migrated'] === false, 'Unmigrated 2.0.0 options must flag is_migrated=false.');
     $check(count($resolved['channels']['wecom_webhooks']) === 3, 'Identical WeCom webhook key across event & screenshot must deduplicate into 3 total rows.');
-    $check(count($resolved['channels']['telegram_channels']) === 1, 'Identical Telegram token (including empty fallback token) + identical Chat ID set must deduplicate into 1 row.');
+    $check(count($resolved['channels']['telegram_channels']) === 2, 'Multiline event TG splits into 2 single-Chat-ID channels and deduplicates shared -100555 with screenshot.');
     $check($resolved['tg_send_mode'] === 'document', 'Screenshot Telegram send_mode migrates to top-level tg_send_mode.');
     $sharedWcId = $resolved['channels']['wecom_webhooks'][0]['id'];
     $eventOnlyWcId = $resolved['channels']['wecom_webhooks'][1]['id'];
     $imgOnlyWcId = $resolved['channels']['wecom_webhooks'][2]['id'];
-    $sharedTgId = $resolved['channels']['telegram_channels'][0]['id'];
+    $tgEventOnlyId = $resolved['channels']['telegram_channels'][0]['id'];
+    $tgSharedId = $resolved['channels']['telegram_channels'][1]['id'];
     $check(
-        $resolved['event_selected'] === [$sharedWcId, $eventOnlyWcId, $sharedTgId]
-        && $resolved['screenshot_selected'] === [$sharedWcId, $imgOnlyWcId, $sharedTgId],
-        'Deduplicated migration binds shared channels to both modules and exclusive channels strictly to their source module.'
+        $resolved['channels']['telegram_channels'][0]['chat_id'] === '7997698960'
+        && $resolved['channels']['telegram_channels'][1]['chat_id'] === '-100555',
+        'Split Telegram channels store individual single Chat IDs.'
+    );
+    $check(
+        $resolved['event_selected'] === [$sharedWcId, $eventOnlyWcId, $tgEventOnlyId, $tgSharedId]
+        && $resolved['screenshot_selected'] === [$sharedWcId, $imgOnlyWcId, $tgSharedId],
+        'Split + deduplicated migration binds shared -100555 to both modules and 7997698960 only to events.'
     );
     $check(
         oyiso_get_enabled_event_wecom_webhook_keys() === [$sharedWcKey, $eventOnlyWcKey]
@@ -554,8 +561,20 @@ try {
         oyiso_get_enabled_event_wecom_webhook_keys() === [$eventOnlyWcKey]
         && oyiso_get_enabled_event_telegram_channels() === []
         && oyiso_get_enabled_wecom_webhook_keys() === [$sharedWcKey, $imgOnlyWcKey]
-        && count(oyiso_get_enabled_telegram_screenshot_channels()) === 2,
+        && count(oyiso_get_enabled_telegram_screenshot_channels()) === 1
+        && oyiso_get_enabled_telegram_screenshot_channels()[0]['chat_id'] === '-100555',
         'After delta save, event selection changes cleanly while screenshot channels and secrets remain intact.'
+    );
+
+    // Blank Bot Token on subsequent Telegram channel automatically reuses the first configured Bot Token
+    $afterDelta['oyiso_notify_channels']['telegram_channels'][1]['bot_token'] = '';
+    update_option('oyiso', $afterDelta);
+    $fallbackScreenshotTg = oyiso_get_enabled_telegram_screenshot_channels();
+    $check(
+        count($fallbackScreenshotTg) === 1
+        && $fallbackScreenshotTg[0]['token'] === $sharedTgToken
+        && $fallbackScreenshotTg[0]['chat_id'] === '-100555',
+        'Telegram channel with blank Bot Token reuses first configured Telegram Bot Token seamlessly.'
     );
 
     // Disabling a channel globally in oyiso_notify_channels suppresses delivery for BOTH modules even if selected
@@ -577,7 +596,7 @@ try {
     $check(
         ($afterModReset['woo_notify_selected_channels'] ?? null) === []
         && count($afterModReset['oyiso_notify_channels']['wecom_webhooks'] ?? []) === 3
-        && ($afterModReset['woo_new_order_email_selected_channels'] ?? []) === [$sharedWcId, $imgOnlyWcId, $sharedTgId],
+        && ($afterModReset['woo_new_order_email_selected_channels'] ?? []) === [$sharedWcId, $imgOnlyWcId, $tgSharedId],
         'Resetting 事件通知 clears only event bindings and never wipes shared channels or screenshot bindings.'
     );
 

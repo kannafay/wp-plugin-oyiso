@@ -309,24 +309,49 @@ function TelegramNotifyChannelTestWidget({ scope }) {
         const labels = config.labels || {};
         if (!config.ajaxUrl || !config.nonce || busy) return;
         const item = wrapRef.current?.closest('.oyiso-setting-group-item');
+        const groupHost = wrapRef.current?.closest('[data-setting-group="telegram_channels"]');
         const tokenInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[bot_token]')}"]`))
             || item?.querySelector('input[name$="[bot_token]"]');
         const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_bot_token]')}"]`))
             || item?.querySelector('input[name$="[__secret_ref_bot_token]"]');
-        const chatIdsInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_ids]')}"]`))
-            || item?.querySelector('textarea[name$="[chat_ids]"]');
+        const chatInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_id]')}"]`))
+            || (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_ids]')}"]`))
+            || item?.querySelector('input[name$="[chat_id]"], textarea[name$="[chat_ids]"]');
 
-        const token = String(tokenInput?.value || '').trim();
-        const secretRef = String(refInput?.value || '').trim();
-        const hasSaved = tokenInput?.dataset?.hasSecret === '1' && secretRef !== '';
-        const chatIds = String(chatIdsInput?.value || '').trim();
+        let token = String(tokenInput?.value || '').trim();
+        let secretRef = String(refInput?.value || '').trim();
+        let hasSaved = tokenInput?.dataset?.hasSecret === '1' && secretRef !== '';
+
+        // Fall back to first Telegram channel's Bot Token (typed or saved) when current card leaves it blank.
+        if (!token && !hasSaved && groupHost) {
+            const siblingItems = [...groupHost.querySelectorAll('.oyiso-setting-group-item')];
+            for (const sib of siblingItems) {
+                const sibTokenEl = sib.querySelector('input[name$="[bot_token]"]');
+                const sibRefEl = sib.querySelector('input[name$="[__secret_ref_bot_token]"]');
+                const sibToken = String(sibTokenEl?.value || '').trim();
+                const sibRef = String(sibRefEl?.value || '').trim();
+                const sibSaved = sibTokenEl?.dataset?.hasSecret === '1' && sibRef !== '';
+                if (sibToken) {
+                    token = sibToken;
+                    secretRef = '';
+                    break;
+                }
+                if (sibSaved) {
+                    secretRef = sibRef;
+                    hasSaved = true;
+                    break;
+                }
+            }
+        }
+
+        const chatId = String(chatInput?.value || '').trim();
 
         if (!token && !hasSaved) {
             notify('请先填写 Bot Token。', 'error');
             return;
         }
-        if (!chatIds) {
-            notify('请先填写至少一个 Chat ID。', 'error');
+        if (!chatId) {
+            notify('请先填写 Chat ID。', 'error');
             return;
         }
 
@@ -338,14 +363,14 @@ function TelegramNotifyChannelTestWidget({ scope }) {
                 nonce: config.nonce,
                 token,
                 secret_ref: token ? '' : secretRef,
-                chat_ids: chatIds,
+                chat_id: chatId,
             });
             if (ok && json?.success && json?.data) {
                 const status = json.data.status || 'failed';
                 const message = json.data.message || labels.error || '发送失败';
                 const details = Array.isArray(json.data.results) ? json.data.results : [];
                 notify(message, status === 'success' ? 'success' : status === 'partial' ? 'warning' : 'error');
-                setResult(details.length > 1 || status !== 'success' ? { status, message, results: details } : null);
+                setResult(details.length > 1 ? { status, message, results: details } : null);
                 return;
             }
             notify(responseMessage(json, labels.error || '发送失败'), 'error');
