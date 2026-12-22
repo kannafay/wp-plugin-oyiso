@@ -23,6 +23,7 @@ import {
     Globe,
     Link2,
     List,
+    LoaderCircle,
     Lock,
     MessageSquare,
     Minus,
@@ -1339,15 +1340,28 @@ function groupDependentFields(fields, scope) {
 
 const SECRET_CLEAR_SENTINEL = '__oyiso_secret_clear__';
 
-function SecretInput({ field, props }) {
+function secretFieldPathFromName(name) {
+    if (typeof name !== 'string' || !name.startsWith('oyiso[')) return '';
+    return [...name.matchAll(/\[([^\]]+)\]/g)]
+        .map(match => match[1])
+        .filter(part => part !== '' && !/^\d+$/.test(part))
+        .join('.');
+}
+
+function SecretInput({ field, props, config, onNotify, revertEpoch = 0 }) {
     const [visible, setVisible] = useState(false);
     const [clearing, setClearing] = useState(false);
+    const [revealing, setRevealing] = useState(false);
+    const [revealedSecret, setRevealedSecret] = useState(null);
     const inputRef = useRef(null);
     const savedDraftRef = useRef('');
+    const pendingEditNotifyRef = useRef(false);
+    const mountedRef = useRef(true);
     const hasSecret = Boolean(field.has_secret);
     const maskedHint = typeof field.masked_hint === 'string' ? field.masked_hint : '';
     const secretRef = typeof field.secret_ref === 'string' ? field.secret_ref : '';
-    const label = visible ? '隐藏密钥' : '显示密钥';
+    const showingRevealed = Boolean(visible && hasSecret && !clearing && revealedSecret !== null);
+    const label = revealing ? '读取密钥中…' : (visible ? '隐藏密钥' : '显示密钥');
     const placeholder = clearing
         ? '保存后将清空已保存的密钥'
         : hasSecret
@@ -1358,7 +1372,41 @@ function SecretInput({ field, props }) {
         ? props.name.replace(/\[([^\]]+)\]$/, '[__secret_ref_$1]')
         : '';
 
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (revertEpoch === 0) return;
+        setVisible(false);
+        setClearing(false);
+        setRevealing(false);
+        setRevealedSecret(null);
+        savedDraftRef.current = '';
+        if (inputRef.current) {
+            inputRef.current.value = text(field.value);
+        }
+    }, [revertEpoch]);
+
+    useLayoutEffect(() => {
+        if (showingRevealed && inputRef.current) {
+            inputRef.current.value = revealedSecret;
+        }
+        if (pendingEditNotifyRef.current && !showingRevealed && inputRef.current) {
+            pendingEditNotifyRef.current = false;
+            notifyChange(inputRef.current);
+        }
+    }, [showingRevealed, revealedSecret]);
+
     function toggleClear() {
+        if (showingRevealed && inputRef.current) {
+            inputRef.current.value = '';
+        }
+        setRevealedSecret(null);
+        setVisible(false);
         setClearing(prev => {
             const next = !prev;
             window.requestAnimationFrame(() => {
@@ -1377,10 +1425,75 @@ function SecretInput({ field, props }) {
         });
     }
 
+    async function toggleVisible() {
+        if (clearing || revealing) return;
+        if (visible) {
+            if (revealedSecret !== null && inputRef.current) {
+                inputRef.current.value = '';
+            }
+            setRevealedSecret(null);
+            setVisible(false);
+            return;
+        }
+
+        const currentValue = String(inputRef.current?.value || '');
+        if (!hasSecret || currentValue !== '' || !config?.endpoint) {
+            setVisible(true);
+            return;
+        }
+
+        const fieldPath = secretFieldPathFromName(props.name);
+        if (!fieldPath) {
+            setVisible(true);
+            return;
+        }
+
+        setRevealing(true);
+        try {
+            const body = new URLSearchParams({
+                action: config.revealSecretAction || 'oyiso_reveal_secret',
+                nonce: config.nonce || '',
+                field_path: fieldPath,
+                secret_ref: secretRef,
+            });
+            const response = await fetch(config.endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                body,
+            });
+            let json = null;
+            try { json = await response.json(); } catch { /* Non-JSON response */ }
+            if (!mountedRef.current) return;
+            if (response.ok && json?.success && typeof json.data?.value === 'string') {
+                setRevealedSecret(json.data.value);
+                setVisible(true);
+                return;
+            }
+            onNotify?.(json?.data?.error || '无法读取已保存的密钥，请刷新页面后重试。', 'error');
+        } catch {
+            if (mountedRef.current) {
+                onNotify?.('无法读取已保存的密钥，请检查网络后重试。', 'error');
+            }
+        } finally {
+            if (mountedRef.current) {
+                setRevealing(false);
+            }
+        }
+    }
+
+    function handleRevealedEdit() {
+        if (!showingRevealed) return;
+        pendingEditNotifyRef.current = true;
+        setRevealedSecret(null);
+    }
+
     return (
         <span className={'oyiso-secret-input' + (hasSecret ? ' has-secret' : '') + (clearing ? ' is-clearing' : '')}>
             {clearing ? (
                 <input type="hidden" name={props.name} value={SECRET_CLEAR_SENTINEL} />
+            ) : showingRevealed ? (
+                <input type="hidden" name={props.name} value="" data-has-secret="1" />
             ) : null}
             {!clearing && refName ? (
                 <input type="hidden" name={refName} value={secretRef} data-oyiso-secret-ref={field.id || ''} />
@@ -1388,12 +1501,13 @@ function SecretInput({ field, props }) {
             <Input
                 {...props}
                 ref={inputRef}
-                name={clearing ? undefined : props.name}
+                name={clearing || showingRevealed ? undefined : props.name}
                 disabled={Boolean(props.disabled || clearing)}
                 type={visible ? 'text' : 'password'}
                 defaultValue={text(field.value)}
                 placeholder={placeholder}
                 data-has-secret={hasSecret && !clearing ? '1' : undefined}
+                onInput={handleRevealedEdit}
             />
             {hasSecret ? (
                 <SettingsTooltip content={clearing ? '撤销清空' : '清空已保存密钥'}>
@@ -1416,12 +1530,14 @@ function SecretInput({ field, props }) {
                     className="oyiso-secret-toggle"
                     aria-label={label}
                     aria-pressed={visible}
-                    disabled={clearing}
-                    onClick={() => setVisible(v => !v)}
+                    disabled={clearing || revealing}
+                    onClick={toggleVisible}
                 >
-                    {visible
-                        ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
-                        : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
+                    {revealing
+                        ? <LoaderCircle size={15} className="oyiso-settings-spinner" aria-hidden="true" />
+                        : visible
+                            ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
+                            : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
                 </button>
             </SettingsTooltip>
         </span>
@@ -1927,7 +2043,7 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (field.type === 'number') {
         control = <NumericField field={field} props={props} />;
     } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
-        control = <SecretInput field={field} props={props} />;
+        control = <SecretInput field={field} props={props} config={config} onNotify={onNotify} revertEpoch={revertEpoch} />;
     } else {
         const highlightTokens = resolveFieldTokens(field);
         control = highlightTokens.length ? (

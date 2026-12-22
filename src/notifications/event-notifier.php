@@ -366,14 +366,19 @@ if (!class_exists('Oyiso_Event_Notifier', false)) {
                 'context'  => $context,
             ];
 
-            // Prefer WooCommerce Action Scheduler so outbound HTTP never stalls checkout workers.
+            // On PHP-FPM (`fastcgi_finish_request`), deliver right after flushing the HTTP response so
+            // frontend orders/cart events notify immediately without waiting on WP-Cron or admin loopback.
+            // Otherwise use WooCommerce Action Scheduler when initialized and WP-Cron is active.
+            $preferActionScheduler = !function_exists('fastcgi_finish_request')
+                && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON);
             if (
                 function_exists('as_enqueue_async_action')
-                && apply_filters('oyiso_event_notify_use_action_scheduler', apply_filters('oyiso_tg_use_action_scheduler', true))
+                && did_action('action_scheduler_init') > 0
+                && apply_filters('oyiso_event_notify_use_action_scheduler', apply_filters('oyiso_tg_use_action_scheduler', $preferActionScheduler))
                 && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON && PHP_SAPI === 'cli')
             ) {
                 $jobId = bin2hex(random_bytes(12));
-                if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $payload, 30 * MINUTE_IN_SECONDS)) {
+                if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $payload, 2 * HOUR_IN_SECONDS)) {
                     $actionId = as_enqueue_async_action(self::ASYNC_HOOK, [$jobId], 'oyiso');
                     if ($actionId > 0) {
                         return true;

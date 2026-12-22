@@ -97,4 +97,8 @@ function oyiso_wc_checkout_form_get_fields(): array
     ];
 }
 
-oyiso_wc_checkout_form_migrate_settings();
+if (function_exists('did_action') && did_action('admin_init') > 0) {
+    oyiso_wc_checkout_form_migrate_settings();
+} elseif (function_exists('add_action')) {
+    add_action('admin_init', 'oyiso_wc_checkout_form_migrate_settings', 5);
+}

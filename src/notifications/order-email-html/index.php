@@ -86,7 +86,7 @@ function oyiso_order_email_html_get_fields(): array
                                     'accordion_title_by'     => ['name'],
                                     'min'                    => 0,
                                     'max'                    => 20,
-                                    'default'                => oyiso_get_wecom_webhook_group_default(),
+                                    'default'                => 'oyiso_get_wecom_webhook_group_default',
                                     'desc'                   => '每个 Webhook Key 对应一个企业微信群，仅已启用的渠道会接收订单截图。',
                                     'fields'                 => [
                                         [

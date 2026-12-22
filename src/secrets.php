@@ -80,6 +80,8 @@ final class Oyiso_Secrets
         add_filter('pre_update_option_oyiso', [self::class, 'filterOptionWrite'], 90, 2);
         add_action('update_option_' . self::VAULT_OPTION, [self::class, 'resetCache'], 10, 0);
         add_action('delete_option_' . self::VAULT_OPTION, [self::class, 'resetCache'], 10, 0);
+        // Clear any early pre-pluggable cache once WordPress finishes loading pluggable.php.
+        add_action('plugins_loaded', [self::class, 'resetCache'], 1, 0);
     }
 
     public static function resetCache(): void
@@ -448,6 +450,43 @@ final class Oyiso_Secrets
     }
 
     /**
+     * Resolves an allowlisted admin-redacted secret by dot-separated path (and opaque `secret_ref`
+     * for repeater group rows) for authenticated on-demand reveal in Settings UI.
+     *
+     * @param array<string, mixed> $existing
+     */
+    public static function resolveSecretByPath(array $existing, string $path, string $secretRef = ''): string
+    {
+        $path = trim($path);
+        if ($path === '') {
+            return '';
+        }
+
+        if (in_array($path, self::CLIENT_REDACTED_TOP_KEYS, true)) {
+            $raw = $existing[$path] ?? '';
+            return is_string($raw) && !self::isReference($raw) ? trim($raw) : '';
+        }
+
+        foreach (self::CLIENT_REDACTED_NESTED_KEYS as [$parent, $child]) {
+            if ($path === $parent . '.' . $child) {
+                $raw = is_array($existing[$parent] ?? null) ? ($existing[$parent][$child] ?? '') : '';
+                return is_string($raw) && !self::isReference($raw) ? trim($raw) : '';
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if ($path === $parent . '.' . $group . '.' . $field) {
+                if ($secretRef === '') {
+                    return '';
+                }
+                return self::resolveGroupSecretRef($existing, $parent, $group, $field, $secretRef);
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Merges submitted settings (from redacted Settings UI or redacted Backup restore) with
      * existing decrypted secrets so blank untouched secret fields preserve stored credentials,
      * explicit clear sentinels wipe them, and untrusted vault refs are rejected.
@@ -521,6 +560,21 @@ final class Oyiso_Secrets
                             $candidate = trim($oldRows[$idx][$field]);
                             if ($candidate !== '' && !self::isReference($candidate)) {
                                 $resolved = $candidate;
+                            }
+                        } elseif ($oldRows === [] && count($incoming[$parent][$group]) === 1) {
+                            // Belt-and-suspenders legacy migration fallback when first save omits `__secret_ref_*`.
+                            if ($parent === 'woo_notify_channels' && $group === 'telegram_channels' && $field === 'bot_token') {
+                                $legacy = is_string($existing['bot_token'] ?? null) ? trim($existing['bot_token']) : '';
+                                if ($legacy !== '' && !self::isReference($legacy)) {
+                                    $resolved = $legacy;
+                                }
+                            } elseif ($parent === 'woo_new_order_email_forward_options' && $group === 'wecom_webhooks' && $field === 'wecom_webhook_key') {
+                                $legacy = is_array($existing[$parent] ?? null) && is_string($existing[$parent]['wecom_webhook_key'] ?? null)
+                                    ? trim($existing[$parent]['wecom_webhook_key'])
+                                    : '';
+                                if ($legacy !== '' && !self::isReference($legacy)) {
+                                    $resolved = $legacy;
+                                }
                             }
                         }
                     }
@@ -604,15 +658,84 @@ final class Oyiso_Secrets
         }
         $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), $slot);
         if (!is_string($plain)) {
+            // Backward-compatible recovery for vault slots sealed before pluggable.php loaded in v2.0.0.
+            $legacyKey = self::legacyEarlyKey();
+            if ($legacyKey !== null) {
+                $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $legacyKey, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), $slot);
+            }
+        }
+        if (!is_string($plain)) {
             return '';
         }
         self::$plainCache[$slot] = $plain;
         return $plain;
     }
 
+    /**
+     * Resolves the exact same auth salt as WordPress `wp_salt('auth')`, including during early
+     * plugin bootstrap before `wp-includes/pluggable.php` is loaded.
+     */
+    private static function resolveAuthSalt(): string
+    {
+        if (function_exists('wp_salt')) {
+            return wp_salt('auth');
+        }
+
+        $duplicated = ['put your unique phrase here' => true];
+        foreach (['AUTH', 'SECURE_AUTH', 'LOGGED_IN', 'NONCE', 'SECRET'] as $first) {
+            foreach (['KEY', 'SALT'] as $second) {
+                $const = "{$first}_{$second}";
+                if (!defined($const)) {
+                    continue;
+                }
+                $val = constant($const);
+                if (is_string($val)) {
+                    $duplicated[$val] = isset($duplicated[$val]);
+                }
+            }
+        }
+
+        $values = ['key' => '', 'salt' => ''];
+        if (defined('SECRET_KEY') && is_string(SECRET_KEY) && SECRET_KEY !== '' && empty($duplicated[SECRET_KEY])) {
+            $values['key'] = SECRET_KEY;
+        }
+        if (defined('SECRET_SALT') && is_string(SECRET_SALT) && SECRET_SALT !== '' && empty($duplicated[SECRET_SALT])) {
+            $values['salt'] = SECRET_SALT;
+        }
+
+        foreach (['key', 'salt'] as $part) {
+            $const = 'AUTH_' . strtoupper($part);
+            if (defined($const) && is_string(constant($const)) && constant($const) !== '' && empty($duplicated[constant($const)])) {
+                $values[$part] = constant($const);
+            } elseif ($values[$part] === '' && function_exists('get_site_option')) {
+                $stored = get_site_option('auth_' . $part);
+                if (is_string($stored) && $stored !== '') {
+                    $values[$part] = $stored;
+                }
+            }
+        }
+
+        $combined = $values['key'] . $values['salt'];
+        if ($combined === '') {
+            $combined = defined('AUTH_KEY') && is_string(AUTH_KEY) && AUTH_KEY !== '' ? AUTH_KEY : 'oyiso-fallback';
+        }
+
+        return function_exists('apply_filters') ? (string) apply_filters('salt', $combined, 'auth') : $combined;
+    }
+
     private static function key(): string
     {
-        $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? (string) AUTH_KEY : 'oyiso-fallback');
-        return hash('sha256', $salt . '|oyiso-plugin-secrets', true);
+        return hash('sha256', self::resolveAuthSalt() . '|oyiso-plugin-secrets', true);
+    }
+
+    /**
+     * Legacy v2.0.0 pre-pluggable key (`AUTH_KEY` only, without `AUTH_SALT`), used strictly as a
+     * decrypt fallback so secrets accidentally sealed during early plugin load recover cleanly.
+     */
+    private static function legacyEarlyKey(): ?string
+    {
+        $earlySalt = defined('AUTH_KEY') ? (string) AUTH_KEY : 'oyiso-fallback';
+        $legacy = hash('sha256', $earlySalt . '|oyiso-plugin-secrets', true);
+        return hash_equals(self::key(), $legacy) ? null : $legacy;
     }
 }

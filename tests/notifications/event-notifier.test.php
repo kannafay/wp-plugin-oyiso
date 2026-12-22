@@ -240,6 +240,102 @@ try {
         );
     }
 
+    // 10. Pre-pluggable key parity, v2.0.0 early-sealed secret recovery, & on-demand reveal allowlist
+    $saltMethod = new ReflectionMethod(Oyiso_Secrets::class, 'resolveAuthSalt');
+    $saltMethod->setAccessible(true);
+    $check($saltMethod->invoke(null) === wp_salt('auth'), 'Oyiso_Secrets::resolveAuthSalt() must match wp_salt("auth") exactly.');
+
+    $legacyEarlyKeyMethod = new ReflectionMethod(Oyiso_Secrets::class, 'legacyEarlyKey');
+    $legacyEarlyKeyMethod->setAccessible(true);
+    $earlyKey = $legacyEarlyKeyMethod->invoke(null);
+    if (is_string($earlyKey)) {
+        // Simulate a v2.0.0 vault entry accidentally encrypted before pluggable.php (AUTH_KEY only)
+        $recoveredSecret = '799999999:AA_RECOVERED_V200_EARLY_TOKEN_1234';
+        $earlySlot = substr(hash_hmac('sha256', 'bot_token|' . $recoveredSecret, $earlyKey), 0, 24);
+        $iv = random_bytes(12);
+        $tag = '';
+        $cipher = openssl_encrypt($recoveredSecret, 'aes-256-gcm', $earlyKey, OPENSSL_RAW_DATA, $iv, $tag, $earlySlot);
+        $check(is_string($cipher) && strlen($tag) === 16, 'Simulated early-sealed cipher must encrypt.');
+        update_option(Oyiso_Secrets::VAULT_OPTION, [$earlySlot => base64_encode($iv . $tag . $cipher)], false);
+        remove_filter('pre_update_option_oyiso', [Oyiso_Secrets::class, 'filterOptionWrite'], 90);
+        update_option('oyiso', [
+            'woo_notify' => '1',
+            'bot_token' => Oyiso_Secrets::REF_PREFIX . $earlySlot,
+            'tg_chatids' => '7997698960',
+        ]);
+        add_filter('pre_update_option_oyiso', [Oyiso_Secrets::class, 'filterOptionWrite'], 90, 2);
+        Oyiso_Secrets::resetCache();
+
+        $recoveredOpts = get_option('oyiso', []);
+        $check(
+            ($recoveredOpts['bot_token'] ?? '') === $recoveredSecret,
+            'Oyiso_Secrets must transparently recover v2.0.0 secrets encrypted before pluggable.php loaded.'
+        );
+        // Next option write re-seals recovered secret onto the canonical wp_salt("auth") key cleanly
+        $recoveredOpts['tg_chatids'] = "7997698960\n-100123";
+        update_option('oyiso', $recoveredOpts);
+        Oyiso_Secrets::resetCache();
+        $reSealedVault = get_option(Oyiso_Secrets::VAULT_OPTION, []);
+        $canonicalSlot = Oyiso_Secrets::slotIdFor('bot_token', $recoveredSecret);
+        $check(isset($reSealedVault[$canonicalSlot]) && !isset($reSealedVault[$earlySlot]), 'Next write must re-seal recovered secret under canonical key.');
+        $check((get_option('oyiso', [])['bot_token'] ?? '') === $recoveredSecret, 'Re-sealed secret decrypts cleanly.');
+    }
+
+    // 11. Lazy callable defaults never leak plaintext into schema descriptor and preserve 1.x bot_token even without __secret_ref
+    $legacyToken2 = '811111111:BB_LEGACY_MIGRATE_TOKEN_9876543210';
+    update_option('oyiso', [
+        'woo_notify' => '1',
+        'bot_token' => $legacyToken2,
+        'tg_chatids' => '7997698960',
+        'woo_new_order_email_render_api_key' => 'render_key_reveal_2oA6',
+        'oyiso_registration_captcha_options' => ['turnstile_secret_key' => '0x4_turnstile_secret'],
+        'oyiso_custom_code_head' => '<script>not-a-secret</script>',
+    ]);
+    $renderer = new Oyiso_Admin_Settings_Fields();
+    ob_start();
+    $renderer->renderPage(oyiso_telegram_notify_get_fields(), Oyiso_Admin_Settings::options(), 'oyiso');
+    ob_end_clean();
+    $renderedJson = (string) wp_json_encode($renderer->controls());
+    $check(!str_contains($renderedJson, 'BB_LEGACY_MIGRATE_TOKEN'), 'Rendered notification schema must never expose plaintext bot_token in default or value.');
+    $check(str_contains($renderedJson, '"__has_secret_bot_token":true'), 'Rendered legacy Telegram default row must mark __has_secret_bot_token=true.');
+
+    $noRefMerged = Oyiso_Secrets::mergeSubmittedSecrets([
+        'woo_notify_channels' => [
+            'wecom_webhooks' => [],
+            'telegram_channels' => [
+                ['name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', 'chat_ids' => '7997698960'],
+            ],
+        ],
+    ], get_option('oyiso', []), true);
+    $check(
+        ($noRefMerged['woo_notify_channels']['telegram_channels'][0]['bot_token'] ?? '') === $legacyToken2,
+        'First single-row migration save preserves legacy 1.x bot_token even if __secret_ref_bot_token is absent.'
+    );
+
+    // 12. Authenticated secret reveal allowlist
+    $currentOpts = get_option('oyiso', []);
+    $check(
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'woo_new_order_email_render_api_key') === 'render_key_reveal_2oA6',
+        'resolveSecretByPath reveals allowlisted top-level render API key.'
+    );
+    $check(
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'oyiso_registration_captcha_options.turnstile_secret_key') === '0x4_turnstile_secret',
+        'resolveSecretByPath reveals allowlisted nested turnstile secret.'
+    );
+    $legacyRef2 = Oyiso_Secrets::slotIdFor('woo_notify_channels.telegram_channels.bot_token', $legacyToken2);
+    $check(
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'woo_notify_channels.telegram_channels.bot_token', $legacyRef2) === $legacyToken2,
+        'resolveSecretByPath reveals migrated group bot_token by opaque secret_ref.'
+    );
+    $check(
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'woo_notify_channels.telegram_channels.bot_token', '000000000000000000000000') === '',
+        'resolveSecretByPath rejects wrong secret_ref.'
+    );
+    $check(
+        Oyiso_Secrets::resolveSecretByPath($currentOpts, 'oyiso_custom_code_head') === '',
+        'resolveSecretByPath rejects non-allowlisted option paths.'
+    );
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

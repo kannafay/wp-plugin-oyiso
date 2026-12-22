@@ -5218,3 +5218,115 @@ test('GroupField animated delete triggers unsaved badge, single-item revert rest
     assert.equal(requests.length, 1);
     assert.deepEqual(requests[0], { oyiso_wc_shipping_maintenance_rules: '' });
 });
+
+test('SecretInput reveals saved secret on demand without dirtying form, edits cleanly, and RenderServiceCheck works with saved key', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-render-key',
+                id: 'woo_new_order_email_render_api_key',
+                name: 'oyiso[woo_new_order_email_render_api_key]',
+                type: 'text',
+                title: '渲染服务 API Key',
+                class: 'oyiso-secret-field',
+                value: '',
+                has_secret: true,
+                masked_hint: '••••2oA6',
+                attributes: { type: 'password' },
+                after_widget: 'render-service-check',
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="woo_new_order_email_render_api_key">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-render-key"></div>
+                </div>
+            </div>
+        `,
+    });
+    await settle(60);
+
+    f.window.oyisoRenderServiceCheck = {
+        ajaxUrl: '/wp-admin/admin-ajax.php',
+        nonce: 'render-nonce-1',
+        labels: { checking: '检测中…', error: '检测失败', keyMissing: '请先填写渲染服务 Key。' },
+    };
+
+    const calls = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        const action = params.get('action');
+        calls.push({ action, params: Object.fromEntries(params.entries()) });
+        if (action === 'oyiso_reveal_secret') {
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return { success: true, data: { value: 'sk-render-real-secret-2oA6' } };
+                },
+            };
+        }
+        if (action === 'oyiso_check_render_api_key') {
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return { success: true, data: { message: '密钥正确，认证已通过，响应时间 42 ms。' } };
+                },
+            };
+        }
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, data: { notice: '设置已保存', errors: {} } };
+            },
+        };
+    };
+
+    // 1. Clicking 检测密钥正确性 works immediately when key is already saved (has_secret=true) without re-typing.
+    const checkBtn = f.document.querySelector('#oyiso-check-render-api-key');
+    assert.ok(checkBtn);
+    checkBtn.click();
+    await settle(60);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].action, 'oyiso_check_render_api_key');
+    assert.equal(calls[0].params.apiKey, '');
+
+    // 2. Clicking eye button reveals saved secret on demand WITHOUT triggering unsaved state.
+    const toggleBtn = f.document.querySelector('[data-setting-id="woo_new_order_email_render_api_key"] .oyiso-secret-toggle');
+    const visibleInput = f.document.querySelector('[data-setting-id="woo_new_order_email_render_api_key"] .oyiso-secret-input input[type="password"]');
+    assert.ok(toggleBtn && visibleInput);
+    toggleBtn.click();
+    await settle(60);
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].action, 'oyiso_reveal_secret');
+    assert.equal(calls[1].params.field_path, 'woo_new_order_email_render_api_key');
+    assert.equal(visibleInput.type, 'text');
+    assert.equal(visibleInput.value, 'sk-render-real-secret-2oA6');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'revealing a saved secret must not mark the form dirty');
+
+    // 3. Clicking eye button again hides it back cleanly without dirtying the form.
+    toggleBtn.click();
+    await settle(40);
+    assert.equal(visibleInput.type, 'password');
+    assert.equal(visibleInput.value, '');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+
+    // 4. Revealing and then editing marks the form dirty and saves the edited secret.
+    toggleBtn.click();
+    await settle(60);
+    assert.equal(visibleInput.value, 'sk-render-real-secret-2oA6');
+    visibleInput.value = 'sk-render-updated-9999';
+    visibleInput.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle(60);
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'editing revealed secret must mark form dirty');
+
+    const saveBtn = f.document.querySelector('.oyiso-settings-save');
+    saveBtn.click();
+    await settle(80);
+    const saveCall = calls.find(c => c.action === 'oyiso_save');
+    assert.ok(saveCall, 'save request should fire after editing revealed secret');
+    assert.deepEqual(JSON.parse(saveCall.params.settings), { woo_new_order_email_render_api_key: 'sk-render-updated-9999' });
+});

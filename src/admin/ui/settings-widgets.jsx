@@ -84,12 +84,14 @@ async function copyText(value) {
 }
 
 function RenderServiceCheckWidget() {
-    const config = window.oyisoRenderServiceCheck || {};
-    const labels = config.labels || {};
     const [busyAction, setBusyAction] = useState('');
     const notify = useNotifyToast();
+    const getConfig = () => window.oyisoRenderServiceCheck || {};
+    const labels = getConfig().labels || {};
 
     async function runCheck(action, extra = {}) {
+        const config = getConfig();
+        const cfgLabels = config.labels || {};
         if (!config.ajaxUrl || busyAction) return;
         setBusyAction(action);
         try {
@@ -102,19 +104,21 @@ function RenderServiceCheckWidget() {
                 notify(responseMessage(json, '检测成功。'), 'success');
                 return;
             }
-            notify(responseMessage(json, labels.error || '检测失败，请稍后重试。'), 'error');
+            notify(responseMessage(json, cfgLabels.error || '检测失败，请稍后重试。'), 'error');
         } catch {
-            notify(labels.error || '检测失败，请稍后重试。', 'error');
+            notify(cfgLabels.error || '检测失败，请稍后重试。', 'error');
         } finally {
             setBusyAction('');
         }
     }
 
     function handleKeyCheck() {
+        const cfgLabels = getConfig().labels || {};
         const input = document.querySelector('[name="oyiso[woo_new_order_email_render_api_key]"]');
         const apiKey = String(input?.value || '').trim();
-        if (!apiKey) {
-            notify(labels.keyMissing || '请先填写渲染服务 Key。', 'error');
+        const hasSaved = input?.dataset?.hasSecret === '1';
+        if (!apiKey && !hasSaved) {
+            notify(cfgLabels.keyMissing || '请先填写渲染服务 Key。', 'error');
             return;
         }
         runCheck('oyiso_check_render_api_key', { apiKey });

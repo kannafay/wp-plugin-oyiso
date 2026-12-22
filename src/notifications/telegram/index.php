@@ -150,9 +150,7 @@ function oyiso_telegram_notify_get_fields(): array
                                     'accordion_title_by'     => ['name'],
                                     'min'                    => 0,
                                     'max'                    => 20,
-                                    'default'                => function_exists('oyiso_get_event_notify_telegram_group_default')
-                                        ? oyiso_get_event_notify_telegram_group_default()
-                                        : [],
+                                    'default'                => 'oyiso_get_event_notify_telegram_group_default',
                                     'desc'                   => '每个渠道对应一个 Telegram 机器人与接收会话列表，仅已启用的渠道会接收事件通知。',
                                     'fields'                 => [
                                         [
@@ -408,16 +406,20 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
     wp_send_json_success(oyiso_summarize_tg_test_results($result['results']));
 });
 
-// 仅在 WooCommerce 激活时加载通知模块（兼容插件加载顺序）
-if (class_exists('WooCommerce')) {
+// 在 plugins_loaded（pluggable.php 与 WooCommerce 均就绪后）以最新解密配置加载事件通知钩子
+$oyisoLoadEventNotify = static function (): void {
+    if (!class_exists('WooCommerce')) {
+        return;
+    }
+    $options = get_option('oyiso', []);
+    if (!is_array($options)) {
+        $options = [];
+    }
     require_once __DIR__ . '/tg-woo-notify.php';
+};
+
+if (did_action('plugins_loaded') > 0 && class_exists('WooCommerce')) {
+    $oyisoLoadEventNotify();
 } else {
-    add_action('plugins_loaded', static function () use ($options): void {
-        if (class_exists('WooCommerce')) {
-            if (!is_array($options)) {
-                $options = get_option('oyiso', []);
-            }
-            require_once __DIR__ . '/tg-woo-notify.php';
-        }
-    }, 20);
+    add_action('plugins_loaded', $oyisoLoadEventNotify, 20);
 }

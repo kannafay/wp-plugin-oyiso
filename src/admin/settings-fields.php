@@ -202,6 +202,27 @@ final class Oyiso_Admin_Settings_Fields
         return array_map(static fn(array $rule): array => [$prefix . '[' . $rule[0] . ']', $rule[1], $rule[2]], $rules);
     }
 
+    public static function resolveDefault(mixed $default): mixed
+    {
+        if ($default instanceof Closure) {
+            return $default();
+        }
+        if (is_string($default) && (str_starts_with($default, 'oyiso_') || str_contains($default, '::')) && is_callable($default)) {
+            return $default();
+        }
+        if (
+            is_array($default)
+            && count($default) === 2
+            && isset($default[0], $default[1])
+            && (is_string($default[0]) || is_object($default[0]))
+            && is_string($default[1])
+            && is_callable($default)
+        ) {
+            return ($default)();
+        }
+        return $default;
+    }
+
     private static function descriptor(array $field): array
     {
         $result = array_intersect_key($field, array_flip([
@@ -209,6 +230,15 @@ final class Oyiso_Admin_Settings_Fields
             'step', 'default', 'multiple', 'refreshable', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
             'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency', 'height', 'variables', 'tokens', 'preview',
         ]));
+        if (array_key_exists('default', $result)) {
+            if (self::isSecretField($field)) {
+                $result['default'] = '';
+            } elseif (($field['type'] ?? '') === 'group' && self::groupHasSecretChild($field)) {
+                $result['default'] = [];
+            } elseif ($result['default'] instanceof Closure || (is_string($result['default']) && (str_starts_with($result['default'], 'oyiso_') || str_contains($result['default'], '::')) && is_callable($result['default']))) {
+                $result['default'] = self::resolveDefault($result['default']);
+            }
+        }
         if (isset($field['options'])) {
             $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
             $result['options'] = is_array($options) && $options !== [] && array_is_list($options)
@@ -253,7 +283,9 @@ final class Oyiso_Admin_Settings_Fields
         $key = 'oyiso-setting-' . ++$this->sequence;
         $name = self::name($field, $prefix);
         $id = $field['id'] ?? '';
-        $value = $id !== '' ? ($field['value'] ?? $values[$id] ?? $field['default'] ?? '') : $values;
+        $value = $id !== ''
+            ? ($field['value'] ?? $values[$id] ?? (array_key_exists('default', $field) ? self::resolveDefault($field['default']) : ''))
+            : $values;
         $conditions = self::conditions($field, $prefix);
         $class = 'oyiso-setting oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         if ($attached !== null) $class .= ' oyiso-setting-has-config';
@@ -330,6 +362,19 @@ final class Oyiso_Admin_Settings_Fields
         $class = is_string($field['class'] ?? null) ? $field['class'] : '';
         $inputType = is_array($field['attributes'] ?? null) ? (string) ($field['attributes']['type'] ?? '') : '';
         return str_contains($class, 'oyiso-secret-field') || $inputType === 'password';
+    }
+
+    private static function groupHasSecretChild(array $field): bool
+    {
+        if (empty($field['fields']) || !is_array($field['fields'])) {
+            return false;
+        }
+        foreach ($field['fields'] as $child) {
+            if (is_array($child) && self::isSecretField($child)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -485,7 +530,9 @@ final class Oyiso_Admin_Settings_Fields
         $type = $field['type'];
         $id = $field['id'] ?? '';
         $name = self::name($field, $prefix);
-        $value = $id !== '' ? ($field['value'] ?? $values[$id] ?? $field['default'] ?? '') : $values;
+        $value = $id !== ''
+            ? ($field['value'] ?? $values[$id] ?? (array_key_exists('default', $field) ? self::resolveDefault($field['default']) : ''))
+            : $values;
         $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         $resetIds = self::collectOptionIds($field);
         $resetTitle = wp_strip_all_tags($parentTitle !== '' ? $parentTitle : ($field['title'] ?? ''));

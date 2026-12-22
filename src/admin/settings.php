@@ -13,6 +13,7 @@ final class Oyiso_Admin_Settings
     public const ONBOARDING_OPTION = 'oyiso_onboarding';
     public const SAVE_ACTION = 'oyiso_save_settings';
     public const REFRESH_OPTIONS_ACTION = 'oyiso_refresh_field_options';
+    public const REVEAL_SECRET_ACTION = 'oyiso_reveal_secret';
     private static array $sections = [];
     private const FALLBACK_PRIORITY = 100;
     private const MENU = [
@@ -2456,7 +2457,7 @@ final class Oyiso_Admin_Settings
     private static function defaultValue(array $field): mixed
     {
         if (array_key_exists('default', $field)) {
-            return $field['default'];
+            return Oyiso_Admin_Settings_Fields::resolveDefault($field['default']);
         }
         $type = $field['type'] ?? '';
         if ($type === 'fieldset' && !empty($field['fields']) && is_array($field['fields'])) {
@@ -3082,6 +3083,33 @@ final class Oyiso_Admin_Settings
         wp_send_json_error(['error' => '该设置项没有可刷新的数据源。'], 400);
     }
 
+    public static function ajaxRevealSecret(): void
+    {
+        if (function_exists('nocache_headers')) {
+            nocache_headers();
+        }
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        }
+        if (!oyiso_can_access_settings_page() || !check_ajax_referer(self::SAVE_ACTION, 'nonce', false)) {
+            wp_send_json_error(['error' => '设置会话已失效或权限已变更，请刷新页面。'], 403);
+        }
+        $fieldPath = isset($_POST['field_path']) && is_string($_POST['field_path'])
+            ? trim(wp_unslash($_POST['field_path']))
+            : '';
+        $secretRef = isset($_POST['secret_ref']) && is_string($_POST['secret_ref'])
+            ? trim(wp_unslash($_POST['secret_ref']))
+            : '';
+        if ($fieldPath === '' || !class_exists('Oyiso_Secrets')) {
+            wp_send_json_error(['error' => '未指定要查看的密钥项。'], 400);
+        }
+        $secret = Oyiso_Secrets::resolveSecretByPath(self::options(), $fieldPath, $secretRef);
+        if ($secret === '') {
+            wp_send_json_error(['error' => '未找到已保存的密钥，请刷新页面后重试。'], 404);
+        }
+        wp_send_json_success(['value' => $secret]);
+    }
+
     public static function suppressThirdPartyNotices(): void
     {
         $hook = is_string($GLOBALS['hook_suffix'] ?? null) ? $GLOBALS['hook_suffix'] : '';
@@ -3121,6 +3149,7 @@ final class Oyiso_Admin_Settings
             'endpoint' => admin_url('admin-ajax.php'),
             'action' => self::SAVE_ACTION,
             'refreshOptionsAction' => self::REFRESH_OPTIONS_ACTION,
+            'revealSecretAction' => self::REVEAL_SECRET_ACTION,
             'nonce' => wp_create_nonce(self::SAVE_ACTION),
             'codeEditor' => $codeEditor,
         ]);
@@ -3175,6 +3204,7 @@ add_action('in_admin_header', [Oyiso_Admin_Settings::class, 'suppressThirdPartyN
 add_action('admin_enqueue_scripts', [Oyiso_Admin_Settings::class, 'assets'], 20);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::SAVE_ACTION, [Oyiso_Admin_Settings::class, 'ajaxSave']);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION, [Oyiso_Admin_Settings::class, 'ajaxRefreshOptions']);
+add_action('wp_ajax_' . Oyiso_Admin_Settings::REVEAL_SECRET_ACTION, [Oyiso_Admin_Settings::class, 'ajaxRevealSecret']);
 foreach (['woocommerce_new_order', 'woocommerce_order_status_changed', 'save_post_post', 'save_post_page', 'save_post_product', 'update_option_oyiso'] as $oyisoOvHook) {
     add_action($oyisoOvHook, [Oyiso_Admin_Settings::class, 'flushOverviewCache'], 20, 0);
 }

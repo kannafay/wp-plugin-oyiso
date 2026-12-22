@@ -64,10 +64,14 @@ class OyisoTGBot {
             return false;
         }
 
-        // Prefer WooCommerce Action Scheduler so outbound HTTP never stalls checkout PHP-FPM workers.
+        // On PHP-FPM (`fastcgi_finish_request`), deliver right after finishing the HTTP response;
+        // otherwise use WooCommerce Action Scheduler when initialized and WP-Cron is active.
+        $preferActionScheduler = !function_exists('fastcgi_finish_request')
+            && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON);
         if (
             function_exists('as_enqueue_async_action')
-            && apply_filters('oyiso_tg_use_action_scheduler', true)
+            && did_action('action_scheduler_init') > 0
+            && apply_filters('oyiso_tg_use_action_scheduler', $preferActionScheduler)
             && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON && PHP_SAPI === 'cli')
         ) {
             $jobId = bin2hex(random_bytes(12));
@@ -77,7 +81,7 @@ class OyisoTGBot {
                 'content'  => $payload['content'],
                 'context'  => $payload['context'],
             ];
-            if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $jobPayload, 30 * MINUTE_IN_SECONDS)) {
+            if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $jobPayload, 2 * HOUR_IN_SECONDS)) {
                 $actionId = as_enqueue_async_action(self::ASYNC_HOOK, [$jobId], 'oyiso');
                 if ($actionId > 0) {
                     return true;
@@ -105,7 +109,10 @@ class OyisoTGBot {
         $context = is_array($job['context'] ?? null) ? $job['context'] : [];
         self::runInBlogContext($context, static function () use ($job, $context): void {
             $options = get_option('oyiso', []);
-            $token = is_array($options) && is_string($options['bot_token'] ?? null) ? trim($options['bot_token']) : '';
+            $options = is_array($options) ? $options : [];
+            $token = function_exists('oyiso_get_default_event_telegram_bot_token')
+                ? oyiso_get_default_event_telegram_bot_token($options)
+                : (is_string($options['bot_token'] ?? null) ? trim($options['bot_token']) : '');
             if ($token === '') {
                 self::logError('Async Telegram delivery skipped: bot_token missing.');
                 return;
