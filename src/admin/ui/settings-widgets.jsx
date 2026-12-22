@@ -407,7 +407,7 @@ function TelegramNotifyChannelTestWidget({ scope }) {
                 nonce: config.nonce,
                 token,
                 secret_ref: token ? '' : secretRef,
-                chat_id: chatId,
+                chat_ids: chatId,
             });
             if (ok && json?.success && json?.data) {
                 const status = json.data.status || 'failed';
