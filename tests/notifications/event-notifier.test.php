@@ -436,6 +436,40 @@ try {
         'Renderer loopback signature must be domain-separated from event notifier signature.'
     );
 
+    // 16. Order screenshot Telegram channel supports multiline Chat IDs consistent with event notifications
+    $imgFields = oyiso_order_email_html_get_fields();
+    $tgImgChatField = $imgFields[1]['fields'][2]['tabs'][1]['fields'][0]['fields'][3] ?? [];
+    $check(
+        ($tgImgChatField['id'] ?? '') === 'chat_id'
+        && ($tgImgChatField['type'] ?? '') === 'textarea'
+        && ($tgImgChatField['title'] ?? '') === '接收者 Chat ID',
+        'Order screenshot Telegram Chat ID field must be a multiline textarea titled 接收者 Chat ID.'
+    );
+    $sanitizedMulti = oyiso_sanitize_order_image_forward_options([
+        'telegram_channels' => [[
+            'name' => '运营群',
+            'enabled' => true,
+            'bot_token' => '333333:AABBCCDDEEFFGGHHIIJJKKLLMMNNOOPP',
+            'chat_id' => "7997698960\r\n-1001234567890\n7997698960\n@my_channel",
+            'send_mode' => 'photo',
+        ]],
+    ]);
+    $check(
+        ($sanitizedMulti['telegram_channels'][0]['chat_id'] ?? '') === "7997698960\n-1001234567890\n@my_channel",
+        'Sanitizing order screenshot Telegram channel preserves and deduplicates multiline Chat IDs.'
+    );
+    update_option('oyiso', [
+        'woo_new_order_email_html_archive' => '1',
+        'woo_new_order_email_forward_options' => $sanitizedMulti,
+    ]);
+    $expandedTgImg = oyiso_get_enabled_telegram_screenshot_channels();
+    $check(
+        count($expandedTgImg) === 3
+        && array_column($expandedTgImg, 'chat_id') === ['7997698960', '-1001234567890', '@my_channel']
+        && count(array_unique(array_column($expandedTgImg, 'channel_id'))) === 3,
+        'Multiline screenshot Telegram Chat IDs expand into distinct concurrent delivery targets.'
+    );
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

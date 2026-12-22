@@ -209,6 +209,7 @@ function TelegramScreenshotTestWidget({ scope }) {
     const config = window.oyisoTelegramScreenshotTest || {};
     const wrapRef = useRef(null);
     const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
     const notify = useNotifyToast();
 
     async function handleTest() {
@@ -219,7 +220,7 @@ function TelegramScreenshotTestWidget({ scope }) {
         const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_bot_token]')}"]`))
             || item?.querySelector('input[name$="[__secret_ref_bot_token]"]');
         const chatInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_id]')}"]`))
-            || item?.querySelector('input[name$="[chat_id]"]');
+            || item?.querySelector('textarea[name$="[chat_id]"], input[name$="[chat_id]"]');
         const eventTokenInput = [...document.querySelectorAll('input[name^="oyiso[woo_notify_channels][telegram_channels]"][name$="[bot_token]"]')]
             .find(el => String(el.value || '').trim() !== '');
         const globalTokenInput = eventTokenInput || document.querySelector('[name="oyiso[bot_token]"]');
@@ -229,10 +230,11 @@ function TelegramScreenshotTestWidget({ scope }) {
         const chatId = String(chatInput?.value || '').trim();
 
         if (!chatId) {
-            notify('请先填写 Chat ID。', 'error');
+            notify('请先填写至少一个 Chat ID。', 'error');
             return;
         }
         setBusy(true);
+        setResult(null);
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_test_telegram_screenshot_channel',
@@ -241,7 +243,15 @@ function TelegramScreenshotTestWidget({ scope }) {
                 secret_ref: token ? '' : secretRef,
                 chat_id: chatId,
             });
-            if (ok && json?.success) {
+            if (ok && json?.success && json?.data) {
+                const details = Array.isArray(json.data.results) ? json.data.results : [];
+                if (details.length > 0) {
+                    const status = json.data.status || 'failed';
+                    const message = json.data.message || '测试消息已发送到 Telegram。';
+                    notify(message, status === 'success' ? 'success' : status === 'partial' ? 'warning' : 'error');
+                    setResult(details.length > 1 || status !== 'success' ? { status, message, results: details } : null);
+                    return;
+                }
                 notify(responseMessage(json, '测试消息已发送到 Telegram。'), 'success');
                 return;
             }
@@ -254,16 +264,33 @@ function TelegramScreenshotTestWidget({ scope }) {
     }
 
     return (
-        <div ref={wrapRef} className="oyiso-render-service-checks">
-            <SettingsButton
-                variant="secondary"
-                className="oyiso-wecom-test-button"
-                disabled={busy}
-                onClick={handleTest}
-            >
-                {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
-                {busy ? '发送中…' : '发送测试消息'}
-            </SettingsButton>
+        <div ref={wrapRef} className="oyiso-tg-test-field">
+            <div className="oyiso-render-service-checks">
+                <SettingsButton
+                    variant="secondary"
+                    className="oyiso-wecom-test-button"
+                    disabled={busy}
+                    onClick={handleTest}
+                >
+                    {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
+                    {busy ? '发送中…' : '发送测试消息'}
+                </SettingsButton>
+            </div>
+            {result ? (
+                <div className="oyiso-tg-test-status" data-status={result.status} role="status" aria-live="polite">
+                    <div className="oyiso-tg-test-summary">{result.message}</div>
+                    {result.results.length ? (
+                        <ul className="oyiso-tg-test-list">
+                            {result.results.map((item, idx) => (
+                                <li key={`${item.chat_id || idx}-${idx}`} className={item.success ? 'is-success' : 'is-error'}>
+                                    <span className="oyiso-tg-test-chat">{item.chat_id || '-'}</span>
+                                    <span className="oyiso-tg-test-result">{item.success ? '发送成功' : (item.message || '发送失败')}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                </div>
+            ) : null}
         </div>
     );
 }

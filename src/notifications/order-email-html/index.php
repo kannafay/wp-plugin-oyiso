@@ -137,7 +137,7 @@ function oyiso_order_email_html_get_fields(): array
                                     'min'                    => 0,
                                     'max'                    => 20,
                                     'default'                => [],
-                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「事件通知」已配置的默认 Bot Token。',
+                                    'desc'                   => '每个渠道对应一个 Telegram 机器人与接收会话列表；留空 Token 将自动复用上方「事件通知」已配置的默认 Bot Token。',
                                     'fields'                 => [
                                         [
                                             'id'      => 'enabled',
@@ -169,15 +169,15 @@ function oyiso_order_email_html_get_fields(): array
                                         ],
                                         [
                                             'id'           => 'chat_id',
-                                            'type'         => 'text',
-                                            'title'        => 'Chat ID',
-                                            'placeholder'  => '例如 -1001234567890 或 @channel',
+                                            'type'         => 'textarea',
+                                            'title'        => '接收者 Chat ID',
+                                            'placeholder'  => "例如 -1001234567890 或 @channel\n每行填写一个",
                                             'attributes'   => [
                                                 'autocomplete' => 'off',
                                                 'spellcheck'   => 'false',
                                             ],
                                             'after_widget' => 'telegram-screenshot-test',
-                                            'desc'         => '接收截图的群组、频道或个人 Chat ID。',
+                                            'desc'         => '每行填写一个接收者 Chat ID（支持数字 ID 或 @频道名）。',
                                         ],
                                         [
                                             'id'      => 'send_mode',

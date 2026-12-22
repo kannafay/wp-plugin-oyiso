@@ -44,6 +44,40 @@ if (!function_exists('oyiso_is_valid_telegram_chat_id')) {
     }
 }
 
+if (!function_exists('oyiso_parse_telegram_chat_ids')) {
+    /**
+     * Parses a single or multi-line Chat ID field into a deduplicated list of sanitized Chat IDs.
+     *
+     * @return list<string>
+     */
+    function oyiso_parse_telegram_chat_ids(mixed $value): array {
+        if (!is_scalar($value)) {
+            return [];
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', (string) $value);
+        if (!is_array($lines)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($lines as $line) {
+            $clean = oyiso_sanitize_telegram_chat_id($line);
+            if ('' !== $clean) {
+                $ids[$clean] = $clean;
+            }
+        }
+
+        return array_values($ids);
+    }
+}
+
+if (!function_exists('oyiso_sanitize_telegram_chat_ids_text')) {
+    function oyiso_sanitize_telegram_chat_ids_text(mixed $value): string {
+        return implode("\n", oyiso_parse_telegram_chat_ids($value));
+    }
+}
+
 if (!function_exists('oyiso_get_enabled_telegram_screenshot_channels')) {
     /**
      * @return list<array{name: string, token: string, chat_id: string, send_mode: 'photo'|'document', channel_id: string}>
@@ -72,25 +106,35 @@ if (!function_exists('oyiso_get_enabled_telegram_screenshot_channels')) {
                 continue;
             }
 
-            $token  = oyiso_sanitize_telegram_bot_token($row['bot_token'] ?? '');
-            $token  = '' !== $token ? $token : $fallbackToken;
-            $chatId = oyiso_sanitize_telegram_chat_id($row['chat_id'] ?? '');
+            $token   = oyiso_sanitize_telegram_bot_token($row['bot_token'] ?? '');
+            $token   = '' !== $token ? $token : $fallbackToken;
+            if (!oyiso_is_valid_telegram_bot_token($token)) {
+                continue;
+            }
 
-            if (!oyiso_is_valid_telegram_bot_token($token) || !oyiso_is_valid_telegram_chat_id($chatId)) {
+            $chatIds = array_values(array_filter(
+                oyiso_parse_telegram_chat_ids($row['chat_id'] ?? ''),
+                'oyiso_is_valid_telegram_chat_id'
+            ));
+            if ([] === $chatIds) {
                 continue;
             }
 
             $sendMode = ($row['send_mode'] ?? 'photo') === 'document' ? 'document' : 'photo';
             $name     = is_scalar($row['name'] ?? null) ? trim(sanitize_text_field((string) $row['name'])) : '';
-            $channelId = Oyiso_Telegram_Order_Image_Forwarder::getChannelId($token, $chatId);
+            $baseName = '' !== $name ? $name : 'Telegram 群组';
+            $multi    = count($chatIds) > 1;
 
-            $channels[$channelId] = [
-                'name'       => '' !== $name ? $name : 'Telegram 群组',
-                'token'      => $token,
-                'chat_id'    => $chatId,
-                'send_mode'  => $sendMode,
-                'channel_id' => $channelId,
-            ];
+            foreach ($chatIds as $chatId) {
+                $channelId = Oyiso_Telegram_Order_Image_Forwarder::getChannelId($token, $chatId);
+                $channels[$channelId] = [
+                    'name'       => $multi ? sprintf('%s (%s)', $baseName, $chatId) : $baseName,
+                    'token'      => $token,
+                    'chat_id'    => $chatId,
+                    'send_mode'  => $sendMode,
+                    'channel_id' => $channelId,
+                ];
+            }
         }
 
         return array_values($channels);
@@ -186,7 +230,7 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
             $rawToken  = $_POST['token'] ?? '';
             $rawChatId = $_POST['chat_id'] ?? '';
             $token     = oyiso_sanitize_telegram_bot_token(is_string($rawToken) ? wp_unslash($rawToken) : '');
-            $chatId    = oyiso_sanitize_telegram_chat_id(is_string($rawChatId) ? wp_unslash($rawChatId) : '');
+            $chatIds   = oyiso_parse_telegram_chat_ids(is_string($rawChatId) ? wp_unslash($rawChatId) : '');
 
             if ('' === $token) {
                 $options = get_option('oyiso', []);
@@ -217,32 +261,59 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
                 wp_send_json_error(['message' => '机器人 Token 格式无效。'], 400);
             }
 
-            if ('' === $chatId) {
-                wp_send_json_error(['message' => '请先填写 Chat ID。'], 400);
+            if ([] === $chatIds) {
+                wp_send_json_error(['message' => '请先填写至少一个 Chat ID。'], 400);
             }
 
-            if (!oyiso_is_valid_telegram_chat_id($chatId)) {
-                wp_send_json_error(['message' => 'Chat ID 格式无效（请输入数字 ID 或 @频道名）。'], 400);
+            foreach ($chatIds as $candidateId) {
+                if (!oyiso_is_valid_telegram_chat_id($candidateId)) {
+                    wp_send_json_error([
+                        'message' => sprintf('Chat ID 格式无效（%s，请输入数字 ID 或 @频道名）。', $candidateId),
+                    ], 400);
+                }
             }
 
-            try {
-                self::sendText(
-                    sprintf(
-                        "Oyiso Telegram 订单截图测试消息\n站点：%s\n地址：%s\n时间：%s",
-                        wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES),
-                        home_url('/'),
-                        current_time('Y-m-d H:i:s')
-                    ),
-                    $token,
-                    $chatId
-                );
+            $testText = sprintf(
+                "Oyiso Telegram 订单截图测试消息\n站点：%s\n地址：%s\n时间：%s",
+                wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES),
+                home_url('/'),
+                current_time('Y-m-d H:i:s')
+            );
 
-                wp_send_json_success(['message' => '测试消息已发送到 Telegram。']);
-            } catch (Throwable $exception) {
-                wp_send_json_error([
-                    'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), [$token]),
-                ], 502);
+            if (1 === count($chatIds)) {
+                try {
+                    self::sendText($testText, $token, $chatIds[0]);
+                    wp_send_json_success(['message' => '测试消息已发送到 Telegram。']);
+                } catch (Throwable $exception) {
+                    wp_send_json_error([
+                        'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), [$token]),
+                    ], 502);
+                }
             }
+
+            $results = [];
+            foreach ($chatIds as $chatId) {
+                try {
+                    self::sendText($testText, $token, $chatId);
+                    $results[] = ['chat_id' => $chatId, 'success' => true, 'message' => '发送成功'];
+                } catch (Throwable $exception) {
+                    $results[] = [
+                        'chat_id' => $chatId,
+                        'success' => false,
+                        'message' => self::redactMessage($exception->getMessage(), [$token]),
+                    ];
+                }
+            }
+
+            if (function_exists('oyiso_summarize_tg_test_results')) {
+                wp_send_json_success(oyiso_summarize_tg_test_results($results));
+            }
+            $okCount = count(array_filter($results, static fn(array $r): bool => !empty($r['success'])));
+            wp_send_json_success([
+                'status'  => $okCount === count($results) ? 'success' : ($okCount > 0 ? 'partial' : 'failed'),
+                'message' => sprintf('测试完成：%d/%d 个接收者发送成功', $okCount, count($results)),
+                'results' => $results,
+            ]);
         }
 
         public static function forward(

@@ -115,9 +115,11 @@ if (!function_exists('oyiso_sanitize_order_image_forward_options')) {
                     'bot_token' => function_exists('oyiso_sanitize_telegram_bot_token')
                         ? oyiso_sanitize_telegram_bot_token($channel['bot_token'] ?? '')
                         : (is_scalar($channel['bot_token'] ?? null) ? trim((string) $channel['bot_token']) : ''),
-                    'chat_id'   => function_exists('oyiso_sanitize_telegram_chat_id')
-                        ? oyiso_sanitize_telegram_chat_id($channel['chat_id'] ?? '')
-                        : (is_scalar($channel['chat_id'] ?? null) ? trim((string) $channel['chat_id']) : ''),
+                    'chat_id'   => function_exists('oyiso_sanitize_telegram_chat_ids_text')
+                        ? oyiso_sanitize_telegram_chat_ids_text($channel['chat_id'] ?? '')
+                        : (function_exists('oyiso_sanitize_event_notify_chat_ids_text')
+                            ? oyiso_sanitize_event_notify_chat_ids_text($channel['chat_id'] ?? '')
+                            : (is_scalar($channel['chat_id'] ?? null) ? trim((string) $channel['chat_id']) : '')),
                     'send_mode' => $sendMode,
                 ];
             }
