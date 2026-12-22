@@ -38,6 +38,7 @@ final class Oyiso_Admin_Settings
         'site' => ['站点维护', [
             'wp-optimize/security' => '安全防护',
             'wp-optimize/wp-update' => '自动更新控制',
+            'wp-optimize/email-control' => '禁用邮件通知',
             'code-analytics/custom-code' => '自定义代码',
         ]],
         'plugin' => ['插件管理', [
@@ -258,6 +259,15 @@ final class Oyiso_Admin_Settings
 
         $update_blocked = (int) $on('opt-ban-wp-core-auto-update') + (int) $on('opt-ban-wp-plugin-auto-update') + (int) $on('opt-ban-wp-theme-auto-update');
         $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', $update_blocked > 0 ? 'default' : 'neutral');
+
+        if (class_exists('Oyiso_Email_Control')) {
+            $emailCounts = Oyiso_Email_Control::summaryCounts($values);
+            $setBadge(
+                'wp-optimize/email-control',
+                $emailCounts['active'] > 0 ? ($emailCounts['active'] . '/' . $emailCounts['total'] . ' 已禁用') : '未启用',
+                $emailCounts['active'] > 0 ? 'success' : 'neutral'
+            );
+        }
 
         $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection') + (int) $on('opt-registration-captcha');
         $setBadge('wp-optimize/security', $security_on . '/6 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
@@ -2482,6 +2492,9 @@ final class Oyiso_Admin_Settings
         foreach (self::flattenFields($fields) as $field) {
             if (!empty($field['id'])) $defaults[$field['id']] = self::defaultValue($field);
         }
+        if (class_exists('Oyiso_Email_Control')) {
+            $defaults = Oyiso_Email_Control::stripNativeKeys($defaults);
+        }
         return $defaults;
     }
 
@@ -2767,6 +2780,9 @@ final class Oyiso_Admin_Settings
                 }
             }
         }
+        if (class_exists('Oyiso_Email_Control')) {
+            $data = Oyiso_Email_Control::stripNativeKeys($data);
+        }
         return $data;
     }
 
@@ -2803,6 +2819,9 @@ final class Oyiso_Admin_Settings
                 unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
+            }
+            if ($page === 'wp-optimize/email-control' && class_exists('Oyiso_Email_Control')) {
+                Oyiso_Email_Control::resetNativeSwitches();
             }
         } elseif ($operation === 'reset_all') {
             $options = array_replace($options, self::defaults($fields));
@@ -2857,6 +2876,9 @@ final class Oyiso_Admin_Settings
             $appliedCount = 0;
             foreach ($fields as $id => $field) {
                 if (!array_key_exists($id, $incoming)) continue;
+                if (class_exists('Oyiso_Email_Control') && in_array($id, Oyiso_Email_Control::NATIVE_SWITCH_KEYS, true)) {
+                    continue;
+                }
                 $raw = $incoming[$id];
                 if (!is_scalar($raw) && !is_array($raw)) continue;
                 $type = $field['type'] ?? '';
@@ -2885,7 +2907,10 @@ final class Oyiso_Admin_Settings
                     $options = Oyiso_General_Settings::syncStorefrontBrandTargets($options, $previousOptions);
                 }
                 $options = apply_filters('oyiso_settings_save', $options);
-                if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
+                if (class_exists('Oyiso_Email_Control')) {
+            $options = Oyiso_Email_Control::stripNativeKeys($options);
+        }
+        if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
                     return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
                 }
             }
@@ -2925,6 +2950,9 @@ final class Oyiso_Admin_Settings
             }
             foreach ($fields as $id => $field) {
                 if (!array_key_exists($id, $incoming)) continue;
+                if (class_exists('Oyiso_Email_Control') && in_array($id, Oyiso_Email_Control::NATIVE_SWITCH_KEYS, true)) {
+                    continue;
+                }
                 $raw = $incoming[$id];
                 if (!is_scalar($raw) && !is_array($raw)) $raw = '';
                 $value = self::sanitizeFieldValue($field, $raw);
@@ -2960,6 +2988,9 @@ final class Oyiso_Admin_Settings
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
             }
+            if (class_exists('Oyiso_Email_Control')) {
+                Oyiso_Email_Control::applySubmittedNativeSwitches($incoming);
+            }
         } else {
             return new WP_Error('oyiso_settings_operation', '设置操作无效。', ['status' => 400]);
         }
@@ -2970,6 +3001,9 @@ final class Oyiso_Admin_Settings
         $options = apply_filters('oyiso_settings_save', $options);
         if (function_exists('oyiso_protect_custom_code_option')) {
             $options = oyiso_protect_custom_code_option($options, $previousOptions);
+        }
+        if (class_exists('Oyiso_Email_Control')) {
+            $options = Oyiso_Email_Control::stripNativeKeys($options);
         }
         if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
             return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
@@ -3056,9 +3090,13 @@ final class Oyiso_Admin_Settings
             }
         }
         if ($operation !== 'save') {
-            $payload['options'] = class_exists('Oyiso_Secrets')
+            $clientOptions = class_exists('Oyiso_Secrets')
                 ? Oyiso_Secrets::redactOptionsForClient($options)
                 : $options;
+            if (class_exists('Oyiso_Email_Control')) {
+                $clientOptions = Oyiso_Email_Control::overlayNativeStates($clientOptions);
+            }
+            $payload['options'] = $clientOptions;
         }
         wp_send_json_success($payload);
     }
@@ -3220,7 +3258,10 @@ final class Oyiso_Admin_Settings
                                             <?php
                                             $controls = $page['fields'];
                                             if (($controls[0]['type'] ?? '') === 'heading') array_shift($controls);
-                                            $fields->renderPage($controls, $values, self::OPTION);
+                                            $renderValues = class_exists('Oyiso_Email_Control')
+                                                ? Oyiso_Email_Control::overlayNativeStates($values)
+                                                : $values;
+                                            $fields->renderPage($controls, $renderValues, self::OPTION);
                                             ?>
                                         </section>
                                     <?php endforeach; ?>

@@ -13,4 +13,5 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
 
 require_once __DIR__ . '/gutenberg-editor/index.php';
 require_once __DIR__ . '/wp-update/index.php';
+require_once __DIR__ . '/email-control/index.php';
 require_once __DIR__ . '/security/index.php';

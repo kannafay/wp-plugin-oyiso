@@ -265,6 +265,7 @@ final class Oyiso_General_Settings
             'pages' => [
                 ['id' => 'wp-optimize/security', 'title' => '安全防护'],
                 ['id' => 'wp-optimize/wp-update', 'title' => '自动更新控制'],
+                ['id' => 'wp-optimize/email-control', 'title' => '禁用邮件通知'],
                 ['id' => 'code-analytics/custom-code', 'title' => '自定义代码'],
             ],
         ];
@@ -571,6 +572,7 @@ final class Oyiso_General_Settings
             'oyiso_order_email_last_cleanup_error',
             'oyiso_order_email_cleanup_lock',
             'oyiso_order_email_legacy_actions_removed',
+            'oyiso_wordfence_email_backup',
         ];
         foreach ($exactOptions as $optName) {
             delete_option($optName);

@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+define('WP_ADMIN', true);
+define('DISABLE_WP_CRON', true);
+
+// Provide lightweight stubs for Fluent Forms & Wordfence when not installed locally so all 8 controls are tested end-to-end.
+if (!defined('FLUENTFORM')) {
+    define('FLUENTFORM', '5.0.0-test');
+}
+if (!class_exists('wfConfig', false)) {
+    final class wfConfig
+    {
+        /** @var array<string, mixed> */
+        public static array $store = [
+            'email_summary_enabled'          => '1',
+            'alertOn_scanIssues'             => '1',
+            'alertOn_severityLevel'          => '75',
+            'alertOn_update'                 => '1',
+            'alertOn_block'                  => '1',
+            'alertOn_loginLockout'           => '1',
+            'alertOn_breachLogin'            => '1',
+            'alertOn_lostPasswdForm'         => '1',
+            'alertOn_adminLogin'             => '1',
+            'alertOn_firstAdminLoginOnly'    => '1',
+            'alertOn_nonAdminLogin'          => '0',
+            'alertOn_firstNonAdminLoginOnly' => '0',
+            'wafAlertOnAttacks'              => '1',
+            'alertOn_wafDeactivated'         => '1',
+            'alertOn_wordfenceDeactivated'   => '1',
+        ];
+
+        public static function get(string $key, mixed $default = false): mixed
+        {
+            return array_key_exists($key, self::$store) ? self::$store[$key] : $default;
+        }
+
+        public static function set(string $key, mixed $val): void
+        {
+            self::$store[$key] = $val;
+        }
+    }
+}
+
+$wpLoad = getenv('OYISO_WP_LOAD') ?: dirname(__DIR__, 5) . '/wp-load.php';
+require_once $wpLoad;
+require_once dirname(__DIR__, 2) . '/src/admin/settings-fields.php';
+require_once dirname(__DIR__, 2) . '/src/admin/settings.php';
+
+$checks = 0;
+$check = static function (bool $condition, string $message) use (&$checks): void {
+    $checks++;
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+};
+
+$origOyiso = get_option('oyiso', null);
+$origVault = get_option(Oyiso_Secrets::VAULT_OPTION, null);
+$origCommentsNotify = get_option('comments_notify', null);
+$origModerationNotify = get_option('moderation_notify', null);
+$origWcLow = get_option('woocommerce_notify_low_stock', null);
+$origWcNo = get_option('woocommerce_notify_no_stock', null);
+$origWcCancelled = get_option('woocommerce_cancelled_order_settings', null);
+$origFfSummary = get_option('_fluentform_email_report_summary', null);
+$origWfBackup = get_option(Oyiso_Email_Control::WF_BACKUP_OPTION, null);
+$failed = null;
+
+try {
+    wp_set_current_user(1);
+
+    // 1. Page registered under 站点维护 & Admin Bar menu matches sidebar title
+    [$menu, $pages] = Oyiso_Admin_Settings::layout();
+    $siteMenu = null;
+    foreach ($menu as $group) {
+        if (($group['id'] ?? '') === 'site') {
+            $siteMenu = $group;
+            break;
+        }
+    }
+    $check(is_array($siteMenu), 'Site maintenance menu group must exist.');
+    $emailMenuItem = null;
+    foreach ($siteMenu['pages'] ?? [] as $item) {
+        if (($item['id'] ?? '') === 'wp-optimize/email-control') {
+            $emailMenuItem = $item;
+            break;
+        }
+    }
+    $check(($emailMenuItem['title'] ?? '') === '禁用邮件通知', 'Sidebar menu must list 禁用邮件通知 under 站点维护.');
+    $check(isset($pages['wp-optimize/email-control']), 'Email control page must be registered.');
+
+    $adminBarSite = null;
+    foreach (Oyiso_General_Settings::adminBarMenuGroups() as $grp) {
+        if (($grp['id'] ?? '') === 'site') {
+            $adminBarSite = $grp;
+            break;
+        }
+    }
+    $adminBarHasEmail = false;
+    foreach ($adminBarSite['pages'] ?? [] as $abPage) {
+        if (($abPage['id'] ?? '') === 'wp-optimize/email-control' && ($abPage['title'] ?? '') === '禁用邮件通知') {
+            $adminBarHasEmail = true;
+        }
+    }
+    $check($adminBarHasEmail, 'WP Admin Bar menu must stay synced with 禁用邮件通知.');
+
+    // 2. Verify NO hidden hooks are registered for native-backed controls (comments / WooCommerce / Fluent Forms)
+    $check(has_filter('notify_post_author') === false, 'Must NOT hook notify_post_author; WP comments_notify is single source of truth.');
+    $check(has_filter('notify_moderator') === false, 'Must NOT hook notify_moderator; WP moderation_notify is single source of truth.');
+    $check(has_filter('woocommerce_should_send_low_stock_notification') === false, 'Must NOT hook WC low stock notification; native option is single source of truth.');
+    $check(has_filter('woocommerce_should_send_no_stock_notification') === false, 'Must NOT hook WC no stock notification; native option is single source of truth.');
+    $check(has_filter('woocommerce_email_enabled_cancelled_order') === false, 'Must NOT hook WC cancelled order email; native option is single source of truth.');
+    $check(has_filter('fluentform/email_summary_settings') === false, 'Must NOT hook Fluent Forms email summary; native option is single source of truth.');
+
+    // 3. The 3 WP Core hook-managed controls (WP native has no admin UI toggle)
+    update_option('oyiso', []);
+    $check(apply_filters('auto_core_update_send_email', true, 'success', null, null) === true, 'Auto-update core email allowed by default.');
+    $check(apply_filters('auto_plugin_update_send_email', true, []) === true, 'Auto-update plugin email allowed by default.');
+    $check(apply_filters('auto_theme_update_send_email', true, []) === true, 'Auto-update theme email allowed by default.');
+    $check(apply_filters('wp_send_new_user_notification_to_admin', true, null) === true, 'New user admin email allowed by default.');
+    $check(has_action('after_password_reset', 'wp_password_change_notification') !== false, 'Password reset admin notification hook intact by default.');
+
+    $saveHooks = Oyiso_Admin_Settings::save('save', 'wp-optimize/email-control', [
+        Oyiso_Email_Control::HOOK_AUTO_UPDATE           => '1',
+        Oyiso_Email_Control::HOOK_PASSWORD_CHANGE_ADMIN => '1',
+        Oyiso_Email_Control::HOOK_NEW_USER_ADMIN        => '1',
+    ]);
+    $check(!is_wp_error($saveHooks) && $saveHooks['errors'] === [], 'Saving the 3 WP Core hook switches succeeds.');
+    $check(apply_filters('auto_core_update_send_email', true, 'success', null, null) === false, 'Auto-update core email intercepted when enabled.');
+    $check(apply_filters('auto_plugin_update_send_email', true, []) === false, 'Auto-update plugin email intercepted when enabled.');
+    $check(apply_filters('auto_theme_update_send_email', true, []) === false, 'Auto-update theme email intercepted when enabled.');
+    $check(apply_filters('wp_send_new_user_notification_to_admin', true, null) === false, 'New user admin email intercepted when enabled.');
+    $check(has_action('after_password_reset', 'wp_password_change_notification') === false, 'Password reset admin notification removed when enabled.');
+
+    // Turning password-reset switch back OFF restores WP core action cleanly
+    Oyiso_Admin_Settings::save('save', 'wp-optimize/email-control', [
+        Oyiso_Email_Control::HOOK_PASSWORD_CHANGE_ADMIN => '0',
+    ]);
+    $check(has_action('after_password_reset', 'wp_password_change_notification') !== false, 'Disabling password reset switch restores wp_password_change_notification.');
+
+    // 4. Native-backed switches: Single Source of Truth read/write directly on WP, WooCommerce, Fluent Forms & Wordfence
+    update_option('comments_notify', '1');
+    update_option('moderation_notify', '1');
+    update_option('woocommerce_notify_low_stock', 'yes');
+    update_option('woocommerce_notify_no_stock', 'yes');
+    update_option('woocommerce_cancelled_order_settings', ['enabled' => 'yes', 'recipient' => 'ops@example.com']);
+    update_option('_fluentform_email_report_summary', ['status' => 'yes', 'send_to_type' => 'admin_email', 'sending_day' => 'Mon']);
+    delete_option(Oyiso_Email_Control::WF_BACKUP_OPTION);
+
+    $check(Oyiso_Email_Control::readNativeWpCommentDisabled() === false, 'Live-reads WP comment notifications as enabled.');
+    $check(Oyiso_Email_Control::readNativeWcStockDisabled() === false, 'Live-reads WC stock alerts as enabled.');
+    $check(Oyiso_Email_Control::readNativeWcCancelledAdminDisabled() === false, 'Live-reads WC cancelled order admin email as enabled.');
+    $check(Oyiso_Email_Control::readNativeFluentFormSummaryDisabled() === false, 'Live-reads Fluent Forms weekly summary as enabled.');
+    $check(Oyiso_Email_Control::readNativeWordfenceNonCriticalDisabled() === false, 'Live-reads Wordfence non-critical alerts as enabled.');
+
+    // Save all 5 native switches ON via Oyiso_Admin_Settings::save()
+    $saveNative = Oyiso_Admin_Settings::save('save', 'wp-optimize/email-control', [
+        Oyiso_Email_Control::NATIVE_WP_COMMENT         => '1',
+        Oyiso_Email_Control::NATIVE_WC_STOCK           => '1',
+        Oyiso_Email_Control::NATIVE_WC_CANCELLED_ADMIN => '1',
+        Oyiso_Email_Control::NATIVE_FF_WEEKLY_SUMMARY  => '1',
+        Oyiso_Email_Control::NATIVE_WF_NON_CRITICAL    => '1',
+    ]);
+    $check(!is_wp_error($saveNative) && $saveNative['errors'] === [], 'Saving native-backed switches succeeds.');
+
+    // Native options must NOT be mirrored inside wp_options['oyiso']
+    $storedOyiso = get_option('oyiso', []);
+    foreach (Oyiso_Email_Control::NATIVE_SWITCH_KEYS as $nativeKey) {
+        $check(!array_key_exists($nativeKey, $storedOyiso), "Native key {$nativeKey} must not be duplicated in wp_options['oyiso'].");
+    }
+
+    // Native options themselves are updated accurately while preserving unrelated fields
+    $check(get_option('comments_notify') === '' && get_option('moderation_notify') === '', 'WP comments_notify & moderation_notify updated to empty string.');
+    $check(get_option('woocommerce_notify_low_stock') === 'no' && get_option('woocommerce_notify_no_stock') === 'no', 'WC stock alert options updated to no.');
+    $wcCancelledAfter = get_option('woocommerce_cancelled_order_settings', []);
+    $check(($wcCancelledAfter['enabled'] ?? '') === 'no' && ($wcCancelledAfter['recipient'] ?? '') === 'ops@example.com', 'WC cancelled order enabled=no while preserving recipient.');
+    $ffAfter = get_option('_fluentform_email_report_summary', []);
+    $check(($ffAfter['status'] ?? '') === 'no' && ($ffAfter['sending_day'] ?? '') === 'Mon', 'Fluent Forms summary status=no while preserving sending_day.');
+    $check(wfConfig::get('email_summary_enabled') === '0' && wfConfig::get('alertOn_adminLogin') === '0' && wfConfig::get('alertOn_severityLevel') === '0', 'Wordfence non-critical alerts silenced via wfConfig::set().');
+    $check(wfConfig::get('alertOn_wafDeactivated') === '1' && wfConfig::get('alertOn_wordfenceDeactivated') === '1', 'Wordfence fatal alerts (wafDeactivated & wordfenceDeactivated) remain untouched.');
+
+    // External change in native WP / WC admin immediately reflects in Oyiso live reads (Single Source of Truth)
+    update_option('woocommerce_notify_low_stock', 'yes');
+    $check(Oyiso_Email_Control::readNativeWcStockDisabled() === false, 'Re-enabling WC low stock in WooCommerce admin immediately reflects in Oyiso.');
+    update_option('woocommerce_notify_low_stock', 'no');
+
+    // Rendered controls resolve native states cleanly without array callables
+    $renderer = new Oyiso_Admin_Settings_Fields();
+    $renderFields = $pages['wp-optimize/email-control']['fields'];
+    array_shift($renderFields);
+    ob_start();
+    $renderer->renderPage($renderFields, Oyiso_Email_Control::overlayNativeStates(Oyiso_Admin_Settings::options()), 'oyiso');
+    ob_end_clean();
+    $controlsById = [];
+    foreach ($renderer->controls() as $c) {
+        if (!empty($c['id'])) {
+            $controlsById[$c['id']] = $c;
+        }
+    }
+    $check(($controlsById[Oyiso_Email_Control::NATIVE_WC_STOCK]['value'] ?? null) === true, 'Rendered WC stock switch reflects live native disabled state.');
+    $check(is_bool($controlsById[Oyiso_Email_Control::NATIVE_WC_STOCK]['default'] ?? null), 'Serialized descriptor default resolves cleanly to bool.');
+
+    // 5. Resetting page restores Wordfence backup (including alertOn_severityLevel='75', alertOn_nonAdminLogin='0') and re-enables native emails
+    $resetRes = Oyiso_Admin_Settings::save('reset_page', 'wp-optimize/email-control', []);
+    $check(!is_wp_error($resetRes) && $resetRes['errors'] === [], 'reset_page on wp-optimize/email-control succeeds.');
+    $check(get_option('comments_notify') === '1' && get_option('moderation_notify') === '1', 'reset_page restores WP discussion email notifications.');
+    $check(get_option('woocommerce_notify_low_stock') === 'yes' && get_option('woocommerce_notify_no_stock') === 'yes', 'reset_page restores WC stock notifications.');
+    $check((get_option('woocommerce_cancelled_order_settings', [])['enabled'] ?? '') === 'yes', 'reset_page restores WC cancelled order notification.');
+    $check((get_option('_fluentform_email_report_summary', [])['status'] ?? '') === 'yes', 'reset_page restores Fluent Forms weekly summary.');
+    $check(wfConfig::get('alertOn_severityLevel') === '75' && wfConfig::get('alertOn_firstAdminLoginOnly') === '1' && wfConfig::get('alertOn_nonAdminLogin') === '0', 'reset_page restores exact backed-up Wordfence values.');
+    $check(get_option(Oyiso_Email_Control::WF_BACKUP_OPTION, null) === null, 'Wordfence backup option cleaned up after restore.');
+    $check(Oyiso_Email_Control::summaryCounts()['active'] === 0, 'Summary count returns 0 active after page reset.');
+
+    echo "OK ({$checks} checks passed)\n";
+} catch (Throwable $e) {
+    $failed = $e;
+} finally {
+    $restore = static function (string $name, mixed $orig): void {
+        if ($orig === null || $orig === false) {
+            delete_option($name);
+        } else {
+            update_option($name, $orig);
+        }
+    };
+    $restore('comments_notify', $origCommentsNotify);
+    $restore('moderation_notify', $origModerationNotify);
+    $restore('woocommerce_notify_low_stock', $origWcLow);
+    $restore('woocommerce_notify_no_stock', $origWcNo);
+    $restore('woocommerce_cancelled_order_settings', $origWcCancelled);
+    $restore('_fluentform_email_report_summary', $origFfSummary);
+    $restore(Oyiso_Email_Control::WF_BACKUP_OPTION, $origWfBackup);
+    if ($origVault === null || $origVault === false) {
+        delete_option(Oyiso_Secrets::VAULT_OPTION);
+    } else {
+        update_option(Oyiso_Secrets::VAULT_OPTION, $origVault, false);
+    }
+    Oyiso_Secrets::resetCache();
+    $restore('oyiso', $origOyiso);
+    Oyiso_Secrets::resetCache();
+}
+if ($failed !== null) {
+    fwrite(STDERR, 'FAIL: ' . $failed->getMessage() . "\n");
+    exit(1);
+}
