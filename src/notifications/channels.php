@@ -589,8 +589,8 @@ if (!function_exists('oyiso_notify_channels_get_fields')) {
                             [
                                 'id'                     => 'wecom_webhooks',
                                 'type'                   => 'group',
-                                'accordion_title_prefix' => 'Webhook 配置',
-                                'button_title'           => '添加 Key',
+                                'accordion_title_prefix' => '企业微信群',
+                                'button_title'           => '添加渠道',
                                 'accordion_title_number' => true,
                                 'accordion_title_auto'   => true,
                                 'accordion_title_by'     => ['name'],
@@ -644,7 +644,7 @@ if (!function_exists('oyiso_notify_channels_get_fields')) {
                             [
                                 'id'                     => 'telegram_channels',
                                 'type'                   => 'group',
-                                'accordion_title_prefix' => 'Telegram 渠道',
+                                'accordion_title_prefix' => 'Telegram 群组',
                                 'button_title'           => '添加渠道',
                                 'accordion_title_number' => true,
                                 'accordion_title_auto'   => true,

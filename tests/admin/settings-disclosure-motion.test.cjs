@@ -5340,8 +5340,9 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                 name: 'oyiso[oyiso_notify_channels][wecom_webhooks]',
                 type: 'group',
                 title: '企业微信',
-                button_title: '添加企业微信群',
+                button_title: '添加渠道',
                 accordion_title_prefix: '企业微信群',
+                accordion_title_by: ['name'],
                 value: [
                     { id: 'wc_alpha000001', enabled: true, name: '运维群', wecom_webhook_key: '', __has_secret_wecom_webhook_key: true, __masked_wecom_webhook_key: '••••0001' },
                 ],
@@ -5349,7 +5350,7 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
                 fields: [
                     { id: 'id', type: 'hidden', default: '', default_id_prefix: 'wc' },
                     { id: 'enabled', type: 'switcher', title: '启用', default: true },
-                    { id: 'name', type: 'text', title: '名称', default: '' },
+                    { id: 'name', type: 'text', title: '名称', default: '企业微信群' },
                     { id: 'wecom_webhook_key', type: 'text', title: 'Webhook Key', class: 'oyiso-secret-field', attributes: { type: 'password' } },
                 ],
             },
@@ -5421,6 +5422,8 @@ test('NotifyChannelPickerWidget live-syncs unified channels, tracks dirty diffs,
     const idInputs = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] input[type="hidden"][name$="[id]"]')];
     assert.equal(idInputs.length, 2);
     assert.match(idInputs[1].value, /^wc_[0-9a-f]{12}$/, 'new WeCom channel must auto-generate a wc_<12hex> id');
+    const triggers = [...f.document.querySelectorAll('[data-setting-group="wecom_webhooks"] .oyiso-setting-group-trigger')];
+    assert.ok(triggers[1].textContent.includes('企业微信群'), 'new group item accordion header must match default name input immediately');
     assert.equal(picker().querySelectorAll('.oyiso-channel-picker-item').length, 3, 'newly added channel must live-appear in picker');
 
     // Rename newly added channel -> live-updates label in picker.

@@ -1564,6 +1564,7 @@ function GroupField({ field, config, onNotify }) {
     const maximum = Number(field.max) || Infinity;
     const sectionTitle = field.accordion_title_prefix || field.title || '规则';
     const titleField = field.accordion_title_by?.[0];
+    const titleSource = titleField ? field.fields.find(source => source.id === titleField) : null;
     const enabledField = field.fields.find(source => source.id === 'enabled' && source.type === 'switcher');
 
     const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1745,7 +1746,7 @@ function GroupField({ field, config, onNotify }) {
             <input type="hidden" ref={marker} name={field.name} value="" />
             {items.map((item, index) => {
                 const scope = field.name + '[' + index + ']';
-                const title = titles[item.key] ?? text(item.value[titleField]);
+                const title = titles[item.key] ?? text(item.value[titleField] ?? titleSource?.default);
                 const isEnabled = enabledField
                     ? (Object.hasOwn(enabledMap, item.key) ? enabledMap[item.key] : checked(item.value.enabled ?? enabledField.default))
                     : null;
