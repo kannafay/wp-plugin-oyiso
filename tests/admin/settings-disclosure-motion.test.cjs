@@ -156,7 +156,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
                 </div>
             </form>
         </div>
-        <script id="oyiso-settings-schema" type="application/json">${JSON.stringify(schema)}</script>
+        <script id="oyiso-settings-schema" type="application/json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>
     </body></html>`;
 
     const dom = new JSDOM(html, {
@@ -5053,4 +5053,168 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     assert.match(checkoutCss, /\.oyiso-accent-divider\s*\{\s*display:\s*none;/);
     assert.match(restApiPhp, /'oyiso-settings'[\s\S]*?\},\s*25\);/);
     assert.match(restApiCss, /\.oyiso-settings \.oyiso-rest-api-docs \.button\.oyiso-mcp-adapter-btn\.is-active/);
+});
+
+test('save submits only modified top-level fields, keeps code_editor files paired, and surfaces clear WAF 403 notice', async t => {
+    const f = createFixture(t, {
+        extraMenu: [{
+            id: 'code-analytics',
+            title: '代码与统计',
+            pages: [{ id: 'code-analytics/custom-code', title: '自定义代码' }],
+        }],
+        extraFields: [
+            {
+                key: 'oyiso-setting-code-head',
+                id: 'oyiso_custom_code_head',
+                name: 'oyiso[oyiso_custom_code_head]',
+                type: 'code_editor',
+                title: 'Head 自定义代码',
+                value: '<script>window.__oyiso_ga = 1;</script>',
+                files_name: 'oyiso[oyiso_custom_code_head_files]',
+                files_value: [{ id: 'f1', name: 'ga.html', enabled: true, content: '<script>window.__oyiso_ga = 1;</script>' }],
+                settings: {
+                    multiFile: true,
+                    filesOption: 'oyiso_custom_code_head_files',
+                    filename: 'head.html',
+                },
+            },
+        ],
+        extraSections: `
+            <section class="oyiso-settings-section" data-section-id="code-analytics/custom-code" hidden>
+                <div class="oyiso-settings-block">
+                    <div class="oyiso-setting" data-setting-id="oyiso_custom_code_head">
+                        <div class="oyiso-setting-body">
+                            <div data-setting-control="oyiso-setting-code-head"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        `,
+    });
+    await settle(60);
+
+    const requests = [];
+    let failWithWaf403 = false;
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push({
+            operation: params.get('operation'),
+            rawSettings: params.get('settings') || '',
+            settings: JSON.parse(params.get('settings') || '{}'),
+        });
+        if (failWithWaf403) {
+            return {
+                ok: false,
+                status: 403,
+                async json() { throw new SyntaxError('Unexpected token < in JSON'); },
+            };
+        }
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, data: { notice: '设置已保存', errors: {} } };
+            },
+        };
+    };
+
+    // Toggle only an unrelated switch on checkout-shipping.
+    const switchBtn = f.document.querySelector('#oyiso-setting-2');
+    assert.ok(switchBtn);
+    switchBtn.click();
+    await settle(40);
+
+    const saveBtn = f.document.querySelector('.oyiso-settings-save');
+    assert.ok(saveBtn && !saveBtn.disabled, 'save button should be enabled after toggling switch');
+    saveBtn.click();
+    await settle(80);
+
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].settings, { oyiso_wc_checkout_maintenance_enabled: '1' });
+    assert.doesNotMatch(requests[0].rawSettings, /<script>/i, 'untouched custom code must not be submitted when saving another page');
+    assert.equal('oyiso_custom_code_head' in requests[0].settings, false);
+    assert.equal('oyiso_custom_code_head_files' in requests[0].settings, false);
+    assert.equal('oyiso_wc_shipping_maintenance_rules' in requests[0].settings, false);
+
+    // Modifying code_editor files submits both main code option and filesOption paired together.
+    const filesInput = f.document.querySelector('input[name="oyiso[oyiso_custom_code_head_files]"]');
+    assert.ok(filesInput, 'multi-file code_editor hidden files input should exist');
+    filesInput.value = JSON.stringify([{ id: 'f1', name: 'ga.html', enabled: true, content: '<script>window.__oyiso_ga = 2;</script>' }]);
+    filesInput.dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    await settle(40);
+    saveBtn.click();
+    await settle(80);
+
+    assert.equal(requests.length, 2);
+    assert.equal('oyiso_custom_code_head' in requests[1].settings, true, 'main code option must stay paired with filesOption');
+    assert.equal('oyiso_custom_code_head_files' in requests[1].settings, true);
+    assert.equal('oyiso_wc_checkout_maintenance_enabled' in requests[1].settings, false);
+    assert.equal('oyiso_wc_shipping_maintenance_rules' in requests[1].settings, false);
+
+    // Non-JSON HTTP 403 surfaces WAF-specific error message instead of generic HTTP 403 text.
+    failWithWaf403 = true;
+    switchBtn.click();
+    await settle(40);
+    saveBtn.click();
+    await settle(80);
+
+    assert.equal(requests.length, 3);
+    const toastText = f.document.body.textContent || '';
+    assert.match(toastText, /防火墙|WAF/);
+    assert.match(toastText, /HTTP 403/);
+});
+
+test('GroupField animated delete triggers unsaved badge, single-item revert restores rule, and save sends empty delta', async t => {
+    const f = createFixture(t);
+    await settle(60);
+
+    assert.equal(f.document.querySelectorAll('.oyiso-setting-group-item').length, 1);
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+
+    // Click trash button on the only rule and wait for animated exit completion (280ms fallback).
+    const deleteBtn = f.document.querySelector('.oyiso-setting-group-item [aria-label="删除规则"]');
+    assert.ok(deleteBtn, 'delete rule button should exist');
+    deleteBtn.click();
+    await settle(340);
+
+    assert.equal(f.document.querySelectorAll('.oyiso-setting-group-item').length, 0);
+    const unsavedBadge = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedBadge, 'unsaved badge must appear immediately after animated rule deletion');
+    const saveBtn = f.document.querySelector('.oyiso-settings-save');
+    assert.ok(saveBtn && !saveBtn.disabled, 'save button must activate after deleting rule');
+
+    // Open unsaved popover and revert the deleted rule.
+    unsavedBadge.click();
+    await settle(40);
+    const popoverText = f.document.querySelector('.oyiso-unsaved-popover')?.textContent || '';
+    assert.match(popoverText, /1 条/);
+    assert.match(popoverText, /0 条/);
+    const revertBtn = f.document.querySelector('.oyiso-unsaved-item-revert');
+    assert.ok(revertBtn, 'single-item revert button must be present');
+    revertBtn.click();
+    await settle(80);
+
+    assert.equal(f.document.querySelectorAll('.oyiso-setting-group-item').length, 1, 'reverting must restore the deleted rule');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'dirty badge clears after reverting');
+
+    // Delete again and save — verify only the cleared group option is submitted.
+    const requests = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push(JSON.parse(params.get('settings') || '{}'));
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, data: { notice: '设置已保存', errors: {} } };
+            },
+        };
+    };
+    f.document.querySelector('.oyiso-setting-group-item [aria-label="删除规则"]').click();
+    await settle(340);
+    f.document.querySelector('.oyiso-settings-save').click();
+    await settle(80);
+
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0], { oyiso_wc_shipping_maintenance_rules: '' });
 });

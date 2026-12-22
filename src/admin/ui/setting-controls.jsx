@@ -1439,6 +1439,7 @@ function GroupField({ field, config, onNotify }) {
     const enterFrameRef = useRef(0);
     const flipRectsRef = useRef(null);
     const activeAnimsRef = useRef(new Set());
+    const pendingNotifyRef = useRef(false);
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
     const [enabledMap, setEnabledMap] = useState({});
@@ -1528,14 +1529,20 @@ function GroupField({ field, config, onNotify }) {
                 }
             }
         }
+
+        // 3. Fire form change notification strictly after React commits DOM additions/removals/reorders.
+        if (pendingNotifyRef.current) {
+            pendingNotifyRef.current = false;
+            notifyChange(marker.current);
+        }
     }, [items]);
 
     function add() {
         if (items.length >= maximum) return;
         const key = sequence.current++;
         enteringKeysRef.current.add(key);
+        pendingNotifyRef.current = true;
         setItems(previous => [...previous, { key, value: {}, added: true, entering: !reducedMotion() }]);
-        queueMicrotask(() => notifyChange(marker.current));
     }
 
     function remove(key) {
@@ -1544,8 +1551,8 @@ function GroupField({ field, config, onNotify }) {
 
         const slot = itemRefs.current.get(key);
         if (!slot || reducedMotion()) {
+            pendingNotifyRef.current = true;
             setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
-            queueMicrotask(() => notifyChange(marker.current));
             return;
         }
 
@@ -1564,8 +1571,8 @@ function GroupField({ field, config, onNotify }) {
                 removeTimersRef.current.delete(key);
             }
             removingKeysRef.current.delete(key);
+            pendingNotifyRef.current = true;
             setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
-            queueMicrotask(() => notifyChange(marker.current));
         };
         const onEnd = event => {
             if (event.target === slot && event.propertyName === 'grid-template-rows') {
@@ -1589,13 +1596,13 @@ function GroupField({ field, config, onNotify }) {
             }
             flipRectsRef.current = snapshot;
         }
+        pendingNotifyRef.current = true;
         setItems(previous => {
             if (shifted < 0 || shifted >= previous.length) return previous;
             const next = [...previous];
             [next[index], next[shifted]] = [next[shifted], next[index]];
             return next;
         });
-        queueMicrotask(() => notifyChange(marker.current));
     }
 
     return (

@@ -2498,6 +2498,9 @@ final class Oyiso_Admin_Settings
             if (!is_array($raw)) return [];
             return array_values(array_filter(wp_kses_post_deep($raw), static fn($item): bool => $item !== ''));
         }
+        if ($type === 'group' && !is_array($raw)) {
+            return [];
+        }
         if ($type === 'fieldset' && is_array($raw) && !empty($field['fields']) && is_array($field['fields'])) {
             $sanitized = wp_kses_post_deep($raw);
             foreach (self::flattenFields($field['fields']) as $child) {

@@ -559,6 +559,41 @@ function formSnapshot(form) {
     return JSON.stringify(formSnapshotObject(form));
 }
 
+function diffSubmittedSettings(snapshot, baseline, fields) {
+    if (!baseline || typeof baseline !== 'object') return snapshot;
+    const delta = Object.create(null);
+    const keys = new Set([...Object.keys(baseline), ...Object.keys(snapshot)]);
+    for (const key of keys) {
+        const hasBefore = Object.hasOwn(baseline, key);
+        const hasAfter = Object.hasOwn(snapshot, key);
+        if (hasBefore && hasAfter && JSON.stringify(baseline[key]) === JSON.stringify(snapshot[key])) {
+            continue;
+        }
+        delta[key] = hasAfter ? snapshot[key] : '';
+    }
+    for (const field of fields || []) {
+        if (field.type !== 'code_editor' || !field.id || !field.settings?.filesOption) continue;
+        const mainKey = field.id;
+        const filesKey = String(field.settings.filesOption);
+        if ((mainKey in delta) || (filesKey in delta)) {
+            if (Object.hasOwn(snapshot, mainKey)) delta[mainKey] = snapshot[mainKey];
+            if (Object.hasOwn(snapshot, filesKey)) delta[filesKey] = snapshot[filesKey];
+        }
+    }
+    if ((('agent_mcp_namespaces' in delta) || ('agent_write_tools' in delta)) && Object.hasOwn(snapshot, 'agent_plugin_tools_version')) {
+        delta.agent_plugin_tools_version = snapshot.agent_plugin_tools_version;
+    }
+    return delta;
+}
+
+function saveErrorMessage(response, result) {
+    if (result?.data?.error) return result.data.error;
+    if (response?.status === 403 && !result) {
+        return '保存请求被服务器防火墙或安全规则拦截（HTTP 403），请检查 WAF 配置后重试。';
+    }
+    return `设置保存失败（HTTP ${response?.status ?? 0}），请重试。`;
+}
+
 function stripTags(value) {
     return typeof value === 'string' ? value.replace(/<[^>]*>/g, '').trim() : '';
 }
@@ -2190,10 +2225,18 @@ function Settings({ schema, config, form }) {
         setErrors({});
         window.tinymce?.triggerSave?.();
         const submittedRevision = revision.current;
-        const snapshot = operation === 'save' ? submittedSettings(form) : null;
+        const snapshot = operation === 'save' ? formSnapshotObject(form) : null;
+        const delta = operation === 'save' && snapshot
+            ? diffSubmittedSettings(snapshot, baselineSettingsRef.current, baselineFieldsRef.current)
+            : null;
+        if (operation === 'save' && delta && Object.keys(delta).length === 0) {
+            pending.current = false;
+            setSaving(false);
+            return;
+        }
         const resetIds = operation === 'reset_fields' && Array.isArray(extra?.ids) ? extra.ids : [];
         const values = new URLSearchParams();
-        if (operation === 'save') values.set('settings', JSON.stringify(snapshot));
+        if (operation === 'save') values.set('settings', JSON.stringify(delta));
         if (operation === 'reset_fields') values.set('settings', JSON.stringify(resetIds));
         values.set('action', config.action);
         values.set('nonce', config.nonce);
@@ -2204,7 +2247,7 @@ function Settings({ schema, config, form }) {
             let result = null;
             try { result = await response.json(); } catch { /* Non-JSON response */ }
             if (!response.ok || !result?.success) {
-                throw new Error(result?.data?.error || `设置保存失败（HTTP ${response.status}），请重试。`);
+                throw new Error(saveErrorMessage(response, result));
             }
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
@@ -2528,7 +2571,7 @@ function Settings({ schema, config, form }) {
             let result = null;
             try { result = await response.json(); } catch { /* Non-JSON response */ }
             if (!response.ok || !result?.success) {
-                throw new Error(result?.data?.error || `设置保存失败（HTTP ${response.status}），请重试。`);
+                throw new Error(saveErrorMessage(response, result));
             }
             const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
             if (serverOptions && appliedKeys.length > 0) {
