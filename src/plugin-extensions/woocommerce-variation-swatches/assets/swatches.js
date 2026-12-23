@@ -1710,7 +1710,7 @@
         return false;
     }
 
-    async function ajaxAddToCart(productId, variationId, variationAttrs, quantity, triggerBtn) {
+    async function ajaxAddToCart(productId, variationId, variationAttrs, quantity, triggerBtn, onBeforeNotify) {
         const formData = new FormData();
         formData.append('action', cfg.ajaxAction);
         formData.append('nonce', cfg.nonce);
@@ -1759,9 +1759,10 @@
                 }
             });
             try {
-                const fragParams = window.wc_cart_fragments_params;
+                const fragParams = window.wc_cart_fragments_params || window.wd_cart_fragments_params;
                 if (fragParams && fragParams.fragment_name && window.sessionStorage) {
                     window.sessionStorage.setItem(fragParams.fragment_name, JSON.stringify(data.fragments));
+                    window.sessionStorage.setItem('wc_cart_created', String(Date.now()));
                     if (data.cart_hash && fragParams.cart_hash_key) {
                         window.sessionStorage.setItem(fragParams.cart_hash_key, data.cart_hash);
                         if (window.localStorage) window.localStorage.setItem(fragParams.cart_hash_key, data.cart_hash);
@@ -1785,6 +1786,15 @@
             // Optional block cart store
         }
 
+        // Allow caller (e.g. quick-select modal) to close and release scroll lock BEFORE opening theme cart drawers
+        if (typeof onBeforeNotify === 'function') {
+            try {
+                onBeforeNotify(data);
+            } catch {
+                // Ignore caller cleanup errors
+            }
+        }
+
         if (afterMode === 'redirect' && (data.cart_url || cfg.cartUrl)) {
             window.location.href = data.cart_url || cfg.cartUrl;
             return data;
@@ -1792,13 +1802,17 @@
 
         if (afterMode === 'drawer') {
             if (window.jQuery) {
-                // Pass an empty jQuery collection so WC core's updateButton doesn't add `.added`
-                // (which themes like Blocksy hide via display:none) or inject a stray View Cart link on the card.
-                window.jQuery(document.body).trigger('added_to_cart', [
-                    data.fragments || {},
-                    data.cart_hash || '',
-                    window.jQuery(),
-                ]);
+                try {
+                    // Pass an empty jQuery collection so WC core's updateButton doesn't add `.added`
+                    // (which themes like Blocksy hide via display:none) or inject a stray View Cart link on the card.
+                    window.jQuery(document.body).trigger('added_to_cart', [
+                        data.fragments || {},
+                        data.cart_hash || '',
+                        window.jQuery(),
+                    ]);
+                } catch {
+                    // Isolate third-party added_to_cart listener errors (e.g. WoodMart fragment timestamp checks)
+                }
             }
             // Fallback for themes / WC Blocks Mini-Cart that don't listen to jQuery added_to_cart
             setTimeout(() => {
@@ -1807,8 +1821,12 @@
                 }
             }, 120);
         } else if (window.jQuery) {
-            // Quietly refresh fragments without forcing theme side-cart drawers open
-            window.jQuery(document.body).trigger('wc_fragments_refreshed');
+            try {
+                // Quietly refresh fragments without forcing theme side-cart drawers open
+                window.jQuery(document.body).trigger('wc_fragments_refreshed');
+            } catch {
+                // Isolate third-party fragment refresh errors
+            }
         }
 
         return data;
@@ -2418,7 +2436,18 @@
             renderModal();
 
             try {
-                await ajaxAddToCart(modalState.product.product_id, matched.variation_id, modalState.selected, modalState.qty, submitBtn);
+                await ajaxAddToCart(
+                    modalState.product.product_id,
+                    matched.variation_id,
+                    modalState.selected,
+                    modalState.qty,
+                    submitBtn,
+                    () => {
+                        if (modalState.open && submitToken === modalRequestSeq) {
+                            closeModal();
+                        }
+                    }
+                );
                 if (modalState.open && submitToken === modalRequestSeq) {
                     closeModal();
                 }
@@ -2426,12 +2455,13 @@
                     showToast(i18n.added || 'Added to cart', true);
                 }
             } catch (err) {
+                const errMsg = (typeof err === 'string' ? err : (err && err.message)) || i18n.loadError || 'Add to cart failed.';
                 if (modalState.open && submitToken === modalRequestSeq) {
                     modalState.submitting = false;
-                    modalState.error = err.message || i18n.loadError || 'Add to cart failed.';
+                    modalState.error = errMsg;
                     renderModal();
                 } else {
-                    showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
+                    showToast(errMsg, false);
                 }
             }
             return;

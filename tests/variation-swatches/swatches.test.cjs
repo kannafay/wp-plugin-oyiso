@@ -1776,3 +1776,76 @@ test('tooltip clamps strictly within visible viewport excluding scrollbar width'
     assert.equal(tipW, 261);
     assert.ok(x + tipW <= 1263 - 8, `tooltip right edge (${x + tipW}) must stay inside clientWidth - 8 (1255) instead of clipping behind scrollbar`);
 });
+
+test('modal add-to-cart writes wc_cart_created, closes modal before triggering drawer, and isolates throwing added_to_cart listeners', async () => {
+    const preloaded = {
+        '9234': {
+            product_id: 9234,
+            title: 'WGA 50000 Puffs',
+            permalink: 'http://vape.local/product/wga/',
+            price_html: '99,00 zł',
+            sku: 'W50K',
+            image: '',
+            attributes: [{
+                key: 'attribute_pa_flavors',
+                label: 'Flavors',
+                style: 'label',
+                terms: [{ slug: 'fresh-mint', label: 'Fresh Mint' }],
+            }],
+            variations: [{
+                variation_id: 9255,
+                attributes: { attribute_pa_flavors: 'fresh-mint' },
+                in_stock: true,
+                is_purchasable: true,
+            }],
+        },
+    };
+
+    const { window, document } = bootDom(`
+        <li class="product">
+            <a href="#" data-oyiso-swatch-trigger="9234" data-oyiso-swatch-mode="modal">Open</a>
+        </li>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `, {
+        settings: { afterAddToCart: 'drawer' },
+        onFetch: async () => ({
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    cart_hash: 'hash-woodmart',
+                    cart_count: 1,
+                    fragments: { 'div.widget_shopping_cart_content': '<div class="widget_shopping_cart_content">1</div>' },
+                },
+            }),
+        }),
+    });
+
+    window.wc_cart_fragments_params = {
+        fragment_name: 'wc_fragments_test',
+        cart_hash_key: 'wc_cart_hash_test',
+    };
+
+    let modalWasClosedBeforeTrigger = false;
+    window.jQuery = () => ({
+        trigger(eventName) {
+            if (eventName === 'added_to_cart') {
+                const modal = document.getElementById('oyiso-swatch-modal');
+                modalWasClosedBeforeTrigger = !modal.classList.contains('is-open');
+                // Reproduce WoodMart updateCartFragmentsFix.js throwing a bare string
+                throw 'No cart_created';
+            }
+        },
+    });
+
+    document.querySelector('[data-oyiso-swatch-trigger="9234"]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+    modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavors"][data-value="fresh-mint"]').click();
+    modal.querySelector('[data-oyiso-modal-submit]').click();
+    await new Promise(r => setTimeout(r, 20));
+
+    assert.equal(modalWasClosedBeforeTrigger, true, 'modal must close BEFORE triggering added_to_cart so theme cart drawer is never covered by modal backdrop');
+    assert.equal(modal.classList.contains('is-open'), false, 'throwing third-party added_to_cart listener must not keep modal open');
+    assert.equal(modal.querySelector('[data-oyiso-modal-error]').textContent, '', 'throwing third-party listener must not display fake loadError');
+    assert.ok(window.sessionStorage.getItem('wc_cart_created'), 'wc_cart_created timestamp must be written alongside cart_hash');
+});
