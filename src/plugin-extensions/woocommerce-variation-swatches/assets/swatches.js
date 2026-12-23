@@ -236,8 +236,26 @@
         return sizer;
     }
 
+    function getVisibleViewport() {
+        const docEl = document.documentElement;
+        const docW = docEl && docEl.clientWidth > 0 ? docEl.clientWidth : 0;
+        const docH = docEl && docEl.clientHeight > 0 ? docEl.clientHeight : 0;
+        const winW = window.innerWidth || 0;
+        const winH = window.innerHeight || 0;
+        const vv = window.visualViewport;
+        const vvW = vv && vv.width > 0 ? vv.width : 0;
+        const vvH = vv && vv.height > 0 ? vv.height : 0;
+        const widths = [docW, vvW, winW].filter(n => n > 0);
+        const heights = [docH, vvH, winH].filter(n => n > 0);
+        return {
+            width: widths.length ? Math.min(...widths) : 0,
+            height: heights.length ? Math.min(...heights) : 0,
+        };
+    }
+
     function measureTooltipSize(text, tip) {
-        const isNarrow = typeof window.innerWidth === 'number' && window.innerWidth < 280;
+        const vpW = getVisibleViewport().width;
+        const isNarrow = vpW > 0 && vpW < 280;
         if (isNarrow !== tipCacheViewportNarrow) {
             tipCacheViewportNarrow = isNarrow;
             tipSizeCache.clear();
@@ -301,18 +319,24 @@
 
     function computeTooltipPosition(target, size) {
         const rect = target.getBoundingClientRect();
+        const vp = getVisibleViewport();
         const tipWidth = size.width;
         const tipHeight = size.height;
         const pad = 8;
         const topMin = pad + getAdminBarOffset();
         let left = rect.left + rect.width / 2 - tipWidth / 2;
-        left = Math.max(pad, Math.min(window.innerWidth - tipWidth - pad, left));
+        if (vp.width > 0) {
+            const maxLeft = Math.max(pad, vp.width - tipWidth - pad);
+            left = Math.max(pad, Math.min(maxLeft, left));
+        } else {
+            left = Math.max(pad, left);
+        }
         let top = rect.top - tipHeight - 8;
         if (top < topMin) {
             top = rect.bottom + 8;
-            if (window.innerHeight > 0 && top + tipHeight > window.innerHeight - pad) {
-                top = Math.max(topMin, window.innerHeight - tipHeight - pad);
-            }
+        }
+        if (vp.height > 0 && top + tipHeight > vp.height - pad) {
+            top = Math.max(topMin, vp.height - tipHeight - pad);
         }
         return { x: Math.round(left), y: Math.round(top) };
     }

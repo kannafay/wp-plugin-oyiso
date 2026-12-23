@@ -1745,5 +1745,34 @@ test('tooltip caches measured sizes, skips duplicate same-swatch child hovers, a
     );
     assert.match(css, /\.oyiso-swatch-tooltip\s*\{[^}]*contain:\s*layout\s+style;/);
     assert.match(css, /\.oyiso-swatch-tooltip-sizer\s*\{[^}]*contain:\s*layout\s+style;/);
+    assert.match(css, /\.oyiso-swatch-tooltip-sizer\s*\{[^}]*max-width:\s*min\(260px,\s*calc\(100%\s*-\s*16px\)\);/);
     assert.doesNotMatch(css, /\.oyiso-swatch-tooltip__text[^}]*filter:\s*blur\(/, 'tooltip cross-fade must not animate blur filter');
+});
+
+test('tooltip clamps strictly within visible viewport excluding scrollbar width', () => {
+    const { window, document } = bootDom(`
+        <button id="right-edge" type="button" class="oyiso-swatch" data-oyiso-tooltip="Lemon Lime & Watermelon Ice & Black Ice Dragon Fruit Strawberry & Love 66">R</button>
+    `);
+
+    // Simulate Windows Chrome: window.innerWidth=1280 includes a 17px scrollbar while clientWidth=1263
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1263, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 900, configurable: true });
+
+    const btn = document.getElementById('right-edge');
+    btn.getBoundingClientRect = () => ({ left: 1180, top: 600, width: 32, height: 32, right: 1212, bottom: 632 });
+
+    const sizer = document.createElement('div');
+    sizer.id = 'oyiso-swatch-tooltip-sizer';
+    sizer.getBoundingClientRect = () => ({ width: 260, height: 48, left: 0, top: 0, right: 260, bottom: 48 });
+    document.body.appendChild(sizer);
+
+    btn.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    const tip = document.getElementById('oyiso-swatch-tooltip');
+    const x = parseInt(tip.style.getPropertyValue('--oyiso-tip-x'), 10);
+    const tipW = parseInt(tip.style.width, 10);
+
+    assert.equal(tipW, 261);
+    assert.ok(x + tipW <= 1263 - 8, `tooltip right edge (${x + tipW}) must stay inside clientWidth - 8 (1255) instead of clipping behind scrollbar`);
 });
