@@ -1569,6 +1569,21 @@ html.oyiso-swatch-scroll-lock-no-bar {
     overflow: hidden !important;
 }
 
+/* Keep theme & plugin slide-out cart drawers stacked above the quick-select modal when both remain open */
+html.oyiso-swatch-modal-open .wd-close-side.wd-close-side-opened {
+    z-index: 170025 !important;
+}
+
+html.oyiso-swatch-modal-open .cart-widget-side,
+html.oyiso-swatch-modal-open .wc-block-components-drawer__screen-overlay:not(.wc-block-components-drawer__screen-overlay--is-hidden),
+html.oyiso-swatch-modal-open .elementor-menu-cart--shown .elementor-menu-cart__container,
+html.oyiso-swatch-modal-open .ct-drawer-canvas.active,
+html.oyiso-swatch-modal-open .ast-mobile-cart-active #astra-mobile-cart-drawer,
+html.oyiso-swatch-modal-open .xoo-wsc-cart-active .xoo-wsc-modal,
+html.oyiso-swatch-modal-open .fkcart-modal-open .fkcart-modal {
+    z-index: 170030 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .oyiso-swatches .oyiso-swatch,
     .oyiso-swatches .oyiso-swatch--auto-image::before,

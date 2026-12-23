@@ -1777,7 +1777,7 @@ test('tooltip clamps strictly within visible viewport excluding scrollbar width'
     assert.ok(x + tipW <= 1263 - 8, `tooltip right edge (${x + tipW}) must stay inside clientWidth - 8 (1255) instead of clipping behind scrollbar`);
 });
 
-test('modal add-to-cart writes wc_cart_created, closes modal before triggering drawer, and isolates throwing added_to_cart listeners', async () => {
+test('modal add-to-cart in drawer mode keeps modal open, elevates theme cart drawer z-index, writes wc_cart_created, and isolates throwing listeners', async () => {
     const preloaded = {
         '9234': {
             product_id: 9234,
@@ -1802,6 +1802,7 @@ test('modal add-to-cart writes wc_cart_created, closes modal before triggering d
     };
 
     const { window, document } = bootDom(`
+        <div class="cart-widget-side wd-side-hidden"></div>
         <li class="product">
             <a href="#" data-oyiso-swatch-trigger="9234" data-oyiso-swatch-mode="modal">Open</a>
         </li>
@@ -1826,12 +1827,10 @@ test('modal add-to-cart writes wc_cart_created, closes modal before triggering d
         cart_hash_key: 'wc_cart_hash_test',
     };
 
-    let modalWasClosedBeforeTrigger = false;
     window.jQuery = () => ({
         trigger(eventName) {
             if (eventName === 'added_to_cart') {
-                const modal = document.getElementById('oyiso-swatch-modal');
-                modalWasClosedBeforeTrigger = !modal.classList.contains('is-open');
+                document.querySelector('.cart-widget-side').classList.add('wd-opened');
                 // Reproduce WoodMart updateCartFragmentsFix.js throwing a bare string
                 throw 'No cart_created';
             }
@@ -1840,12 +1839,30 @@ test('modal add-to-cart writes wc_cart_created, closes modal before triggering d
 
     document.querySelector('[data-oyiso-swatch-trigger="9234"]').click();
     const modal = document.getElementById('oyiso-swatch-modal');
+    assert.equal(document.documentElement.classList.contains('oyiso-swatch-modal-open'), true);
     modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavors"][data-value="fresh-mint"]').click();
     modal.querySelector('[data-oyiso-modal-submit]').click();
     await new Promise(r => setTimeout(r, 20));
 
-    assert.equal(modalWasClosedBeforeTrigger, true, 'modal must close BEFORE triggering added_to_cart so theme cart drawer is never covered by modal backdrop');
-    assert.equal(modal.classList.contains('is-open'), false, 'throwing third-party added_to_cart listener must not keep modal open');
+    assert.equal(modal.classList.contains('is-open'), true, 'drawer mode must keep variation modal open for consecutive selections');
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').disabled, false, 'submit button must leave loading state and be ready for next add');
     assert.equal(modal.querySelector('[data-oyiso-modal-error]').textContent, '', 'throwing third-party listener must not display fake loadError');
     assert.ok(window.sessionStorage.getItem('wc_cart_created'), 'wc_cart_created timestamp must be written alongside cart_hash');
+
+    // Pressing Escape while cart drawer is open on top must NOT close the variation modal underneath
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(modal.classList.contains('is-open'), true, 'Escape should yield to open cart drawer before closing modal');
+
+    // Once cart drawer closes, Escape closes the modal and clears html.oyiso-swatch-modal-open
+    document.querySelector('.cart-widget-side').classList.remove('wd-opened');
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(modal.classList.contains('is-open'), false);
+    assert.equal(document.documentElement.classList.contains('oyiso-swatch-modal-open'), false);
+
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /html\.oyiso-swatch-modal-open \.wd-close-side\.wd-close-side-opened\s*\{\s*z-index:\s*170025\s*!important;/);
+    assert.match(css, /html\.oyiso-swatch-modal-open \.cart-widget-side[\s\S]*?z-index:\s*170030\s*!important;/);
 });

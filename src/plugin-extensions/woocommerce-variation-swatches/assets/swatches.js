@@ -1665,18 +1665,23 @@
     // -------------------------------------------------------------------------
     // 6. AJAX Add to Cart + WC Classic & Block Cart Sync
     // -------------------------------------------------------------------------
+    const OPEN_CART_DRAWER_SELECTOR = [
+        '.cart-widget-side.wd-opened',
+        '.wc-block-components-drawer__screen-overlay:not(.wc-block-components-drawer__screen-overlay--is-hidden)',
+        '.elementor-menu-cart--shown',
+        '.ct-drawer-canvas.active',
+        '.ast-mobile-cart-active',
+        '.xoo-wsc-cart-active',
+        '.fkcart-modal-open',
+    ].join(', ');
+
+    function isThemeCartDrawerOpen() {
+        return Boolean(document.querySelector(OPEN_CART_DRAWER_SELECTOR));
+    }
+
     function openThemeCartDrawer() {
         // 1. Check if a known slide-out cart drawer is already visibly open (note: WC Blocks keeps its overlay in DOM with --is-hidden when closed)
-        const openSelectors = [
-            '.cart-widget-side.wd-opened',
-            '.wc-block-components-drawer__screen-overlay:not(.wc-block-components-drawer__screen-overlay--is-hidden)',
-            '.elementor-menu-cart--shown',
-            '.ct-drawer-canvas.active',
-            '.ast-mobile-cart-active',
-            '.xoo-wsc-cart-active',
-            '.fkcart-modal-open',
-        ];
-        if (document.querySelector(openSelectors.join(', '))) {
+        if (isThemeCartDrawerOpen()) {
             return true;
         }
 
@@ -2235,6 +2240,7 @@
             resetDialogSizeStyles(dialog);
             root.classList.remove('is-open');
             root.setAttribute('aria-hidden', 'true');
+            document.documentElement.classList.remove('oyiso-swatch-modal-open');
             unlockPageScroll();
             return;
         }
@@ -2267,6 +2273,7 @@
         }
 
         lockPageScroll();
+        document.documentElement.classList.add('oyiso-swatch-modal-open');
         const rafToken = ++modalOpenRafSeq;
         requestAnimationFrame(() => {
             if (!modalState.open || rafToken !== modalOpenRafSeq) return;
@@ -2435,6 +2442,8 @@
             modalState.error = '';
             renderModal();
 
+            const afterMode = settings.afterAddToCart || 'drawer';
+            hideTooltip(true);
             try {
                 await ajaxAddToCart(
                     modalState.product.product_id,
@@ -2442,16 +2451,24 @@
                     modalState.selected,
                     modalState.qty,
                     submitBtn,
-                    () => {
-                        if (modalState.open && submitToken === modalRequestSeq) {
-                            closeModal();
+                    afterMode === 'drawer'
+                        ? null
+                        : () => {
+                            if (modalState.open && submitToken === modalRequestSeq) {
+                                closeModal();
+                            }
                         }
-                    }
                 );
                 if (modalState.open && submitToken === modalRequestSeq) {
-                    closeModal();
+                    if (afterMode === 'drawer') {
+                        modalState.submitting = false;
+                        modalState.error = '';
+                        renderModal();
+                    } else {
+                        closeModal();
+                    }
                 }
-                if ((settings.afterAddToCart || 'drawer') === 'stay') {
+                if (afterMode === 'stay') {
                     showToast(i18n.added || 'Added to cart', true);
                 }
             } catch (err) {
@@ -2601,7 +2618,7 @@
                 return;
             }
         }
-        if (e.key === 'Tab' && modalState.open) {
+        if (e.key === 'Tab' && modalState.open && !isThemeCartDrawerOpen()) {
             const root = document.getElementById('oyiso-swatch-modal');
             const dialog = root && root.querySelector('.oyiso-swatch-modal__dialog');
             const focusables = getModalFocusable(dialog);
@@ -2618,7 +2635,7 @@
             }
             return;
         }
-        if (e.key === 'Escape' && modalState.open) {
+        if (e.key === 'Escape' && modalState.open && !isThemeCartDrawerOpen()) {
             closeModal();
         }
     });
