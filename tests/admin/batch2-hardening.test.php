@@ -73,6 +73,40 @@ $check(
     'update_plugins no_update entry must also expose an esc_url-safe SVG icon.'
 );
 
+// 1c. Syncing latest release directly from /releases history payload skips drafts/prereleases and keeps top banner in sync.
+$prevReleaseMeta = get_site_transient(Oyiso_GitHub_Updater::CACHE_KEY);
+$syncedRelease = $updater->syncLatestFromReleasesPayload([
+    [
+        'tag_name' => 'v99.9.9-beta.1',
+        'prerelease' => true,
+        'draft' => false,
+        'published_at' => '2026-12-23T06:00:00Z',
+        'assets' => [['name' => 'wp-plugin-oyiso_v99.9.9-beta.1.zip', 'browser_download_url' => 'https://github.com/kannafay/wp-plugin-oyiso/releases/download/v99.9.9-beta.1/wp-plugin-oyiso_v99.9.9-beta.1.zip']],
+    ],
+    [
+        'tag_name' => 'v98.7.6',
+        'prerelease' => false,
+        'draft' => false,
+        'published_at' => '2026-12-23T06:00:00Z',
+        'body' => 'Synced release notes',
+        'assets' => [['name' => 'wp-plugin-oyiso_v98.7.6.zip', 'browser_download_url' => 'https://github.com/kannafay/wp-plugin-oyiso/releases/download/v98.7.6/wp-plugin-oyiso_v98.7.6.zip']],
+    ],
+]);
+$check(
+    is_array($syncedRelease) && ($syncedRelease['version'] ?? '') === '98.7.6',
+    'syncLatestFromReleasesPayload must pick the first formal release and skip prereleases/drafts.'
+);
+$syncedStatus = $updater->buildStatusPayload($syncedRelease);
+$check(
+    ($syncedStatus['comparison']['latest'] ?? '') === '98.7.6' && ($syncedStatus['comparison']['state'] ?? '') === 'available',
+    'Synced history payload must update top version comparison and available state.'
+);
+if ($prevReleaseMeta === false) {
+    delete_site_transient(Oyiso_GitHub_Updater::CACHE_KEY);
+} else {
+    set_site_transient(Oyiso_GitHub_Updater::CACHE_KEY, $prevReleaseMeta, 21600);
+}
+
 $prevUpdatePlugins = get_site_transient('update_plugins');
 $sentinel = (object) ['last_checked' => 12345, 'checked' => ['other/other.php' => '1.0'], 'response' => [], 'no_update' => []];
 set_site_transient('update_plugins', $sentinel);

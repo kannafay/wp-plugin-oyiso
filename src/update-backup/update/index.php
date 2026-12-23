@@ -401,6 +401,59 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             return $this->applyPluginRequirements($cached);
         }
 
+        /**
+         * Sync the cached latest release metadata from a GitHub `/releases` list payload
+         * so opening/refreshing changelog history updates the top version banner in a single API call.
+         *
+         * @param list<mixed> $rawReleases
+         * @return array<string, mixed>|null
+         */
+        public function syncLatestFromReleasesPayload(array $rawReleases): ?array {
+            foreach ($rawReleases as $item) {
+                if (!is_array($item) || !empty($item['draft']) || !empty($item['prerelease'])) {
+                    continue;
+                }
+
+                $release = $this->buildReleaseFromPayload($item);
+                if ($release !== null) {
+                    set_site_transient(self::CACHE_KEY, $release, self::CACHE_TTL);
+                    return $release;
+                }
+            }
+
+            return null;
+        }
+
+        private function buildReleaseFromPayload(array $payload): ?array {
+            if (empty($payload['tag_name'])) {
+                return null;
+            }
+
+            $downloadUrl = $this->findReleaseZipUrl($payload);
+            if ($downloadUrl === '') {
+                return null;
+            }
+
+            $pluginData = oyiso_get_plugin_update_plugin_data();
+            $publishedTs = !empty($payload['published_at']) ? strtotime((string) $payload['published_at']) : false;
+            $lastUpdated = $publishedTs !== false
+                ? (function_exists('wp_date') ? (string) wp_date('Y-m-d', $publishedTs) : gmdate('Y-m-d', $publishedTs))
+                : '';
+
+            return [
+                '_status'      => 'success',
+                'version'      => ltrim((string) $payload['tag_name'], "vV \t\n\r\0\x0B"),
+                'download_url' => $downloadUrl,
+                'requires'     => (string) ($pluginData['RequiresWP'] ?? ''),
+                'requires_php' => (string) ($pluginData['RequiresPHP'] ?? ''),
+                'tested'       => '',
+                'last_updated' => $lastUpdated,
+                'body'         => isset($payload['body']) ? (string) $payload['body'] : '',
+                'name'         => isset($payload['name']) ? (string) $payload['name'] : '',
+                'checked_at'   => time(),
+            ];
+        }
+
         private function requestLatestRelease(bool $forceRefresh = false) {
             if (!$forceRefresh) {
                 $cached = get_site_transient(self::CACHE_KEY);
@@ -452,24 +505,11 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 return $this->storeReleaseError('GitHub Release 数据格式异常。');
             }
 
-            $downloadUrl = $this->findReleaseZipUrl($payload);
+            $release = $this->buildReleaseFromPayload($payload);
 
-            if ($downloadUrl === '') {
+            if ($release === null) {
                 return $this->storeReleaseError('未找到可用的插件 ZIP 附件，请先在 GitHub Release 中上传打包文件。');
             }
-
-            $release = [
-                '_status'      => 'success',
-                'version'      => ltrim((string) $payload['tag_name'], "vV \t\n\r\0\x0B"),
-                'download_url' => $downloadUrl,
-                'requires'     => (string) ($pluginData['RequiresWP'] ?? ''),
-                'requires_php' => (string) ($pluginData['RequiresPHP'] ?? ''),
-                'tested'       => '',
-                'last_updated' => !empty($payload['published_at']) ? gmdate('Y-m-d', strtotime((string) $payload['published_at'])) : '',
-                'body'         => isset($payload['body']) ? (string) $payload['body'] : '',
-                'name'         => isset($payload['name']) ? (string) $payload['name'] : '',
-                'checked_at'   => time(),
-            ];
 
             set_site_transient(self::CACHE_KEY, $release, self::CACHE_TTL);
 

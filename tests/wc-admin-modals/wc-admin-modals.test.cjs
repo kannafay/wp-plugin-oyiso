@@ -1990,6 +1990,7 @@ test('WP Admin Bar update check modal uses standalone transitions, unified chrom
     assert.match(initPhp, /data-oyiso-update-recheck/);
     assert.match(initPhp, /0 0 0 3px var\(--oyiso-upd-ring\)/);
     assert.match(initPhp, /oyiso-admin-update-btn--primary/);
+    assert.match(initPhp, /\.oyiso-admin-update-modal__card\s*\{[^}]*border:\s*0;[^}]*background:\s*transparent;/, 'admin bar update modal must render flat content without a nested outer card box');
 });
 
 test('ImageMatchModal and WcAlertDialog preserve counts, titles, and danger styling throughout exit transitions', async t => {

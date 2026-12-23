@@ -462,10 +462,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             align-items: center;
             justify-content: center;
             gap: 10px;
-            padding: 20px 16px;
-            border: 1px solid #e5ebf4;
-            border-radius: 10px;
-            background: #f7f9fc;
+            padding: 18px 4px;
             color: #4c576e;
             font-size: 13px;
             font-weight: 500;
@@ -489,19 +486,10 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         .oyiso-admin-update-modal__card {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            padding: 14px 16px;
-            border: 1px solid #e5ebf4;
-            border-radius: 10px;
-            background: #f7f9fc;
-        }
-        .oyiso-admin-update-modal__card.is-available {
-            border-color: #bbf7d0;
-            background: #f0fdf4;
-        }
-        .oyiso-admin-update-modal__card.is-error {
-            border-color: #fecaca;
-            background: #fef2f2;
+            gap: 14px;
+            padding: 0;
+            border: 0;
+            background: transparent;
         }
         .oyiso-admin-update-modal__card-head {
             display: flex;
@@ -524,7 +512,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             color: #dc2626;
         }
         .oyiso-admin-update-modal__card-label {
-            font-size: 14px;
+            font-size: 14.5px;
             font-weight: 600;
             color: #141926;
             line-height: 1.35;
@@ -538,16 +526,16 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         .oyiso-admin-update-modal__versions {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 8px;
+            gap: 10px;
         }
         .oyiso-admin-update-modal__ver {
             display: flex;
             flex-direction: column;
-            gap: 2px;
-            padding: 8px 10px;
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            border-radius: 7px;
-            background: #ffffff;
+            gap: 3px;
+            padding: 10px 12px;
+            border: 1px solid #e5ebf4;
+            border-radius: 8px;
+            background: #f8fafc;
         }
         .oyiso-admin-update-modal__ver-k {
             font-size: 11.5px;
@@ -556,11 +544,15 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         }
         .oyiso-admin-update-modal__ver-v {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 600;
             color: #141926;
             font-variant-numeric: tabular-nums;
             line-height: 1.35;
+        }
+        .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__ver--latest {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
         }
         .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__ver--latest .oyiso-admin-update-modal__ver-v {
             color: #15803d;

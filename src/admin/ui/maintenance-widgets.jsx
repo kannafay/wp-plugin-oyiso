@@ -322,10 +322,22 @@ export function PluginUpdateWidget({ data }) {
 
     const historyBusyRef = useRef(false);
     const refreshPendingRef = useRef(false);
+    const autoSyncedRef = useRef(false);
     const historyStateRef = useRef(historyState);
     historyStateRef.current = historyState;
 
     const hasAvailableUpdate = comparison.state === 'available';
+
+    const applySyncedPayload = useCallback(payload => {
+        if (!payload || typeof payload !== 'object') return;
+        if (payload.comparison) setComparison(payload.comparison);
+        if (payload.status) setStatusInfo(payload.status);
+        if (payload.action) setActionInfo(payload.action);
+        if (payload.headerBadge) {
+            syncAdminBarDot(payload.headerBadge);
+            document.dispatchEvent(new CustomEvent('oyiso-plugin-update-badge', { detail: payload.headerBadge }));
+        }
+    }, []);
 
     const loadHistory = useCallback(async (force = false) => {
         if (!config.ajaxUrl) return;
@@ -342,8 +354,9 @@ export function PluginUpdateWidget({ data }) {
                 action: 'oyiso_plugin_update_history',
                 nonce: config.nonce,
             });
-            if (ok && json?.success && json?.data?.history) {
-                setHistoryState(json.data.history);
+            if (ok && json?.success && json?.data) {
+                if (json.data.history) setHistoryState(json.data.history);
+                applySyncedPayload(json.data);
                 return;
             }
             setHistoryState(prev => ({
@@ -365,12 +378,17 @@ export function PluginUpdateWidget({ data }) {
                 loadHistory(true);
             }
         }
-    }, [config.ajaxUrl, config.nonce]);
+    }, [applySyncedPayload, config.ajaxUrl, config.nonce]);
 
     useEffect(() => {
         if (config.headerBadge) syncAdminBarDot(config.headerBadge);
+        const triggerOpenRefresh = () => {
+            const shouldForce = !autoSyncedRef.current;
+            autoSyncedRef.current = true;
+            loadHistory(shouldForce);
+        };
         const onSection = event => {
-            if (event.detail === 'oyiso-update') loadHistory(false);
+            if (event.detail === 'oyiso-update') triggerOpenRefresh();
         };
         const onSynced = event => {
             const detail = event.detail;
@@ -380,23 +398,17 @@ export function PluginUpdateWidget({ data }) {
                 setActionInfo({ hasUpdate: false, upgradeUrl: '', disabledReason: '' });
                 return;
             }
-            if (detail.comparison) setComparison(detail.comparison);
-            if (detail.status) setStatusInfo(detail.status);
-            if (detail.action) setActionInfo(detail.action);
-            if (detail.headerBadge) {
-                syncAdminBarDot(detail.headerBadge);
-                document.dispatchEvent(new CustomEvent('oyiso-plugin-update-badge', { detail: detail.headerBadge }));
-            }
+            applySyncedPayload(detail);
             if (detail.reloadHistory) loadHistory(true);
         };
         document.addEventListener('oyiso-settings-section', onSection);
         document.addEventListener('oyiso-plugin-update-synced', onSynced);
-        if (location.hash === '#tab=oyiso-update') loadHistory(false);
+        if (location.hash === '#tab=oyiso-update') triggerOpenRefresh();
         return () => {
             document.removeEventListener('oyiso-settings-section', onSection);
             document.removeEventListener('oyiso-plugin-update-synced', onSynced);
         };
-    }, [config.headerBadge, labels.checking, loadHistory]);
+    }, [applySyncedPayload, config.headerBadge, labels.checking, loadHistory]);
 
     async function handleCheck() {
         if (!config.ajaxUrl || checking) return;
@@ -409,13 +421,7 @@ export function PluginUpdateWidget({ data }) {
                 nonce: config.nonce,
             });
             if (ok && json?.success && json?.data) {
-                if (json.data.comparison) setComparison(json.data.comparison);
-                if (json.data.status) setStatusInfo(json.data.status);
-                if (json.data.action) setActionInfo(json.data.action);
-                if (json.data.headerBadge) {
-                    syncAdminBarDot(json.data.headerBadge);
-                    document.dispatchEvent(new CustomEvent('oyiso-plugin-update-badge', { detail: json.data.headerBadge }));
-                }
+                applySyncedPayload(json.data);
                 return;
             }
             setStatusInfo({
@@ -504,11 +510,11 @@ export function PluginUpdateWidget({ data }) {
                                 <SettingsButton
                                     variant="secondary"
                                     id="oyiso-plugin-update-check"
-                                    disabled={checking}
+                                    disabled={isHistoryLoading}
                                     onClick={handleCheck}
                                 >
-                                    <RefreshCw size={13} strokeWidth={1.8} className={checking ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
-                                    {checking ? '检查中…' : '检查更新'}
+                                    <RefreshCw size={13} strokeWidth={1.8} className={isHistoryLoading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                                    {isHistoryLoading ? '检查中…' : '检查更新'}
                                 </SettingsButton>
                                 <span id="oyiso-plugin-update-action">
                                     {actionInfo.hasUpdate ? (

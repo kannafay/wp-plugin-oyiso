@@ -39,8 +39,19 @@ final class Oyiso_Plugin_Update_Panel {
             wp_send_json_error(['message' => '无权限执行该操作'], 403);
         }
 
-        $this->fetchHistory();
-        wp_send_json_success(['history' => $this->getHistoryData()]);
+        $syncedRelease = $this->fetchHistory();
+        $payload = ['history' => $this->getHistoryData()];
+
+        if (is_array($syncedRelease) && class_exists('Oyiso_GitHub_Updater')) {
+            $updater = new Oyiso_GitHub_Updater();
+            $statusPayload = $updater->buildStatusPayload($syncedRelease);
+            $payload['comparison'] = $statusPayload['comparison'];
+            $payload['status'] = $statusPayload['status'];
+            $payload['action'] = $statusPayload['action'];
+            $payload['headerBadge'] = $updater->getHeaderBadgePayload($syncedRelease);
+        }
+
+        wp_send_json_success($payload);
     }
 
     /** @return array{releases: list<array{version: string, tag: string, date: string, body: string, url: string, isLatest: bool, isCurrent: bool}>|null, error: string, needsLoad: bool} */
@@ -83,7 +94,8 @@ final class Oyiso_Plugin_Update_Panel {
         ];
     }
 
-    public function fetchHistory(): void {
+    /** @return array<string, mixed>|null */
+    public function fetchHistory(): ?array {
         $response = wp_remote_get(self::HISTORY_API_URL, [
             'timeout' => 15,
             'limit_response_size' => 524288,
@@ -95,7 +107,7 @@ final class Oyiso_Plugin_Update_Panel {
 
         if (is_wp_error($response)) {
             $this->storeHistoryError('连接 GitHub 失败，暂时无法获取更新记录。');
-            return;
+            return null;
         }
 
         $status = wp_remote_retrieve_response_code($response);
@@ -104,7 +116,7 @@ final class Oyiso_Plugin_Update_Panel {
             $this->storeHistoryError(in_array($status, [403, 429], true)
                 ? 'GitHub 接口访问受限，请稍后重新获取更新记录。'
                 : '未能获取更新记录，请稍后重试。');
-            return;
+            return null;
         }
 
         $body = wp_remote_retrieve_body($response);
@@ -112,11 +124,17 @@ final class Oyiso_Plugin_Update_Panel {
 
         if (!str_starts_with(ltrim($body), '[') || $this->normalizeReleases($payload) === null) {
             $this->storeHistoryError('GitHub 更新记录格式异常，请稍后重试。');
-            return;
+            return null;
         }
 
         set_site_transient(self::HISTORY_CACHE_KEY, $payload, 6 * HOUR_IN_SECONDS);
         delete_site_transient(self::HISTORY_ERROR_KEY);
+
+        if (class_exists('Oyiso_GitHub_Updater')) {
+            return (new Oyiso_GitHub_Updater())->syncLatestFromReleasesPayload($payload);
+        }
+
+        return null;
     }
 
     private function storeHistoryError(string $message): void {
