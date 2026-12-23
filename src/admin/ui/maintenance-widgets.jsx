@@ -503,6 +503,7 @@ export function PluginUpdateWidget({ data }) {
                                 role="status"
                             >
                                 {statusInfo.text ? <p>{statusInfo.text}</p> : null}
+                                {statusInfo.meta ? <p className="oyiso-update-status-meta">{statusInfo.meta}</p> : null}
                             </div>
                         </div>
                         <div className="oyiso-update-controls">

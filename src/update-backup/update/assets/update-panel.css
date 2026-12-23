@@ -410,6 +410,12 @@
     margin: 0;
 }
 
+#oyiso-plugin-update-status .oyiso-update-status-meta {
+    margin-top: 2px;
+    color: var(--oyiso-muted-fg, #76829a);
+    font-size: 12px;
+}
+
 #oyiso-plugin-update-status.is-success {
     color: #047857;
 }

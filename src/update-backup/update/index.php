@@ -223,12 +223,12 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                     : ($isAhead
                         ? sprintf('当前安装版本 %1$s 高于仓库最新正式版本 %2$s，无需更新。', $currentVersion, $latestVersion)
                         : sprintf('当前已是最新版本 %s。', $currentVersion));
+                $statusMeta = $checkedAt !== '' ? ('上次检查时间：' . $checkedAt) : '';
 
-                if ($checkedAt !== '') {
-                    $statusText .= ' 上次检查时间：' . $checkedAt . '。';
-                }
-
-                $statusHtml = '<p style="margin:12px 0 0;color:' . esc_attr($statusColor) . ';">' . esc_html($statusText) . '</p>';
+                $statusHtml = '<p style="margin:12px 0 0;color:' . esc_attr($statusColor) . ';">'
+                    . esc_html($statusText)
+                    . ($statusMeta !== '' ? '<br><span style="color:#76829a;">' . esc_html($statusMeta) . '</span>' : '')
+                    . '</p>';
                 $action = $emptyAction;
 
                 if ($hasUpdate) {
@@ -245,22 +245,30 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 return [
                     'status_html' => $statusHtml,
                     'comparison' => $comparison,
-                    'status' => ['text' => $statusText, 'tone' => $hasUpdate ? 'success' : 'neutral'],
+                    'status' => [
+                        'text' => $statusText,
+                        'meta' => $statusMeta,
+                        'tone' => $hasUpdate ? 'success' : 'neutral',
+                    ],
                     'action' => $action,
                 ];
             }
 
             if (($cached['_status'] ?? '') === 'error') {
                 $message = '上次检查未成功，可点击按钮重试。';
-
-                if ($checkedAt !== '') {
-                    $message .= ' 最近一次尝试时间：' . $checkedAt . '。';
-                }
+                $meta = $checkedAt !== '' ? ('最近一次尝试时间：' . $checkedAt) : '';
 
                 return [
-                    'status_html' => '<p style="margin:12px 0 0;color:#6b7280;">' . esc_html($message) . '</p>',
+                    'status_html' => '<p style="margin:12px 0 0;color:#6b7280;">'
+                        . esc_html($message)
+                        . ($meta !== '' ? '<br><span style="color:#76829a;">' . esc_html($meta) . '</span>' : '')
+                        . '</p>',
                     'comparison' => $comparison,
-                    'status' => ['text' => $message, 'tone' => 'neutral'],
+                    'status' => [
+                        'text' => $message,
+                        'meta' => $meta,
+                        'tone' => 'neutral',
+                    ],
                     'action' => $emptyAction,
                 ];
             }

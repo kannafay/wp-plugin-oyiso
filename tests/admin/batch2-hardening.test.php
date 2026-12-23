@@ -101,6 +101,11 @@ $check(
     ($syncedStatus['comparison']['latest'] ?? '') === '98.7.6' && ($syncedStatus['comparison']['state'] ?? '') === 'available',
     'Synced history payload must update top version comparison and available state.'
 );
+$check(
+    !str_contains((string) ($syncedStatus['status']['text'] ?? ''), '上次检查时间')
+        && str_starts_with((string) ($syncedStatus['status']['meta'] ?? ''), '上次检查时间：'),
+    'Update status payload must split check timestamp into a separate status.meta line.'
+);
 if ($prevReleaseMeta === false) {
     delete_site_transient(Oyiso_GitHub_Updater::CACHE_KEY);
 } else {

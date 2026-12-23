@@ -557,11 +557,23 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__ver--latest .oyiso-admin-update-modal__ver-v {
             color: #15803d;
         }
+        .oyiso-admin-update-modal__desc-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
         .oyiso-admin-update-modal__card-desc {
             margin: 0 !important;
             color: #4c576e;
             font-size: 12.5px !important;
             line-height: 1.55 !important;
+        }
+        .oyiso-admin-update-modal__card-meta {
+            margin: 0 !important;
+            color: #76829a;
+            font-size: 12px !important;
+            line-height: 1.5 !important;
+            font-variant-numeric: tabular-nums;
         }
         .oyiso-admin-update-modal__card.is-error .oyiso-admin-update-modal__card-desc {
             color: #b91c1c;
@@ -835,6 +847,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 var icon = isError ? ICON_ERROR : (isAvailable ? ICON_UPDATE : ICON_CHECK);
                 var label = (comparison && comparison.label) ? comparison.label : (isError ? '检查失败' : '检查完成');
                 var desc = (statusObj && statusObj.text) ? statusObj.text : '';
+                var meta = (statusObj && statusObj.meta) ? statusObj.meta : '';
 
                 var versionsHtml = '';
                 if (comparison && (comparison.current || comparison.latest)) {
@@ -850,6 +863,13 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                     '</div>';
                 }
 
+                var descHtml = (desc || meta)
+                    ? '<div class="oyiso-admin-update-modal__desc-group">'
+                        + (desc ? '<p class="oyiso-admin-update-modal__card-desc">' + escapeHtml(desc) + '</p>' : '')
+                        + (meta ? '<p class="oyiso-admin-update-modal__card-meta">' + escapeHtml(meta) + '</p>' : '')
+                    + '</div>'
+                    : '';
+
                 setStatus(
                     '<div class="' + cardClass + '">' +
                         '<div class="oyiso-admin-update-modal__card-head">' +
@@ -857,7 +877,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                             '<span class="oyiso-admin-update-modal__card-label">' + escapeHtml(label) + '</span>' +
                         '</div>' +
                         versionsHtml +
-                        (desc ? '<p class="oyiso-admin-update-modal__card-desc">' + escapeHtml(desc) + '</p>' : '') +
+                        descHtml +
                     '</div>'
                 );
             }
