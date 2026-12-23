@@ -786,6 +786,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     position: absolute;
     inset: 0;
     background: rgba(0, 0, 0, 0.36);
+    touch-action: none;
     opacity: 0;
     transition: opacity 220ms var(--oyiso-swatch-ease);
 }
@@ -1548,25 +1549,20 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 }
 
 html.oyiso-swatch-scroll-lock {
-    overflow-y: scroll !important;
-    height: auto !important;
-    min-height: 0 !important;
+    overflow: hidden !important;
+    scrollbar-gutter: stable !important;
+    overscroll-behavior: none;
 }
 
-html.oyiso-swatch-scroll-lock body {
-    position: fixed !important;
-    top: var(--oyiso-lock-top, 0px) !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-}
-
-html.oyiso-swatch-scroll-lock.oyiso-swatch-adminbar-abs #wpadminbar {
-    top: var(--oyiso-adminbar-offset, 0px) !important;
+@supports not (scrollbar-gutter: stable) {
+    html.oyiso-swatch-scroll-lock body {
+        padding-right: var(--oyiso-scrollbar-w, 0px) !important;
+    }
 }
 
 html.oyiso-swatch-scroll-lock-no-bar {
     overflow: hidden !important;
+    overscroll-behavior: none;
 }
 
 /* Keep theme & plugin slide-out cart drawers stacked above the quick-select modal when both remain open */

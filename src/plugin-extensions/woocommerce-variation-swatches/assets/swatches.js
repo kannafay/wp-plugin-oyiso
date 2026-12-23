@@ -110,9 +110,9 @@
         return clean ? `${clean}:` : '';
     }
 
-    // Scroll lock that preserves the native scrollbar track (no thumb) so the page never shifts horizontally
+    // Scroll lock using overflow:hidden + scrollbar-gutter:stable so window.scrollY never resets
+    // (prevents theme sticky headers from replaying collapse animations on modal close) and page never shifts horizontally.
     let scrollLocked = false;
-    let lockedScrollY = 0;
     let modalTopCleanupTimer = null;
 
     function lockPageScroll() {
@@ -120,24 +120,16 @@
         modalTopCleanupTimer = null;
         if (scrollLocked) return;
         const html = document.documentElement;
-        const body = document.body;
-        lockedScrollY = window.scrollY || window.pageYOffset || html.scrollTop || 0;
-        const hasScrollbar = html.scrollHeight > window.innerHeight;
+        const scrollbarW = html.clientWidth > 0
+            ? Math.max(0, Math.round((window.innerWidth || 0) - html.clientWidth))
+            : 0;
         const adminBar = document.getElementById('wpadminbar');
         const adminBarBottom = adminBar ? Math.max(0, Math.round(adminBar.getBoundingClientRect().bottom)) : 0;
         html.style.setProperty('--oyiso-modal-top', `${adminBarBottom}px`);
 
         scrollLocked = true;
-        if (hasScrollbar && body) {
-            const bodyTop = Math.round(body.getBoundingClientRect().top);
-            html.style.setProperty('--oyiso-lock-top', `${bodyTop}px`);
-
-            if (adminBar && window.getComputedStyle && window.getComputedStyle(adminBar).position === 'absolute') {
-                const barTop = Math.round(adminBar.getBoundingClientRect().top);
-                html.style.setProperty('--oyiso-adminbar-offset', `${barTop - bodyTop}px`);
-                html.classList.add('oyiso-swatch-adminbar-abs');
-            }
-
+        if (scrollbarW > 0) {
+            html.style.setProperty('--oyiso-scrollbar-w', `${scrollbarW}px`);
             html.classList.add('oyiso-swatch-scroll-lock');
         } else {
             html.classList.add('oyiso-swatch-scroll-lock-no-bar');
@@ -147,12 +139,9 @@
     function unlockPageScroll() {
         if (!scrollLocked) return;
         const html = document.documentElement;
-        const hadFixedLock = html.classList.contains('oyiso-swatch-scroll-lock');
-        const restoreY = lockedScrollY;
         scrollLocked = false;
-        html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar', 'oyiso-swatch-adminbar-abs');
-        html.style.removeProperty('--oyiso-lock-top');
-        html.style.removeProperty('--oyiso-adminbar-offset');
+        html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar');
+        html.style.removeProperty('--oyiso-scrollbar-w');
         // Keep --oyiso-modal-top steady until the modal exit animation finishes so the dialog never jumps upward on close
         clearTimeout(modalTopCleanupTimer);
         modalTopCleanupTimer = setTimeout(() => {
@@ -161,12 +150,6 @@
                 html.style.removeProperty('--oyiso-modal-top');
             }
         }, 280);
-        if (hadFixedLock && typeof window.scrollTo === 'function') {
-            const prevBehavior = html.style.scrollBehavior;
-            html.style.scrollBehavior = 'auto';
-            window.scrollTo(0, restoreY);
-            html.style.scrollBehavior = prevBehavior;
-        }
     }
 
     // -------------------------------------------------------------------------

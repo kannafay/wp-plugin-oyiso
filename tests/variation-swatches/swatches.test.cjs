@@ -1866,3 +1866,35 @@ test('modal add-to-cart in drawer mode keeps modal open, elevates theme cart dra
     assert.match(css, /html\.oyiso-swatch-modal-open \.wd-close-side\.wd-close-side-opened\s*\{\s*z-index:\s*170025\s*!important;/);
     assert.match(css, /html\.oyiso-swatch-modal-open \.cart-widget-side[\s\S]*?z-index:\s*170030\s*!important;/);
 });
+
+test('modal scroll lock uses overflow:hidden + scrollbar-gutter:stable without body:fixed or window.scrollTo reset', () => {
+    const preloaded = {
+        '9234': { product_id: 9234, title: 'WGA 50000', permalink: 'http://vape.local/p/', price_html: '$10', attributes: [], variations: [] },
+    };
+    const { window, document } = bootDom(`
+        <a href="#" data-oyiso-swatch-trigger="9234" data-oyiso-swatch-mode="modal">Open</a>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1263, configurable: true });
+    let scrollToCalls = 0;
+    window.scrollTo = () => { scrollToCalls++; };
+
+    document.querySelector('[data-oyiso-swatch-trigger="9234"]').click();
+    assert.equal(document.documentElement.classList.contains('oyiso-swatch-scroll-lock'), true);
+    assert.equal(document.documentElement.style.getPropertyValue('--oyiso-scrollbar-w'), '17px');
+
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(document.documentElement.classList.contains('oyiso-swatch-scroll-lock'), false);
+    assert.equal(document.documentElement.style.getPropertyValue('--oyiso-scrollbar-w'), '');
+    assert.equal(scrollToCalls, 0, 'closing modal must never call window.scrollTo and trigger sticky header animations');
+
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /html\.oyiso-swatch-scroll-lock\s*\{[^}]*overflow:\s*hidden\s*!important;[^}]*scrollbar-gutter:\s*stable\s*!important;/);
+    assert.doesNotMatch(css, /html\.oyiso-swatch-scroll-lock\s+body\s*\{[^}]*position:\s*fixed/, 'must not use body position:fixed scroll lock');
+    assert.match(css, /\.oyiso-swatch-modal__backdrop\s*\{[^}]*touch-action:\s*none;/);
+});
