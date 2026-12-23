@@ -34,7 +34,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
          *   attributes: array<string, string>,
          *   image_id: int,
          *   price_html: string,
-         *   display_price: float,
          *   sku: string,
          *   in_stock: bool,
          *   is_purchasable: bool,
@@ -53,7 +52,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             $records = [];
             $parentImageId = (int) $product->get_image_id();
             $children = $product->get_visible_children();
+            if (function_exists('_prime_post_caches') && count($children) > 1) {
+                _prime_post_caches($children, false, true);
+            }
 
+            $imageIdsToPrime = [];
             foreach ($children as $childId) {
                 $variation = wc_get_product($childId);
                 if (!$variation instanceof WC_Product_Variation || !$variation->exists()) {
@@ -73,6 +76,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 if ($imageId <= 0) {
                     $imageId = $parentImageId;
                 }
+                if ($imageId > 0) {
+                    $imageIdsToPrime[$imageId] = $imageId;
+                }
 
                 $inStock = $variation->is_in_stock();
                 $purchasable = $variation->is_purchasable() && $variation->variation_is_visible();
@@ -89,7 +95,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     'attributes' => $attrs,
                     'image_id' => $imageId,
                     'price_html' => $variation->get_price_html(),
-                    'display_price' => (float) wc_get_price_to_display($variation),
                     'sku' => (string) $variation->get_sku(),
                     'in_stock' => $inStock,
                     'is_purchasable' => $purchasable,
@@ -97,6 +102,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     'min_qty' => $minQty,
                     'max_qty' => $maxQty,
                 ];
+            }
+
+            if (function_exists('_prime_post_caches') && count($imageIdsToPrime) > 1) {
+                _prime_post_caches(array_values($imageIdsToPrime), false, true);
             }
 
             return self::$variationsCache[$productId] = $records;
@@ -160,19 +169,36 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
         }
 
         /** @return array{thumb: string, catalog: string, srcset: string, sizes: string} */
-        public static function getImageUrls(int $imageId, string $swatchSize = 'thumbnail'): array
+        public static function getImageUrls(int $imageId, string $swatchSize = 'thumbnail', bool $includeSrcset = false): array
         {
             if ($imageId <= 0) {
                 return ['thumb' => '', 'catalog' => '', 'srcset' => '', 'sizes' => ''];
             }
             $swatchSize = sanitize_key($swatchSize) ?: 'thumbnail';
-            $cacheKey = $imageId . ':' . $swatchSize;
+            $cacheKey = $imageId . ':' . $swatchSize . ':' . ($includeSrcset ? '1' : '0');
             if (isset(self::$imageCache[$cacheKey])) {
                 return self::$imageCache[$cacheKey];
             }
 
-            $thumb = self::resolveSubsizeUrl($imageId, $swatchSize, true);
-            $catalog = self::resolveSubsizeUrl($imageId, 'woocommerce_thumbnail', false) ?: $thumb;
+            $baseKey = $imageId . ':' . $swatchSize . ':0';
+            if (isset(self::$imageCache[$baseKey])) {
+                $thumb = self::$imageCache[$baseKey]['thumb'];
+                $catalog = self::$imageCache[$baseKey]['catalog'];
+            } else {
+                $thumb = self::resolveSubsizeUrl($imageId, $swatchSize, true);
+                $catalog = self::resolveSubsizeUrl($imageId, 'woocommerce_thumbnail', false) ?: $thumb;
+                self::$imageCache[$baseKey] = [
+                    'thumb' => $thumb,
+                    'catalog' => $catalog,
+                    'srcset' => '',
+                    'sizes' => '',
+                ];
+            }
+
+            if (!$includeSrcset) {
+                return self::$imageCache[$baseKey];
+            }
+
             $srcset = (string) (wp_get_attachment_image_srcset($imageId, 'woocommerce_thumbnail') ?: '');
             $sizes = (string) (wp_get_attachment_image_sizes($imageId, 'woocommerce_thumbnail') ?: '');
 
@@ -420,19 +446,21 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             $swatchSize = is_string($settings['swatch_image_size'] ?? null) && $settings['swatch_image_size'] !== ''
                 ? $settings['swatch_image_size']
                 : 'thumbnail';
+            $parentPriceHtml = (string) $product->get_price_html();
             $compactVariations = [];
             foreach (self::getVariations($product) as $v) {
-                $imgs = self::getImageUrls($v['image_id'], $swatchSize);
-                $compactVariations[] = [
+                $imgs = self::getImageUrls($v['image_id'], $swatchSize, false);
+                $row = [
                     'id' => $v['variation_id'],
                     'attrs' => $v['attributes'],
-                    'price_html' => $v['price_html'],
                     'image' => $imgs['catalog'],
-                    'srcset' => $imgs['srcset'],
-                    'sizes' => $imgs['sizes'],
                     'in_stock' => $v['in_stock'],
                     'purchasable' => $v['is_purchasable'],
                 ];
+                if ($v['price_html'] !== '' && $v['price_html'] !== $parentPriceHtml) {
+                    $row['price_html'] = $v['price_html'];
+                }
+                $compactVariations[] = $row;
             }
 
             return [
@@ -445,7 +473,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
         }
 
         /**
-         * Build full on-demand modal payload for REST endpoint.
+         * Build compact on-demand modal payload for REST endpoint & footer preload.
          *
          * @param array<string, mixed> $settings
          * @return array<string, mixed>|WP_Error
@@ -465,38 +493,90 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             $attributes = $product->get_variation_attributes();
             $descriptors = [];
             foreach ($attributes as $attrName => $opts) {
-                $descriptors[] = self::buildAttributeDescriptor($product, (string) $attrName, (array) $opts, $settings);
+                $raw = self::buildAttributeDescriptor($product, (string) $attrName, (array) $opts, $settings);
+                $compactTerms = [];
+                foreach ($raw['terms'] as $term) {
+                    $t = [
+                        'slug' => $term['slug'],
+                        'label' => $term['label'],
+                    ];
+                    if ($term['image'] !== '') {
+                        $t['image'] = $term['image'];
+                    }
+                    if ($term['catalog_image'] !== '' && $term['catalog_image'] !== $term['image']) {
+                        $t['catalog_image'] = $term['catalog_image'];
+                    }
+                    if ($term['color'] !== '') {
+                        $t['color'] = $term['color'];
+                    }
+                    if ($term['color_secondary'] !== '') {
+                        $t['color_secondary'] = $term['color_secondary'];
+                    }
+                    $compactTerms[] = $t;
+                }
+                $attrItem = [
+                    'key' => $raw['key'],
+                    'label' => $raw['label'],
+                    'style' => $raw['style'],
+                    'terms' => $compactTerms,
+                ];
+                if ($raw['radius'] !== null) {
+                    $attrItem['radius'] = $raw['radius'];
+                }
+                if ($raw['default'] !== '') {
+                    $attrItem['default'] = $raw['default'];
+                }
+                $descriptors[] = $attrItem;
             }
 
             $swatchSize = is_string($settings['swatch_image_size'] ?? null) && $settings['swatch_image_size'] !== ''
                 ? $settings['swatch_image_size']
                 : 'thumbnail';
-            $defaultImgs = self::getImageUrls((int) $product->get_image_id(), $swatchSize);
+            $defaultImgs = self::getImageUrls((int) $product->get_image_id(), $swatchSize, false);
+            $parentPriceHtml = (string) $product->get_price_html();
+            $parentSku = (string) $product->get_sku();
+            $defaultInStockLabel = oyiso_t('In stock');
+            $defaultOosLabel = oyiso_t('Out of stock');
+
             $variations = [];
             foreach (self::getVariations($product) as $v) {
-                $imgs = self::getImageUrls($v['image_id'], $swatchSize);
-                $variations[] = [
+                $imgs = self::getImageUrls($v['image_id'], $swatchSize, false);
+                $varImage = $imgs['catalog'] ?: $defaultImgs['catalog'];
+                $ready = $v['in_stock'] && $v['is_purchasable'];
+                $row = [
                     'variation_id' => $v['variation_id'],
                     'attributes' => $v['attributes'],
-                    'price_html' => $v['price_html'],
-                    'display_price' => $v['display_price'],
-                    'sku' => $v['sku'],
-                    'image' => $imgs['catalog'] ?: $defaultImgs['catalog'],
-                    'thumb' => $imgs['thumb'] ?: $defaultImgs['thumb'],
                     'in_stock' => $v['in_stock'],
                     'is_purchasable' => $v['is_purchasable'],
-                    'availability_html' => $v['availability_html'],
-                    'min_qty' => $v['min_qty'],
-                    'max_qty' => $v['max_qty'],
                 ];
+                if ($v['price_html'] !== '' && $v['price_html'] !== $parentPriceHtml) {
+                    $row['price_html'] = $v['price_html'];
+                }
+                if ($v['sku'] !== '' && $v['sku'] !== $parentSku) {
+                    $row['sku'] = $v['sku'];
+                }
+                if ($varImage !== '' && $varImage !== $defaultImgs['catalog']) {
+                    $row['image'] = $varImage;
+                }
+                $expectedAvail = $ready ? $defaultInStockLabel : $defaultOosLabel;
+                if ($v['availability_html'] !== '' && $v['availability_html'] !== $expectedAvail) {
+                    $row['availability_html'] = $v['availability_html'];
+                }
+                if ($v['min_qty'] > 1) {
+                    $row['min_qty'] = $v['min_qty'];
+                }
+                if ($v['max_qty'] > 0) {
+                    $row['max_qty'] = $v['max_qty'];
+                }
+                $variations[] = $row;
             }
 
             return [
                 'product_id' => $productId,
                 'title' => html_entity_decode($product->get_name(), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'permalink' => (string) $product->get_permalink(),
-                'price_html' => $product->get_price_html(),
-                'sku' => (string) $product->get_sku(),
+                'price_html' => $parentPriceHtml,
+                'sku' => $parentSku,
                 'image' => $defaultImgs['catalog'],
                 'thumb' => $defaultImgs['thumb'],
                 'attributes' => $descriptors,

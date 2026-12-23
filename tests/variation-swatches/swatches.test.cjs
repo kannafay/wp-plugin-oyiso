@@ -1369,8 +1369,8 @@ test('auto-row handles variable-width label pills, capped totalTerms, and inline
     pillsMore.getBoundingClientRect = () => ({ width: 38, height: 30, top: 0, left: 0, right: 38, bottom: 30 });
 
     const inlineRow = document.getElementById('inline-row');
-    // 160 - 8 - 1 = 151px inner: 2*34 + 6 = 74, +6 +32 = 112 <= 151; 3*34 + 12 = 114, +6 +32 = 152 > 151 -> 2 visible + "+3"
-    inlineRow.getBoundingClientRect = () => ({ width: 160, height: 42, top: 0, left: 0, right: 160, bottom: 42 });
+    // 158 - 8 = 150px inner: 2*34 + 6 = 74, +6 +32 = 112 <= 150; 3*34 + 12 = 114, +6 +32 = 152 > 150 -> 2 visible + "+3"
+    inlineRow.getBoundingClientRect = () => ({ width: 158, height: 42, top: 0, left: 0, right: 158, bottom: 42 });
     inlineRow.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
         btn.getBoundingClientRect = () => ({ width: 34, height: 34, top: 0, left: 0, right: 34, bottom: 34 });
     });
@@ -1502,6 +1502,191 @@ test('auto-row deselects a selected swatch and restores card image, price, and C
     assert.equal(second.classList.contains('is-auto-hidden'), false);
     assert.equal(second.classList.contains('is-selected'), true);
     assert.equal(cta.dataset.oyisoReady, '1');
+
+    dom.window.close();
+});
+
+test('auto-row exact-fit and fractional DPI widths fill row 2 completely with zero empty trailing slots', () => {
+    const makeSwatches = n => Array.from({ length: n }, (_, i) => (
+        `<button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="v${i + 1}"><span class="oyiso-swatch__media"></span></button>`
+    )).join('');
+
+    const html = `
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-20" data-oyiso-card-swatches="9234" data-oyiso-mode="hybrid" data-oyiso-auto-rows="2" data-oyiso-total-terms="20">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${makeSwatches(20)}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="9234" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-14" data-oyiso-card-swatches="9218" data-oyiso-mode="hybrid" data-oyiso-auto-rows="2" data-oyiso-total-terms="14">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${makeSwatches(14)}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="9218" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-dpi" data-oyiso-card-swatches="9200" data-oyiso-mode="hybrid" data-oyiso-auto-rows="2" data-oyiso-total-terms="20">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${makeSwatches(20)}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="9200" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>
+    `;
+
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+    const { window } = dom;
+    const { document } = window;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+
+    // Exact 268px card (innerWidth = 260px = 7*32 + 6*6) — previously dropped to 6/row (11 visible + 2 empty slots)
+    ['card-20', 'card-14'].forEach(id => {
+        const host = document.getElementById(id);
+        host.getBoundingClientRect = () => ({ width: 268, height: 78, top: 0, left: 0, right: 268, bottom: 78 });
+        host.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+            btn.getBoundingClientRect = () => ({ width: 32, height: 32, top: 0, left: 0, right: 32, bottom: 32 });
+        });
+        host.querySelector('[data-oyiso-auto-more]').getBoundingClientRect = () => ({ width: 32, height: 32, top: 0, left: 0, right: 32, bottom: 32 });
+    });
+
+    // Fractional Windows 125% DPI width (195.96px host, 32.01px swatch) — must NOT ceil 32.01 -> 33px
+    const dpiHost = document.getElementById('card-dpi');
+    dpiHost.getBoundingClientRect = () => ({ width: 195.96, height: 78, top: 0, left: 0, right: 195.96, bottom: 78 });
+    dpiHost.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+        btn.getBoundingClientRect = () => ({ width: 32.01, height: 32, top: 0, left: 0, right: 32.01, bottom: 32 });
+    });
+    dpiHost.querySelector('[data-oyiso-auto-more]').getBoundingClientRect = () => ({ width: 32.01, height: 32, top: 0, left: 0, right: 32.01, bottom: 32 });
+
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'n',
+        cartUrl: 'http://vape.local/cart/',
+        settings: { cardMode: 'hybrid', cardLimitMode: 'auto', cardMaxRows: 2, showTooltip: false },
+        i18n: { more: 'More', less: 'Less' },
+    };
+
+    window.eval(scriptSource);
+
+    const visible = id => document.querySelectorAll(`#${id} .oyiso-swatch[data-value]:not(.is-auto-hidden)`).length;
+    const more = id => document.querySelector(`#${id} [data-oyiso-auto-more]`);
+
+    // 268px exact: 7 on row 1 + 6 on row 2 + "+7" = 13 visible swatches, 0 empty slots
+    assert.equal(visible('card-20'), 13);
+    assert.equal(more('card-20').textContent, '+7');
+    assert.equal(more('card-20').classList.contains('is-auto-hidden'), false);
+
+    // 268px exact with 14 terms: 7 + 7 = all 14 fit with +N hidden, 0 empty slots
+    assert.equal(visible('card-14'), 14);
+    assert.equal(more('card-14').classList.contains('is-auto-hidden'), true);
+
+    // 195.96px fractional DPI with 32.01px tiles: 5 on row 1 + 4 on row 2 + "+11" = 9 visible, 0 empty slots
+    assert.equal(visible('card-dpi'), 9);
+    assert.equal(more('card-dpi').textContent, '+11');
+
+    dom.window.close();
+});
+
+test('large-page performance: batched auto-row layout avoids per-card thrashing, defers preload parse, and keeps zero idle non-passive touch listeners', () => {
+    const cardCount = 24;
+    const swatchesPerCard = 16;
+    const cardsHtml = Array.from({ length: cardCount }, (_, c) => {
+        const pid = 1000 + c;
+        const btns = Array.from({ length: swatchesPerCard }, (_, s) => (
+            `<button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="s${s}"><span class="oyiso-swatch__media"></span></button>`
+        )).join('');
+        return `<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="perf-card-${c}" data-oyiso-card-swatches="${pid}" data-oyiso-mode="hybrid" data-oyiso-auto-rows="2" data-oyiso-total-terms="${swatchesPerCard}">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${btns}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="${pid}" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>`;
+    }).join('');
+
+    const preload = { '1000': { product_id: 1000, title: 'Lazy Hydrated', permalink: 'http://vape.local/p/1000/', price_html: '$10', attributes: [], variations: [] } };
+    const dom = new JSDOM(`<!doctype html><html><body>${cardsHtml}<script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preload)}</script></body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+    const { window } = dom;
+    const { document } = window;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+
+    // Track non-passive touchmove/pointermove listeners on document
+    const activeNonPassiveMoves = new Set();
+    const origDocAdd = document.addEventListener.bind(document);
+    const origDocRemove = document.removeEventListener.bind(document);
+    document.addEventListener = (type, fn, opts) => {
+        if ((type === 'touchmove' || type === 'pointermove') && opts && opts.passive === false) {
+            activeNonPassiveMoves.add(`${type}:${fn.name || 'anon'}`);
+        }
+        return origDocAdd(type, fn, opts);
+    };
+    document.removeEventListener = (type, fn, opts) => {
+        if (type === 'touchmove' || type === 'pointermove') {
+            activeNonPassiveMoves.delete(`${type}:${fn.name || 'anon'}`);
+        }
+        return origDocRemove(type, fn, opts);
+    };
+
+    // Track JSON.parse calls during boot
+    let jsonParseCalls = 0;
+    const origJsonParse = window.JSON.parse;
+    window.JSON.parse = (...args) => {
+        jsonParseCalls++;
+        return origJsonParse.apply(window.JSON, args);
+    };
+
+    let swatchRectCalls = 0;
+    let hostRectCalls = 0;
+    for (let c = 0; c < cardCount; c++) {
+        const host = document.getElementById(`perf-card-${c}`);
+        host.getBoundingClientRect = () => {
+            hostRectCalls++;
+            return { width: 268, height: 78, top: 0, left: 0, right: 268, bottom: 78 };
+        };
+        host.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+            btn.getBoundingClientRect = () => {
+                swatchRectCalls++;
+                return { width: 32, height: 32, top: 0, left: 0, right: 32, bottom: 32 };
+            };
+        });
+        host.querySelector('[data-oyiso-auto-more]').getBoundingClientRect = () => ({ width: 32, height: 32, top: 0, left: 0, right: 32, bottom: 32 });
+    }
+
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'n',
+        cartUrl: 'http://vape.local/cart/',
+        settings: { cardMode: 'hybrid', cardLimitMode: 'auto', cardMaxRows: 2, showTooltip: false },
+        i18n: { more: 'More', less: 'Less' },
+    };
+
+    window.eval(scriptSource);
+
+    // 1. Uniform auto-image swatches measure ONLY 1 swatch per card (24 total, not 24 * 16 = 384)
+    assert.equal(swatchRectCalls, cardCount, 'uniform swatch groups must only measure 1 swatch per card');
+    assert.equal(hostRectCalls, cardCount);
+
+    // 2. Zero permanent non-passive touchmove/pointermove listeners when idle
+    assert.equal(activeNonPassiveMoves.size, 0, 'idle page must not register non-passive touchmove/pointermove listeners on document');
+
+    // 3. Preload JSON must not be parsed synchronously at boot
+    assert.equal(jsonParseCalls, 0, 'preload JSON should hydrate lazily on interaction, not at initial boot');
+
+    // 4. Subsequent dynamic init event (e.g. wc_variation_form) must skip already-ready cards with 0 extra reads
+    document.dispatchEvent(new window.CustomEvent('wc_variation_form', { bubbles: true }));
+    assert.equal(hostRectCalls, cardCount, 'already-ready auto-row cards must not re-measure on unrelated dynamic init events');
+    assert.equal(swatchRectCalls, cardCount);
+
+    // 5. Clicking trigger hydrates preload JSON once and opens modal immediately
+    document.querySelector('#perf-card-0 [data-oyiso-swatch-trigger="1000"]').click();
+    assert.equal(jsonParseCalls, 1);
+    assert.ok(document.getElementById('oyiso-swatch-modal').classList.contains('is-open'));
 
     dom.window.close();
 });

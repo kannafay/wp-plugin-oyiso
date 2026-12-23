@@ -29,7 +29,7 @@
     "test:settings-rest": "php tests/settings-rest/settings-rest.test.php && php tests/settings-rest/mcp-server.test.php",
     "test:wc-modals": "node --max-old-space-size=1024 --require ./scripts/test-guard.cjs --test tests/wc-admin-modals/*.test.cjs",
     "test:product-table": "node --max-old-space-size=1024 --require ./scripts/test-guard.cjs --test tests/product-table/*.test.cjs",
-    "test:variation-swatches": "node --max-old-space-size=1024 --require ./scripts/test-guard.cjs --test tests/variation-swatches/*.test.cjs"
+    "test:variation-swatches": "node --max-old-space-size=1024 --require ./scripts/test-guard.cjs --test tests/variation-swatches/*.test.cjs && php tests/variation-swatches/variation-swatches.test.php"
   },
   "devDependencies": {
     "@base-ui/react": "1.9.0",

@@ -678,17 +678,29 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 </div>
                 <?php
                 $preloadLimit = max(0, (int) apply_filters('oyiso_wc_variation_swatches_preload_limit', 12));
+                $preloadMaxBytes = max(0, (int) apply_filters('oyiso_wc_variation_swatches_preload_max_bytes', 65536));
                 if ($preloadLimit > 0 && self::$modalPreloadIds !== []) {
                     $preloaded = [];
                     $count = 0;
+                    $estimatedBytes = 2;
                     foreach (array_keys(self::$modalPreloadIds) as $pid) {
                         if (++$count > $preloadLimit) {
                             break;
                         }
                         $payload = Oyiso_WC_Variation_Swatches_Data::buildModalPayload((int) $pid, $settings);
-                        if (!is_wp_error($payload)) {
-                            $preloaded[(string) $pid] = $payload;
+                        if (is_wp_error($payload)) {
+                            continue;
                         }
+                        $entryJson = wp_json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+                        if (!is_string($entryJson)) {
+                            continue;
+                        }
+                        $entryBytes = strlen($entryJson) + strlen((string) $pid) + 6;
+                        if ($preloadMaxBytes > 0 && $preloaded !== [] && ($estimatedBytes + $entryBytes) > $preloadMaxBytes) {
+                            break;
+                        }
+                        $preloaded[(string) $pid] = $payload;
+                        $estimatedBytes += $entryBytes;
                     }
                     if ($preloaded !== []) {
                         echo '<script type="application/json" id="oyiso-swatch-preload">'
@@ -906,7 +918,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 $autoAttrs = '';
 
                 if ($limitMode === 'auto') {
-                    $renderCap = max(16, $maxRows * 24);
+                    $cardSwatchSize = max(18, (int) ($settings['card_swatch_size'] ?? 32));
+                    $perRowCap = max(8, (int) ceil(600 / max(24, $cardSwatchSize + 6)));
+                    $renderCap = max(12, $maxRows * $perRowCap);
                     $shown = array_slice($terms, 0, $renderCap);
                     $initialOverflow = $totalTerms - count($shown);
                     $moreClasses = $initialOverflow > 0
@@ -950,6 +964,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'show_tooltip' => $showTooltip,
                     'attr_name' => $primary['key'],
                     'extra_html' => $extraButton,
+                    'parent_price_html' => (string) $product->get_price_html(),
                 ]);
 
                 $singleAttr = (int) ($cardData['attribute_count'] ?? 0) === 1 ? '1' : '0';
@@ -1054,6 +1069,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $attrName = (string) ($opts['attr_name'] ?? '');
             $extraHtml = (string) ($opts['extra_html'] ?? '');
             $collapseAfter = (int) ($opts['collapse_after'] ?? 0);
+            $parentPriceHtml = (string) ($opts['parent_price_html'] ?? '');
 
             $styleAttr = is_int($radius) ? ' style="--oyiso-swatch-radius:' . $radius . 'px;"' : '';
             $buttons = '';
@@ -1081,6 +1097,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'show_tooltip' => $showTooltip,
                     'attr_name' => $attrName,
                     'collapsed' => $isCollapsed,
+                    'parent_price_html' => $parentPriceHtml,
                 ]);
             }
 
@@ -1166,19 +1183,16 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'data-label="' . esc_attr($label) . '"',
             ];
 
+            $isCardContext = $context === 'card' || $context === 'card-inline';
+            $parentPriceHtml = (string) ($opts['parent_price_html'] ?? '');
+
             if ($needsTooltip) {
                 $attrs[] = 'data-oyiso-tooltip="' . esc_attr($tooltipText) . '"';
             }
-            if ($catalogImage !== '') {
+            if ($isCardContext && $catalogImage !== '') {
                 $attrs[] = 'data-image="' . esc_url($catalogImage) . '"';
             }
-            if ($catalogSrcset !== '') {
-                $attrs[] = 'data-srcset="' . esc_attr($catalogSrcset) . '"';
-            }
-            if ($catalogSizes !== '') {
-                $attrs[] = 'data-sizes="' . esc_attr($catalogSizes) . '"';
-            }
-            if ($priceHtml !== '') {
+            if ($context === 'card' && $priceHtml !== '' && $priceHtml !== $parentPriceHtml) {
                 $attrs[] = 'data-price-html="' . esc_attr($priceHtml) . '"';
             }
             if ($context === 'card' && $variationId > 0 && !$oos) {

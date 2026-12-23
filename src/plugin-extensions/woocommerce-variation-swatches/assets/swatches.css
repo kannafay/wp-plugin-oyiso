@@ -455,7 +455,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 .oyiso-swatches--card-inline .oyiso-swatch--more {
     min-width: var(--oyiso-card-swatch-size) !important;
     height: var(--oyiso-card-swatch-size) !important;
-    padding: 0 6px !important;
+    padding: 0 4px !important;
     font-size: 12px !important;
 }
 
@@ -696,7 +696,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
         width 220ms var(--oyiso-swatch-ease),
         height 220ms var(--oyiso-swatch-ease),
         visibility 0ms linear 180ms;
-    will-change: transform, width, height, opacity;
+}
+
+.oyiso-swatch-tooltip.is-visible {
+    will-change: transform, opacity;
 }
 
 .oyiso-swatch-tooltip__text {

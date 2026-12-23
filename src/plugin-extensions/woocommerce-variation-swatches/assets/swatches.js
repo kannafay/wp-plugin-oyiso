@@ -35,6 +35,7 @@
     }
 
     function fetchProductData(productId) {
+        hydratePreloadedProducts();
         if (productCache.has(productId)) {
             return Promise.resolve(productCache.get(productId));
         }
@@ -61,8 +62,6 @@
         pendingFetches.set(productId, promise);
         return promise;
     }
-
-    hydratePreloadedProducts();
 
     let toastTimer = null;
     let modalRequestSeq = 0;
@@ -390,6 +389,16 @@
         lastPointerType = e.pointerType || 'mouse';
         const btn = closestEl(e.target, '[data-oyiso-tooltip]');
         if (btn) showTooltip(btn);
+        const trigger = closestEl(e.target, '[data-oyiso-swatch-trigger]');
+        if (trigger) {
+            const pid = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
+            if (pid > 0) {
+                hydratePreloadedProducts();
+                if (!productCache.has(pid) && !pendingFetches.has(pid)) {
+                    fetchProductData(pid).catch(() => {});
+                }
+            }
+        }
     });
     document.addEventListener('pointerout', e => {
         if (e.pointerType === 'touch') return;
@@ -421,7 +430,11 @@
         if (tipActiveEl && tipActiveEl.matches && tipActiveEl.matches(':hover')) return;
         if (closestEl(e.target, '[data-oyiso-tooltip]')) hideTooltip(true);
     });
-    window.addEventListener('scroll', () => hideTooltip(true), true);
+    window.addEventListener('scroll', () => {
+        if (tipActiveEl || tipHideTimer || tipTouchTimer) {
+            hideTooltip(true);
+        }
+    }, { capture: true, passive: true });
 
     // -------------------------------------------------------------------------
     // 2. Subtle toast notification
@@ -582,9 +595,8 @@
     }
 
     function initSingleProductForms() {
-        const forms = document.querySelectorAll('form.variations_form');
+        const forms = document.querySelectorAll('form.variations_form:not([data-oyiso-swatches-bound="1"])');
         forms.forEach(form => {
-            if (form.dataset.oyisoSwatchesBound === '1') return;
             form.dataset.oyisoSwatchesBound = '1';
 
             const table = form.querySelector('table.variations');
@@ -1027,19 +1039,19 @@
     });
 
     function initInlineCards() {
-        document.querySelectorAll('.oyiso-card-swatches--inline').forEach(container => {
-            if (container.dataset.oyisoInlineInit === '1') return;
+        document.querySelectorAll('.oyiso-card-swatches--inline:not([data-oyiso-inline-init="1"])').forEach(container => {
             container.dataset.oyisoInlineInit = '1';
             syncInlineCard(container);
         });
     }
 
     // -------------------------------------------------------------------------
-    // 5b. Auto-row responsive card swatch fitting (fills N rows by card width)
+    // 5b. Auto-row responsive card swatch fitting (batched read/write, zero thrashing)
     // -------------------------------------------------------------------------
     const autoRowPending = new Set();
     let autoRowRaf = 0;
     let autoRowResizeObserver = null;
+    const AUTO_FIT_EPS = 0.02;
 
     function computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth) {
         const count = widths.length;
@@ -1057,7 +1069,7 @@
             const w = Math.max(1, widths[i]);
             if (rowWidth === 0) {
                 rowWidth = w;
-            } else if (rowWidth + gap + w <= innerWidth) {
+            } else if (rowWidth + gap + w <= innerWidth + AUTO_FIT_EPS) {
                 rowWidth += gap + w;
             } else {
                 row += 1;
@@ -1080,7 +1092,7 @@
             const overflow = totalTerms - k;
             const moreW = Math.max(1, getMoreWidth(overflow));
             const st = states[k];
-            if (st.rowWidth + gap + moreW <= innerWidth || st.row < maxRows) {
+            if (st.rowWidth + gap + moreW <= innerWidth + AUTO_FIT_EPS || st.row < maxRows) {
                 return { visibleCount: k, overflow };
             }
         }
@@ -1090,45 +1102,17 @@
         return { visibleCount: fallbackVisible, overflow: Math.max(0, totalTerms - fallbackVisible) };
     }
 
-    function measurePixelWidth(el) {
+    function measureExactWidth(el) {
         if (!el) return 0;
         const rectW = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0;
         const raw = rectW || el.offsetWidth || 0;
-        return raw > 0 ? Math.ceil(raw) : 0;
+        return raw > 0 ? Math.round(raw * 100) / 100 : 0;
     }
 
-    function layoutAutoRowHost(host, force = false) {
-        if (!host || !host.isConnected) return;
-        const maxRows = Math.max(1, Math.min(5, parseInt(host.getAttribute('data-oyiso-auto-rows') || '1', 10) || 1));
-        const group = host.querySelector(':scope > .oyiso-swatches') || host.querySelector('.oyiso-swatches');
-        if (!group) return;
-
-        const moreBtn = group.querySelector('[data-oyiso-auto-more]');
-        const isInline = Boolean(moreBtn && moreBtn.hasAttribute('data-oyiso-inline-expand'));
-        if (isInline && moreBtn.getAttribute('aria-expanded') === 'true') {
-            return;
+    function readAutoHostMetrics(host, group, force) {
+        if (!force && host._oyisoLayoutMetrics) {
+            return host._oyisoLayoutMetrics;
         }
-
-        const hostWidth = measurePixelWidth(host);
-        if (hostWidth <= 0) {
-            return;
-        }
-        if (!force && host.dataset.oyisoAutoReady === '1' && host._oyisoLastAutoW === hostWidth) {
-            return;
-        }
-
-        const swatches = Array.from(group.querySelectorAll('.oyiso-swatch[data-value]'));
-        const totalTerms = Math.max(
-            swatches.length,
-            parseInt(host.getAttribute('data-oyiso-total-terms') || String(swatches.length), 10) || swatches.length
-        );
-        if (swatches.length === 0) {
-            if (moreBtn) moreBtn.classList.add('is-auto-hidden');
-            host.dataset.oyisoAutoReady = '1';
-            host._oyisoLastAutoW = hostWidth;
-            return;
-        }
-
         const hostStyle = window.getComputedStyle ? window.getComputedStyle(host) : null;
         const hostInset = hostStyle
             ? (parseFloat(hostStyle.paddingLeft) || 0)
@@ -1141,104 +1125,250 @@
         const padRight = groupStyle ? (parseFloat(groupStyle.paddingRight) || 0) : 4;
         const rawGap = groupStyle ? (parseFloat(groupStyle.columnGap) || parseFloat(groupStyle.gap)) : NaN;
         const gap = Number.isFinite(rawGap) && rawGap >= 0 ? rawGap : 6;
-        const innerWidth = Math.max(0, hostWidth - hostInset - padLeft - padRight - 1);
+        const metrics = { hostInset, padLeft, padRight, gap };
+        host._oyisoLayoutMetrics = metrics;
+        return metrics;
+    }
 
-        // Reuse cached natural widths on resize so hidden swatches are never revealed/flashed mid-drag
-        const needsSwatchMeasure = force || swatches.some(btn => !(btn._oyisoNaturalW > 0));
-        const needsMoreMeasure = Boolean(moreBtn && (force || !moreBtn._oyisoDigitWidths));
-
-        if (needsSwatchMeasure) {
-            for (let i = 0; i < swatches.length; i++) {
-                swatches[i].classList.remove('is-auto-hidden', 'is-collapsed');
-            }
+    function isUniformSquareSwatches(swatches) {
+        if (!swatches.length) return false;
+        const first = swatches[0];
+        const isAutoImg = first.classList.contains('oyiso-swatch--auto-image');
+        const isColor = !isAutoImg && first.classList.contains('oyiso-swatch--color');
+        if (!isAutoImg && !isColor) return false;
+        const cls = isAutoImg ? 'oyiso-swatch--auto-image' : 'oyiso-swatch--color';
+        for (let i = 1; i < swatches.length; i++) {
+            if (!swatches[i].classList.contains(cls)) return false;
         }
-        const widths = swatches.map(btn => {
-            if (!needsSwatchMeasure && btn._oyisoNaturalW > 0) {
-                return btn._oyisoNaturalW;
-            }
-            const w = measurePixelWidth(btn);
-            if (w > 0) btn._oyisoNaturalW = w;
-            return w || btn._oyisoNaturalW || 32;
-        });
+        return true;
+    }
 
-        if (moreBtn && needsMoreMeasure) {
-            const cache = Object.create(null);
-            moreBtn.classList.remove('is-auto-hidden');
-            const prevText = moreBtn.textContent;
+    function layoutAutoRowHosts(hostList, force = false) {
+        if (!hostList || !hostList.length) return;
+        const seen = new Set();
+        const work = [];
+
+        // Phase 0 (Batch Read): filter candidates and read host widths in one pass
+        for (let i = 0; i < hostList.length; i++) {
+            const host = hostList[i];
+            if (!host || !host.isConnected || seen.has(host)) continue;
+            seen.add(host);
+
+            const group = host.querySelector(':scope > .oyiso-swatches') || host.querySelector('.oyiso-swatches');
+            if (!group) continue;
+
+            const moreBtn = group.querySelector('[data-oyiso-auto-more]');
+            const isInline = Boolean(moreBtn && moreBtn.hasAttribute('data-oyiso-inline-expand'));
+            if (isInline && moreBtn.getAttribute('aria-expanded') === 'true') {
+                continue;
+            }
+
+            const hostWidth = measureExactWidth(host);
+            if (hostWidth <= 0) {
+                continue;
+            }
+            if (!force && host.dataset.oyisoAutoReady === '1' && host._oyisoLastAutoW === hostWidth) {
+                continue;
+            }
+
+            const swatches = Array.from(group.querySelectorAll('.oyiso-swatch[data-value]'));
+            if (swatches.length === 0) {
+                if (moreBtn) moreBtn.classList.add('is-auto-hidden');
+                host.dataset.oyisoAutoReady = '1';
+                host._oyisoLastAutoW = hostWidth;
+                continue;
+            }
+
+            const maxRows = Math.max(1, Math.min(5, parseInt(host.getAttribute('data-oyiso-auto-rows') || '1', 10) || 1));
+            const totalTerms = Math.max(
+                swatches.length,
+                parseInt(host.getAttribute('data-oyiso-total-terms') || String(swatches.length), 10) || swatches.length
+            );
+            const isUniform = isUniformSquareSwatches(swatches);
+            const sampleBtn = isUniform
+                ? (swatches.find(btn => !btn.classList.contains('is-oos') && !btn.classList.contains('is-unavailable')) || swatches[0])
+                : null;
+            const needsSwatchMeasure = force || (isUniform
+                ? !(sampleBtn._oyisoNaturalW > 0)
+                : swatches.some(btn => !(btn._oyisoNaturalW > 0)));
+            const needsMoreMeasure = Boolean(moreBtn && (force || !moreBtn._oyisoDigitWidths));
             const maxDigits = Math.min(3, Math.max(2, String(totalTerms).length));
-            for (let d = 1; d <= maxDigits; d++) {
-                moreBtn.textContent = '+' + '8'.repeat(d);
-                cache[d] = measurePixelWidth(moreBtn) || (32 + Math.max(0, d - 1) * 6);
-            }
-            moreBtn.textContent = prevText;
-            moreBtn._oyisoDigitWidths = cache;
+
+            work.push({
+                host,
+                group,
+                moreBtn,
+                isInline,
+                maxRows,
+                swatches,
+                sampleBtn,
+                totalTerms,
+                hostWidth,
+                isUniform,
+                needsSwatchMeasure,
+                needsMoreMeasure,
+                maxDigits,
+                metrics: null,
+                widths: null,
+                prevMoreText: '',
+                moreCache: null,
+            });
         }
 
-        const getMoreWidth = overflow => {
-            if (!moreBtn) return 0;
-            const digits = String(Math.max(1, overflow)).length;
-            const cache = moreBtn._oyisoDigitWidths;
-            if (cache && cache[digits] > 0) return cache[digits];
-            if (cache && cache[2] > 0) return cache[2] + Math.max(0, digits - 2) * 7;
-            return 32 + Math.max(0, digits - 1) * 6;
-        };
+        if (!work.length) return;
 
-        const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth);
-
-        let hidSelectedSwatch = false;
-        for (let i = 0; i < swatches.length; i++) {
-            const hide = i >= visibleCount;
-            if (hide && swatches[i].classList.contains('is-selected')) {
-                hidSelectedSwatch = true;
-            }
-            if (isInline) {
-                swatches[i].classList.toggle('is-collapsed', hide);
-                swatches[i].classList.remove('is-auto-hidden');
-                if (hide) {
-                    swatches[i].setAttribute('data-oyiso-collapsed', '1');
+        // Phase 1 (Batch Write): reveal only elements that actually need measurement
+        for (let i = 0; i < work.length; i++) {
+            const item = work[i];
+            if (item.needsSwatchMeasure) {
+                if (item.isUniform) {
+                    item.sampleBtn.classList.remove('is-auto-hidden', 'is-collapsed');
                 } else {
-                    swatches[i].removeAttribute('data-oyiso-collapsed');
+                    for (let j = 0; j < item.swatches.length; j++) {
+                        item.swatches[j].classList.remove('is-auto-hidden', 'is-collapsed');
+                    }
                 }
-            } else {
-                swatches[i].classList.toggle('is-auto-hidden', hide);
+            }
+            if (item.needsMoreMeasure) {
+                item.prevMoreText = item.moreBtn.textContent;
+                item.moreCache = Object.create(null);
+                item.moreBtn.classList.remove('is-auto-hidden');
+                item.moreBtn.textContent = '+8';
             }
         }
 
-        if (hidSelectedSwatch) {
-            if (isInline) {
-                const inlineContainer = host.closest('.oyiso-card-swatches--inline');
-                if (inlineContainer) clearInlineAttrSelection(inlineContainer, group);
+        // Phase 2 (Batch Read): single reflow measures styles, swatch widths, and 1-digit "+8" across all cards
+        for (let i = 0; i < work.length; i++) {
+            const item = work[i];
+            item.metrics = readAutoHostMetrics(item.host, item.group, force);
+
+            if (item.isUniform) {
+                let w = item.sampleBtn._oyisoNaturalW;
+                if (item.needsSwatchMeasure || !(w > 0)) {
+                    const measured = measureExactWidth(item.sampleBtn);
+                    w = measured > 0 ? measured : (w || 32);
+                    for (let j = 0; j < item.swatches.length; j++) {
+                        item.swatches[j]._oyisoNaturalW = w;
+                    }
+                }
+                item.widths = new Array(item.swatches.length).fill(w);
             } else {
-                clearHybridCardSelection(host, group);
+                item.widths = item.swatches.map(btn => {
+                    if (!item.needsSwatchMeasure && btn._oyisoNaturalW > 0) {
+                        return btn._oyisoNaturalW;
+                    }
+                    const w = measureExactWidth(btn);
+                    if (w > 0) btn._oyisoNaturalW = w;
+                    return w || btn._oyisoNaturalW || 32;
+                });
+            }
+
+            if (item.needsMoreMeasure) {
+                item.moreCache[1] = measureExactWidth(item.moreBtn) || 32;
             }
         }
 
-        if (moreBtn) {
-            if (overflow > 0) {
-                const countLabel = `+${overflow}`;
-                if (moreBtn.textContent !== countLabel) {
-                    moreBtn.textContent = countLabel;
+        // Phase 3 (Batched Write + Read for multi-digit "+88" / "+888"): at most 1 reflow per extra digit across all cards
+        for (let d = 2; d <= 3; d++) {
+            const digitLabel = '+' + '8'.repeat(d);
+            let anyForDigit = false;
+            for (let i = 0; i < work.length; i++) {
+                const item = work[i];
+                if (item.needsMoreMeasure && item.maxDigits >= d) {
+                    item.moreBtn.textContent = digitLabel;
+                    anyForDigit = true;
+                }
+            }
+            if (!anyForDigit) break;
+            for (let i = 0; i < work.length; i++) {
+                const item = work[i];
+                if (item.needsMoreMeasure && item.maxDigits >= d) {
+                    item.moreCache[d] = measureExactWidth(item.moreBtn) || (32 + (d - 1) * 6);
+                }
+            }
+        }
+
+        // Phase 4 (Compute + Batch Apply Writes): zero reflows
+        for (let i = 0; i < work.length; i++) {
+            const item = work[i];
+            const { host, group, moreBtn, isInline, maxRows, swatches, totalTerms, hostWidth, metrics, widths } = item;
+
+            if (item.needsMoreMeasure) {
+                moreBtn.textContent = item.prevMoreText;
+                moreBtn._oyisoDigitWidths = item.moreCache;
+            }
+
+            const innerWidth = Math.max(0, hostWidth - metrics.hostInset - metrics.padLeft - metrics.padRight);
+            const getMoreWidth = overflow => {
+                if (!moreBtn) return 0;
+                const digits = String(Math.max(1, overflow)).length;
+                const cache = moreBtn._oyisoDigitWidths;
+                if (cache && cache[digits] > 0) return cache[digits];
+                if (cache && cache[2] > 0) return cache[2] + Math.max(0, digits - 2) * 7;
+                return 32 + Math.max(0, digits - 1) * 6;
+            };
+
+            const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, metrics.gap, maxRows, totalTerms, getMoreWidth);
+
+            let hidSelectedSwatch = false;
+            for (let j = 0; j < swatches.length; j++) {
+                const btn = swatches[j];
+                const hide = j >= visibleCount;
+                if (hide && btn.classList.contains('is-selected')) {
+                    hidSelectedSwatch = true;
                 }
                 if (isInline) {
-                    moreBtn.dataset.oyisoCountLabel = countLabel;
+                    btn.classList.toggle('is-collapsed', hide);
+                    btn.classList.remove('is-auto-hidden');
+                    if (hide) {
+                        if (!btn.hasAttribute('data-oyiso-collapsed')) btn.setAttribute('data-oyiso-collapsed', '1');
+                    } else if (btn.hasAttribute('data-oyiso-collapsed')) {
+                        btn.removeAttribute('data-oyiso-collapsed');
+                    }
+                } else {
+                    btn.classList.toggle('is-auto-hidden', hide);
                 }
-                moreBtn.classList.remove('is-auto-hidden');
-            } else {
-                moreBtn.classList.add('is-auto-hidden');
             }
-        }
 
-        host.dataset.oyisoAutoReady = '1';
-        host._oyisoLastAutoW = hostWidth;
+            if (hidSelectedSwatch) {
+                if (isInline) {
+                    const inlineContainer = host.closest('.oyiso-card-swatches--inline');
+                    if (inlineContainer) clearInlineAttrSelection(inlineContainer, group);
+                } else {
+                    clearHybridCardSelection(host, group);
+                }
+            }
+
+            if (moreBtn) {
+                if (overflow > 0) {
+                    const countLabel = `+${overflow}`;
+                    if (moreBtn.textContent !== countLabel) {
+                        moreBtn.textContent = countLabel;
+                    }
+                    if (isInline) {
+                        moreBtn.dataset.oyisoCountLabel = countLabel;
+                    }
+                    moreBtn.classList.remove('is-auto-hidden');
+                } else {
+                    moreBtn.classList.add('is-auto-hidden');
+                }
+            }
+
+            host.dataset.oyisoAutoReady = '1';
+            host._oyisoLastAutoW = hostWidth;
+        }
+    }
+
+    function layoutAutoRowHost(host, force = false) {
+        if (!host) return;
+        layoutAutoRowHosts([host], force);
     }
 
     function flushAutoRowLayouts() {
         autoRowRaf = 0;
         const hosts = Array.from(autoRowPending);
         autoRowPending.clear();
-        for (let i = 0; i < hosts.length; i++) {
-            layoutAutoRowHost(hosts[i], false);
-        }
+        layoutAutoRowHosts(hosts, false);
     }
 
     function scheduleAutoRowLayout(host) {
@@ -1262,59 +1392,89 @@
         if (autoRowResizeObserver || typeof window.ResizeObserver !== 'function') {
             return autoRowResizeObserver;
         }
-        // Run synchronously inside ResizeObserver (fires before paint) so resizing never flashes a wrapped frame
+        // Run synchronously inside ResizeObserver (fires before paint) in one batched pass so resizing never flashes or thrashes
         autoRowResizeObserver = new window.ResizeObserver(entries => {
+            const targets = [];
             for (let i = 0; i < entries.length; i++) {
                 const target = entries[i] && entries[i].target;
-                if (target) layoutAutoRowHost(target, false);
+                if (target) targets.push(target);
+            }
+            if (targets.length) {
+                layoutAutoRowHosts(targets, false);
             }
         });
         return autoRowResizeObserver;
     }
 
-    function initAutoRowCards(force = false) {
-        const hosts = document.querySelectorAll('[data-oyiso-auto-rows]');
+    function initAutoRowCards(force = false, recheckAll = false) {
+        const selector = (force || recheckAll)
+            ? '[data-oyiso-auto-rows]'
+            : '[data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"])';
+        const hosts = document.querySelectorAll(selector);
         if (!hosts.length) return;
         const observer = ensureAutoRowObserver();
+        const list = [];
         hosts.forEach(host => {
             if (observer && host.dataset.oyisoAutoObserved !== '1') {
                 host.dataset.oyisoAutoObserved = '1';
                 observer.observe(host);
             }
-            layoutAutoRowHost(host, force);
+            list.push(host);
         });
+        layoutAutoRowHosts(list, force);
     }
 
     if (typeof window.ResizeObserver !== 'function') {
         let autoRowResizeTimer = null;
         window.addEventListener('resize', () => {
             clearTimeout(autoRowResizeTimer);
-            autoRowResizeTimer = setTimeout(() => initAutoRowCards(false), 60);
+            autoRowResizeTimer = setTimeout(() => initAutoRowCards(false, true), 60);
         }, { passive: true });
     }
 
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
         document.fonts.ready.then(() => {
+            const hosts = [];
             document.querySelectorAll('[data-oyiso-auto-rows]').forEach(host => {
                 if (host.querySelector('.oyiso-swatch--label, .oyiso-swatch--image-label')) {
-                    layoutAutoRowHost(host, true);
+                    hosts.push(host);
                 }
             });
+            if (hosts.length) {
+                layoutAutoRowHosts(hosts, true);
+            }
         }).catch(() => {});
     }
 
     if (typeof window.MutationObserver === 'function' && document.body && (settings.cardLimitMode || 'auto') === 'auto') {
+        const IGNORED_MUTATION_IDS = new Set([
+            'oyiso-swatch-tooltip',
+            'oyiso-swatch-tooltip-sizer',
+            'oyiso-swatch-modal',
+            'oyiso-swatch-toast',
+        ]);
         const autoRowMutationObserver = new window.MutationObserver(mutations => {
-            const observer = ensureAutoRowObserver();
+            let observer = null;
             for (let i = 0; i < mutations.length; i++) {
+                const target = mutations[i].target;
+                if (target && target.nodeType === 1) {
+                    if (IGNORED_MUTATION_IDS.has(target.id)) continue;
+                    if (target.closest && target.closest('#oyiso-swatch-modal, #oyiso-swatch-tooltip, #oyiso-swatch-toast')) continue;
+                }
                 const added = mutations[i].addedNodes;
                 if (!added || !added.length) continue;
                 for (let j = 0; j < added.length; j++) {
                     const node = added[j];
-                    if (!node || node.nodeType !== 1) continue;
-                    const targets = node.matches && node.matches('[data-oyiso-auto-rows]')
-                        ? [node]
-                        : (typeof node.querySelectorAll === 'function' ? Array.from(node.querySelectorAll('[data-oyiso-auto-rows]')) : []);
+                    if (!node || node.nodeType !== 1 || IGNORED_MUTATION_IDS.has(node.id)) continue;
+                    let targets = null;
+                    if (node.hasAttribute && node.hasAttribute('data-oyiso-auto-rows')) {
+                        targets = [node];
+                    } else if (node.childElementCount > 0 && typeof node.querySelectorAll === 'function') {
+                        const found = node.querySelectorAll('[data-oyiso-auto-rows]');
+                        if (found.length) targets = found;
+                    }
+                    if (!targets) continue;
+                    if (!observer) observer = ensureAutoRowObserver();
                     for (let k = 0; k < targets.length; k++) {
                         const host = targets[k];
                         if (observer && host.dataset.oyisoAutoObserved !== '1') {
@@ -1867,6 +2027,7 @@
         if (!sheetDrag) return;
         const drag = sheetDrag;
         sheetDrag = null;
+        unbindSheetDragListeners();
         if (drag.dialog) {
             drag.dialog.classList.remove('is-dragging');
             drag.dialog.style.transform = '';
@@ -2018,16 +2179,6 @@
         modalState.selected = seedModalSelection(product, preselect);
         renderModal();
     }
-
-    // Background prefetch for dynamically inserted AJAX product cards not present in initial preload JSON
-    document.addEventListener('pointerenter', e => {
-        const trigger = closestEl(e.target, '[data-oyiso-swatch-trigger]');
-        if (!trigger) return;
-        const pid = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
-        if (pid > 0 && !productCache.has(pid) && !pendingFetches.has(pid)) {
-            fetchProductData(pid).catch(() => {});
-        }
-    }, true);
 
     // Trigger click handling (toast cart drawer, cards CTA, +N overflow, modal internals)
     document.addEventListener('click', async e => {
@@ -2275,8 +2426,9 @@
         }
     });
 
-    // Mobile bottom-sheet swipe-down-to-close gesture (handle/header via pointer, scrolled-to-top body via touch)
+    // Mobile bottom-sheet swipe-down-to-close gesture (listeners attach only while dragging so idle pages keep compositor scroll)
     let sheetDrag = null;
+    let sheetDragBoundMode = '';
     let suppressBodyClickUntil = 0;
 
     function isMobileSheetMode() {
@@ -2289,6 +2441,78 @@
         return vp ? vp.scrollTop : 0;
     }
 
+    function onSheetPointerMove(e) {
+        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
+        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
+        moveSheetDrag(e.clientX, e.clientY, e);
+    }
+
+    function onSheetPointerEnd(e) {
+        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
+        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
+        endSheetDrag();
+    }
+
+    function onSheetTouchMove(e) {
+        if (!sheetDrag || sheetDrag.mode !== 'touch' || !e.touches) return;
+        let touch = null;
+        for (let i = 0; i < e.touches.length; i++) {
+            if (sheetDrag.touchId === undefined || e.touches[i].identifier === sheetDrag.touchId) {
+                touch = e.touches[i];
+                break;
+            }
+        }
+        if (!touch) return;
+        moveSheetDrag(touch.clientX, touch.clientY, e);
+    }
+
+    function onSheetTouchEnd(e) {
+        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
+        if (e.changedTouches && sheetDrag.touchId !== undefined) {
+            let matched = false;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === sheetDrag.touchId) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) return;
+        }
+        endSheetDrag();
+    }
+
+    function onSheetTouchCancel() {
+        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
+        endSheetDrag();
+    }
+
+    function unbindSheetDragListeners() {
+        if (sheetDragBoundMode === 'pointer') {
+            document.removeEventListener('pointermove', onSheetPointerMove);
+            document.removeEventListener('pointerup', onSheetPointerEnd);
+            document.removeEventListener('pointercancel', onSheetPointerEnd);
+        } else if (sheetDragBoundMode === 'touch') {
+            document.removeEventListener('touchmove', onSheetTouchMove);
+            document.removeEventListener('touchend', onSheetTouchEnd);
+            document.removeEventListener('touchcancel', onSheetTouchCancel);
+        }
+        sheetDragBoundMode = '';
+    }
+
+    function bindSheetDragListeners(mode) {
+        unbindSheetDragListeners();
+        sheetDragBoundMode = mode;
+        if (mode === 'pointer') {
+            document.addEventListener('pointermove', onSheetPointerMove, { passive: false });
+            document.addEventListener('pointerup', onSheetPointerEnd);
+            document.addEventListener('pointercancel', onSheetPointerEnd);
+        } else if (mode === 'touch') {
+            document.addEventListener('touchmove', onSheetTouchMove, { passive: false });
+            document.addEventListener('touchend', onSheetTouchEnd);
+            document.addEventListener('touchcancel', onSheetTouchCancel);
+        }
+    }
+
     function beginSheetDrag(clientX, clientY, options) {
         const root = document.getElementById('oyiso-swatch-modal');
         if (!root || !modalState.open) return;
@@ -2296,9 +2520,10 @@
         const backdrop = root.querySelector('.oyiso-swatch-modal__backdrop');
         if (!dialog) return;
 
+        const mode = (options && options.mode) || 'pointer';
         const fromBody = Boolean(options && options.fromBody);
         sheetDrag = {
-            mode: (options && options.mode) || 'pointer',
+            mode,
             pointerId: options ? options.pointerId : undefined,
             touchId: options ? options.touchId : undefined,
             bodyEl: options ? options.bodyEl : null,
@@ -2314,6 +2539,7 @@
             backdrop,
             height: dialog.offsetHeight || 360,
         };
+        bindSheetDragListeners(mode);
         if (!fromBody) {
             dialog.classList.add('is-dragging');
             if (backdrop) backdrop.classList.add('is-dragging');
@@ -2329,16 +2555,19 @@
         if (!sheetDrag.active) {
             if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 4) {
                 sheetDrag = null;
+                unbindSheetDragListeners();
                 return;
             }
             if (dy < -2) {
                 // User is scrolling body downward - yield immediately to native scroll
                 sheetDrag = null;
+                unbindSheetDragListeners();
                 return;
             }
             if (dy > 1) {
                 if (sheetDrag.fromBody && getModalBodyScrollTop(sheetDrag.bodyEl) > 0) {
                     sheetDrag = null;
+                    unbindSheetDragListeners();
                     return;
                 }
                 if (e && e.cancelable) e.preventDefault();
@@ -2368,6 +2597,7 @@
         if (!sheetDrag) return;
         const drag = sheetDrag;
         sheetDrag = null;
+        unbindSheetDragListeners();
 
         const dy = Math.max(0, drag.lastY - drag.startY - drag.activateOffset);
         const elapsed = Math.max(1, Date.now() - drag.startTime);
@@ -2414,25 +2644,7 @@
         }
     });
 
-    document.addEventListener('pointermove', e => {
-        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
-        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
-        moveSheetDrag(e.clientX, e.clientY, e);
-    }, { passive: false });
-
-    document.addEventListener('pointerup', e => {
-        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
-        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
-        endSheetDrag();
-    });
-
-    document.addEventListener('pointercancel', e => {
-        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
-        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
-        endSheetDrag();
-    });
-
-    // Body drag via touch events so touchmove (passive: false) can reliably preempt native overscroll at scrollTop === 0
+    // Body drag via touch events so touchmove (passive: false) attaches only during active drag at scrollTop === 0
     document.addEventListener('touchstart', e => {
         if (!modalState.open || !isMobileSheetMode()) return;
         if (!e.touches || e.touches.length !== 1) return;
@@ -2451,39 +2663,6 @@
             bodyEl,
         });
     }, { passive: true });
-
-    document.addEventListener('touchmove', e => {
-        if (!sheetDrag || sheetDrag.mode !== 'touch' || !e.touches) return;
-        let touch = null;
-        for (let i = 0; i < e.touches.length; i++) {
-            if (sheetDrag.touchId === undefined || e.touches[i].identifier === sheetDrag.touchId) {
-                touch = e.touches[i];
-                break;
-            }
-        }
-        if (!touch) return;
-        moveSheetDrag(touch.clientX, touch.clientY, e);
-    }, { passive: false });
-
-    document.addEventListener('touchend', e => {
-        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
-        if (e.changedTouches && sheetDrag.touchId !== undefined) {
-            let matched = false;
-            for (let i = 0; i < e.changedTouches.length; i++) {
-                if (e.changedTouches[i].identifier === sheetDrag.touchId) {
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched) return;
-        }
-        endSheetDrag();
-    });
-
-    document.addEventListener('touchcancel', () => {
-        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
-        endSheetDrag();
-    });
 
     // Intercept single-product variable form submit so it obeys after_add_to_cart (stay toast / cart drawer / redirect) cleanly across themes
     document.addEventListener('submit', async e => {
@@ -2541,10 +2720,7 @@
     // Boot single product forms & inline cards immediately, on DOMContentLoaded, and after AJAX / Quick View updates
     initDynamicElements();
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            hydratePreloadedProducts();
-            initDynamicElements();
-        });
+        document.addEventListener('DOMContentLoaded', initDynamicElements);
     }
     if (window.jQuery) {
         window.jQuery(document).on(
