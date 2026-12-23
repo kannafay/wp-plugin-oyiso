@@ -235,12 +235,17 @@ assertTrue(($var1['sku'] ?? '') === 'SKU-BERRY', 'modal variation keeps distinct
 assertTrue(($var1['availability_html'] ?? '') === 'Only 2 left', 'modal variation keeps custom availability_html');
 assertTrue(($var1['min_qty'] ?? 0) === 2 && ($var1['max_qty'] ?? 0) === 5, 'modal variation keeps custom min/max qty');
 
-// Card markup strips data-srcset/data-sizes and redundant data-price-html
+// Card markup strips data-srcset/data-sizes and redundant data-price-html, and emits minifier-safe --oyiso-auto-max-h
 $cardHtml = Oyiso_WC_Variation_Swatches::buildCardSwatchesMarkup($GLOBALS['__oyiso_test_products'][100], $settings);
 assertTrue(!str_contains($cardHtml, 'data-srcset='), 'card swatch markup omits bloated data-srcset');
 assertTrue(!str_contains($cardHtml, 'data-sizes='), 'card swatch markup omits data-sizes');
 assertTrue(str_contains($cardHtml, 'data-image="https://example.test/img-501-600x600.webp"'), 'card swatch keeps data-image');
 assertTrue(substr_count($cardHtml, 'data-price-html=') === 1, 'card swatch only emits data-price-html when price differs from parent');
+assertTrue(str_contains($cardHtml, '--oyiso-auto-max-h:40px;'), '1-row 32px card emits exact --oyiso-auto-max-h:40px');
+
+$twoRowSettings = array_merge($settings, ['card_max_rows' => 2, 'card_swatch_size' => 32]);
+$twoRowCardHtml = Oyiso_WC_Variation_Swatches::buildCardSwatchesMarkup($GLOBALS['__oyiso_test_products'][100], $twoRowSettings);
+assertTrue(str_contains($twoRowCardHtml, '--oyiso-auto-max-h:78px;'), '2-row 32px card emits exact --oyiso-auto-max-h:78px');
 
 // Single-product markup omits card-only data-image and data-price-html
 $descriptor = Oyiso_WC_Variation_Swatches_Data::buildAttributeDescriptor(

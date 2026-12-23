@@ -558,17 +558,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     }
 }
 
-/* Reserve exact N-row height and suppress unmeasured first paint (0 CLS, 0 initial flash) */
+/* Reserve exact N-row max-height (minifier-safe, no calc) and suppress unmeasured first paint (0 CLS, 0 flash) */
 [data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card,
 [data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card-inline {
-    max-height: calc(
-        var(--oyiso-card-swatch-size) * var(--oyiso-auto-rows, 1)
-        + 6px * (var(--oyiso-auto-rows, 1) - 1)
-        + 8px
-    );
+    max-height: var(--oyiso-auto-max-h, 80px);
     overflow: hidden;
     opacity: 0;
-    animation: oyiso-auto-swatch-fallback 0s linear 400ms forwards;
+    animation: oyiso-auto-swatch-fallback 0s linear 2500ms forwards;
 }
 
 [data-oyiso-auto-rows][data-oyiso-auto-ready="1"] > .oyiso-swatches--card,

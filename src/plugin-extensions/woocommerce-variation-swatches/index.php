@@ -565,6 +565,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             if ($settings['card_mode'] !== 'off') {
                 $osCssPath = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
                 $osJsPath = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.js';
+                $deferArgs = version_compare((string) ($GLOBALS['wp_version'] ?? '0'), '6.3', '>=')
+                    ? ['in_footer' => true, 'strategy' => 'defer']
+                    : true;
                 if (is_file($osCssPath)) {
                     wp_enqueue_style(
                         'oyiso-overlayscrollbars',
@@ -580,9 +583,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                         plugins_url('../../admin/assets/overlayscrollbars.min.js', __FILE__),
                         [],
                         (string) filemtime($osJsPath),
-                        true
+                        $deferArgs
                     );
-                    $scriptDeps[] = 'oyiso-overlayscrollbars';
                 }
             }
 
@@ -608,12 +610,15 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             );
             wp_add_inline_style(self::ASSET_HANDLE, $inlineCss);
 
+            $scriptArgs = version_compare((string) ($GLOBALS['wp_version'] ?? '0'), '6.3', '>=')
+                ? ['in_footer' => true, 'strategy' => 'defer']
+                : true;
             wp_enqueue_script(
                 self::ASSET_HANDLE,
                 plugins_url('assets/swatches.js', __FILE__),
                 $scriptDeps,
                 is_file($jsPath) ? (string) filemtime($jsPath) : null,
-                true
+                $scriptArgs
             );
 
             wp_localize_script(self::ASSET_HANDLE, 'oyisoVariationSwatches', [
@@ -902,6 +907,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $mode = (string) $cardData['mode'];
             $limitMode = ($settings['card_limit_mode'] ?? 'auto') === 'fixed' ? 'fixed' : 'auto';
             $maxRows = max(1, min(5, (int) ($settings['card_max_rows'] ?? 1)));
+            $cardSwatchSize = max(18, (int) ($settings['card_swatch_size'] ?? 32));
+            $autoMaxHeight = $cardSwatchSize * $maxRows + 6 * ($maxRows - 1) + 8;
             $maxSwatches = (int) $settings['card_max_swatches'];
             $oosBehavior = (string) $settings['oos_behavior'];
             $showTooltip = (bool) $settings['show_tooltip'];
@@ -918,7 +925,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 $autoAttrs = '';
 
                 if ($limitMode === 'auto') {
-                    $cardSwatchSize = max(18, (int) ($settings['card_swatch_size'] ?? 32));
                     $perRowCap = max(8, (int) ceil(600 / max(24, $cardSwatchSize + 6)));
                     $renderCap = max(12, $maxRows * $perRowCap);
                     $shown = array_slice($terms, 0, $renderCap);
@@ -935,10 +941,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                         $initialOverflow > 0 ? '+' . $initialOverflow : '+0'
                     );
                     $autoAttrs = sprintf(
-                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;"',
+                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;--oyiso-auto-max-h:%dpx;"',
                         $maxRows,
                         $totalTerms,
-                        $maxRows
+                        $maxRows,
+                        $autoMaxHeight
                     );
                 } else {
                     $shown = $maxSwatches > 0 ? array_slice($terms, 0, $maxSwatches) : $terms;
@@ -1003,10 +1010,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                         $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($expandLabel) . '"' : ''
                     );
                     $rowAutoAttrs = sprintf(
-                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;"',
+                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;--oyiso-auto-max-h:%dpx;"',
                         $maxRows,
                         count($terms),
-                        $maxRows
+                        $maxRows,
+                        $autoMaxHeight
                     );
                 }
 

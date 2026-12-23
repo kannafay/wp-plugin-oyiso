@@ -1320,7 +1320,8 @@ test('auto-row card swatches fit 1 row, adapt to card resize, hide +N when all f
         'utf8'
     );
     assert.match(css, /\.oyiso-swatches--card \.oyiso-swatch--more[\s\S]*?height:\s*var\(--oyiso-card-swatch-size\)\s*!important;/);
-    assert.match(css, /\[data-oyiso-auto-rows\]:not\(\[data-oyiso-auto-ready="1"\]\)[\s\S]*?opacity:\s*0;/);
+    assert.match(css, /\[data-oyiso-auto-rows\]:not\(\[data-oyiso-auto-ready="1"\]\)[\s\S]*?max-height:\s*var\(--oyiso-auto-max-h,[\s\S]*?opacity:\s*0;/);
+    assert.doesNotMatch(css, /\[data-oyiso-auto-rows\]:not\(\[data-oyiso-auto-ready="1"\]\)[^\{]*\{[^}]*max-height:\s*calc\(/, 'auto-row pre-ready max-height must avoid calc() so CSS minifiers like WP Rocket cannot strip + spaces');
 
     dom.window.close();
 });
