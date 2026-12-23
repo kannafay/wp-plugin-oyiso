@@ -1691,3 +1691,59 @@ test('large-page performance: batched auto-row layout avoids per-card thrashing,
 
     dom.window.close();
 });
+
+test('tooltip caches measured sizes, skips duplicate same-swatch child hovers, avoids blur filters, and isolates layout containment', () => {
+    const { window, document } = bootDom(`
+        <button id="sw-1" type="button" class="oyiso-swatch" data-oyiso-tooltip="Blueberry Mint"><span class="oyiso-swatch__media"><img id="sw-1-img" src="a.jpg" /></span></button>
+        <button id="sw-2" type="button" class="oyiso-swatch" data-oyiso-tooltip="Cherry Cola"><span class="oyiso-swatch__media"><img id="sw-2-img" src="b.jpg" /></span></button>
+    `);
+
+    const s1 = document.getElementById('sw-1');
+    const s1Img = document.getElementById('sw-1-img');
+    const s2 = document.getElementById('sw-2');
+    s1.getBoundingClientRect = () => ({ left: 40, top: 100, width: 32, height: 32, right: 72, bottom: 132 });
+    s2.getBoundingClientRect = () => ({ left: 80, top: 100, width: 32, height: 32, right: 112, bottom: 132 });
+
+    // Pre-create sizer so we can count exact layout reads
+    const sizer = document.createElement('div');
+    sizer.id = 'oyiso-swatch-tooltip-sizer';
+    document.body.appendChild(sizer);
+    let sizerReads = 0;
+    sizer.getBoundingClientRect = () => {
+        sizerReads++;
+        return sizer.textContent === 'Blueberry Mint'
+            ? { width: 102, height: 28, left: 0, top: 0, right: 102, bottom: 28 }
+            : { width: 84, height: 28, left: 0, top: 0, right: 84, bottom: 28 };
+    };
+
+    let s1RectReads = 0;
+    s1.getBoundingClientRect = () => {
+        s1RectReads++;
+        return { left: 40, top: 100, width: 32, height: 32, right: 72, bottom: 132 };
+    };
+
+    // First hover on sw-1 measures once
+    s1.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(sizerReads, 1);
+    assert.equal(s1RectReads, 1);
+
+    // Moving cursor onto child <img> inside the same swatch must skip redundant measurements
+    s1Img.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(sizerReads, 1, 'child pointerover inside same swatch must not re-measure sizer');
+    assert.equal(s1RectReads, 1, 'child pointerover inside same swatch must not re-read target rect');
+
+    // Hover sw-2 measures Cherry Cola once, then returning to sw-1 reuses cached Blueberry Mint size (0 new sizer reads)
+    s2.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(sizerReads, 2);
+    s1.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(sizerReads, 2, 'returning to previously hovered label must hit size cache with 0 sizer reflows');
+
+    // Verify CSS containment & zero blur filter on tooltip text
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\.oyiso-swatch-tooltip\s*\{[^}]*contain:\s*layout\s+style;/);
+    assert.match(css, /\.oyiso-swatch-tooltip-sizer\s*\{[^}]*contain:\s*layout\s+style;/);
+    assert.doesNotMatch(css, /\.oyiso-swatch-tooltip__text[^}]*filter:\s*blur\(/, 'tooltip cross-fade must not animate blur filter');
+});

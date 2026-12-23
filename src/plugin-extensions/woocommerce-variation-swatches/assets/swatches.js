@@ -170,16 +170,30 @@
     }
 
     // -------------------------------------------------------------------------
-    // 1. Body-level floating tooltip (desktop hover glide + mobile touch friendly)
+    // 1. Body-level floating tooltip (contained, cached, rAF-coalesced hover glide)
     // -------------------------------------------------------------------------
     let tipHideTimer = null;
     let tipTouchTimer = null;
     let tipActiveEl = null;
+    let tipElCache = null;
+    let tipSizerCache = null;
+    let tipCurrentTextEl = null;
+    let tipLeavingTextEl = null;
+    let tipLeavingTimer = null;
+    let tipPendingTarget = null;
+    let tipHoverRaf = 0;
+    let tipLastW = -1;
+    let tipLastH = -1;
+    let tipLastX = NaN;
+    let tipLastY = NaN;
+    let tipAdminBarOffset = null;
+    const tipSizeCache = new Map();
+    let tipCacheViewportNarrow = typeof window.innerWidth === 'number' && window.innerWidth < 280;
     let lastPointerType = 'mouse';
 
     document.addEventListener('pointerdown', e => {
         lastPointerType = e.pointerType || 'mouse';
-        if (!closestEl(e.target, '[data-oyiso-tooltip]')) {
+        if (tipActiveEl && !closestEl(e.target, '[data-oyiso-tooltip]')) {
             hideTooltip(true);
         }
     }, true);
@@ -190,6 +204,9 @@
     }
 
     function getTooltipEl() {
+        if (tipElCache && tipElCache.isConnected) {
+            return tipElCache;
+        }
         let el = document.getElementById('oyiso-swatch-tooltip');
         if (!el) {
             el = document.createElement('div');
@@ -199,10 +216,14 @@
             el.setAttribute('aria-hidden', 'true');
             document.body.appendChild(el);
         }
+        tipElCache = el;
         return el;
     }
 
     function getTooltipSizer() {
+        if (tipSizerCache && tipSizerCache.isConnected) {
+            return tipSizerCache;
+        }
         let sizer = document.getElementById('oyiso-swatch-tooltip-sizer');
         if (!sizer) {
             sizer = document.createElement('div');
@@ -211,33 +232,71 @@
             sizer.setAttribute('aria-hidden', 'true');
             document.body.appendChild(sizer);
         }
+        tipSizerCache = sizer;
         return sizer;
     }
 
     function measureTooltipSize(text, tip) {
+        const isNarrow = typeof window.innerWidth === 'number' && window.innerWidth < 280;
+        if (isNarrow !== tipCacheViewportNarrow) {
+            tipCacheViewportNarrow = isNarrow;
+            tipSizeCache.clear();
+        }
+        const cached = tipSizeCache.get(text);
+        if (cached) {
+            return cached;
+        }
         const sizer = getTooltipSizer();
-        sizer.textContent = text;
+        if (sizer.textContent !== text) {
+            sizer.textContent = text;
+        }
         const sRect = sizer.getBoundingClientRect();
         let w = Math.ceil(sRect.width || sizer.offsetWidth || 0);
         let h = Math.ceil(sRect.height || sizer.offsetHeight || 0);
         if (w > 0) {
             w += 1; // Prevent subpixel wrapping at fractional DPI scales
-        } else {
-            // Fallback for headless/test environments without layout engine
-            const tRect = tip.getBoundingClientRect();
-            w = Math.ceil(tRect.width || tip.offsetWidth || 0);
-            h = Math.ceil(tRect.height || tip.offsetHeight || 0);
+            const size = { width: w, height: h };
+            if (tipSizeCache.size > 256) tipSizeCache.clear();
+            tipSizeCache.set(text, size);
+            return size;
         }
+        // Fallback for headless/test environments without layout engine
+        const tRect = tip.getBoundingClientRect();
+        w = Math.ceil(tRect.width || tip.offsetWidth || 0);
+        h = Math.ceil(tRect.height || tip.offsetHeight || 0);
         return { width: w, height: h };
     }
 
     function getAdminBarOffset() {
+        if (tipAdminBarOffset !== null) {
+            return tipAdminBarOffset;
+        }
         const bar = document.getElementById('wpadminbar');
-        if (!bar) return 0;
+        if (!bar) {
+            tipAdminBarOffset = 0;
+            return 0;
+        }
         const style = window.getComputedStyle ? window.getComputedStyle(bar) : null;
-        if (style && style.position !== 'fixed') return 0;
+        if (style && style.position !== 'fixed') {
+            tipAdminBarOffset = 0;
+            return 0;
+        }
         const rect = bar.getBoundingClientRect();
-        return rect.bottom > 0 && rect.top <= 1 ? Math.ceil(rect.bottom) : 0;
+        tipAdminBarOffset = rect.bottom > 0 && rect.top <= 1 ? Math.ceil(rect.bottom) : 0;
+        return tipAdminBarOffset;
+    }
+
+    window.addEventListener('resize', () => {
+        tipAdminBarOffset = null;
+        if (typeof window.innerWidth === 'number' && window.innerWidth < 280) {
+            tipSizeCache.clear();
+        }
+    }, { passive: true });
+
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(() => {
+            tipSizeCache.clear();
+        }).catch(() => {});
     }
 
     function computeTooltipPosition(target, size) {
@@ -268,6 +327,25 @@
         return span;
     }
 
+    function applyTooltipBox(tip, size, pos) {
+        if (size.width > 0 && size.width !== tipLastW) {
+            tip.style.width = `${size.width}px`;
+            tipLastW = size.width;
+        }
+        if (size.height > 0 && size.height !== tipLastH) {
+            tip.style.height = `${size.height}px`;
+            tipLastH = size.height;
+        }
+        if (pos.x !== tipLastX) {
+            tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
+            tipLastX = pos.x;
+        }
+        if (pos.y !== tipLastY) {
+            tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
+            tipLastY = pos.y;
+        }
+    }
+
     function showTooltip(target, autoHideMs = 0) {
         if (!settings.showTooltip) return;
         const text = target && target.getAttribute('data-oyiso-tooltip');
@@ -290,42 +368,51 @@
 
         if (!wasVisible) {
             // Initial enter: snap size & position immediately, then fade + rise in cleanly
+            clearTimeout(tipLeavingTimer);
+            tipLeavingTimer = null;
+            tipLeavingTextEl = null;
             tip.classList.add('is-instant');
-            tip.innerHTML = '';
-            tip.appendChild(createTooltipTextNode(text, size.width, false));
-            if (size.width > 0) tip.style.width = `${size.width}px`;
-            if (size.height > 0) tip.style.height = `${size.height}px`;
-            tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
-            tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
+            const node = createTooltipTextNode(text, size.width, false);
+            tip.textContent = '';
+            tip.appendChild(node);
+            tipCurrentTextEl = node;
+            applyTooltipBox(tip, size, pos);
             void tip.offsetWidth;
             tip.classList.remove('is-instant');
             tip.classList.add('is-visible');
         } else {
-            // Already visible: fluidly morph position, width, height, and cross-fade text globally (desktop + mobile)
+            // Already visible: fluidly morph position & pill size, cross-fading text without forced reflows
             if (textChanged) {
-                // Remove stale leaving nodes so rapid sweeps never stack DOM elements
-                tip.querySelectorAll('.oyiso-swatch-tooltip__text.is-leaving').forEach(el => el.remove());
-                const outgoing = Array.from(tip.querySelectorAll('.oyiso-swatch-tooltip__text'));
-                outgoing.forEach(el => {
-                    el.classList.remove('is-entering');
-                    el.classList.add('is-leaving');
-                    setTimeout(() => {
-                        if (el.parentNode) el.remove();
-                    }, 150);
-                });
+                clearTimeout(tipLeavingTimer);
+                tipLeavingTimer = null;
+                if (tipLeavingTextEl && tipLeavingTextEl.parentNode) {
+                    tipLeavingTextEl.remove();
+                }
+                const outgoing = tipCurrentTextEl;
+                if (outgoing && outgoing.parentNode === tip) {
+                    outgoing.classList.remove('is-entering');
+                    outgoing.classList.add('is-leaving');
+                    tipLeavingTextEl = outgoing;
+                    tipLeavingTimer = setTimeout(() => {
+                        tipLeavingTimer = null;
+                        if (outgoing.parentNode) outgoing.remove();
+                        if (tipLeavingTextEl === outgoing) tipLeavingTextEl = null;
+                    }, 120);
+                } else {
+                    tipLeavingTextEl = null;
+                }
 
                 const incoming = createTooltipTextNode(text, size.width, true);
                 tip.appendChild(incoming);
-                void incoming.offsetWidth;
-                requestAnimationFrame(() => {
-                    incoming.classList.remove('is-entering');
-                });
+                tipCurrentTextEl = incoming;
+            } else if (tipCurrentTextEl && size.width > 0) {
+                const nextW = `${size.width}px`;
+                if (tipCurrentTextEl.style.width !== nextW) {
+                    tipCurrentTextEl.style.width = nextW;
+                }
             }
 
-            if (size.width > 0) tip.style.width = `${size.width}px`;
-            if (size.height > 0) tip.style.height = `${size.height}px`;
-            tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
-            tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
+            applyTooltipBox(tip, size, pos);
         }
 
         tip.setAttribute('aria-hidden', 'false');
@@ -338,14 +425,57 @@
         }
     }
 
+    function scheduleTooltipShow(target) {
+        if (!target) return;
+        const tip = tipElCache;
+        const text = target.getAttribute('data-oyiso-tooltip') || '';
+        // Skip redundant pointerover bubbles inside the same swatch (button -> span -> img) once measured
+        if (
+            target === tipActiveEl
+            && tip
+            && tip.classList.contains('is-visible')
+            && tip.dataset.oyisoTipText === text
+            && tipLastW > 0
+        ) {
+            clearTimeout(tipHideTimer);
+            tipHideTimer = null;
+            return;
+        }
+        tipPendingTarget = target;
+        if (!tipHoverRaf) {
+            if (typeof window.requestAnimationFrame === 'function') {
+                let ran = false;
+                const id = window.requestAnimationFrame(() => {
+                    ran = true;
+                    tipHoverRaf = 0;
+                    const next = tipPendingTarget;
+                    tipPendingTarget = null;
+                    if (next && next.isConnected) {
+                        showTooltip(next);
+                    }
+                });
+                tipHoverRaf = ran ? 0 : (id || 1);
+            } else {
+                const next = tipPendingTarget;
+                tipPendingTarget = null;
+                showTooltip(next);
+            }
+        }
+    }
+
     function hideTooltip(immediate) {
         clearTimeout(tipHideTimer);
         tipHideTimer = null;
         clearTimeout(tipTouchTimer);
         tipTouchTimer = null;
+        tipPendingTarget = null;
+        if (tipHoverRaf && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(tipHoverRaf);
+        }
+        tipHoverRaf = 0;
         tipActiveEl = null;
 
-        const tip = document.getElementById('oyiso-swatch-tooltip');
+        const tip = (tipElCache && tipElCache.isConnected) ? tipElCache : document.getElementById('oyiso-swatch-tooltip');
         if (!tip) return;
 
         if (immediate) {
@@ -388,7 +518,19 @@
         if (e.pointerType === 'touch') return;
         lastPointerType = e.pointerType || 'mouse';
         const btn = closestEl(e.target, '[data-oyiso-tooltip]');
-        if (btn) showTooltip(btn);
+        if (btn) {
+            scheduleTooltipShow(btn);
+            if (btn.hasAttribute('data-oyiso-swatch-trigger')) {
+                const pid = parseInt(btn.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
+                if (pid > 0) {
+                    hydratePreloadedProducts();
+                    if (!productCache.has(pid) && !pendingFetches.has(pid)) {
+                        fetchProductData(pid).catch(() => {});
+                    }
+                }
+            }
+            return;
+        }
         const trigger = closestEl(e.target, '[data-oyiso-swatch-trigger]');
         if (trigger) {
             const pid = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
@@ -401,7 +543,7 @@
         }
     });
     document.addEventListener('pointerout', e => {
-        if (e.pointerType === 'touch') return;
+        if (e.pointerType === 'touch' || (!tipActiveEl && !tipPendingTarget)) return;
         const btn = closestEl(e.target, '[data-oyiso-tooltip]');
         const stillInside = Boolean(btn && e.relatedTarget && e.relatedTarget.nodeType && btn.contains(e.relatedTarget));
         if (btn && !stillInside) {
@@ -426,12 +568,13 @@
         showTooltip(btn);
     });
     document.addEventListener('focusout', e => {
-        if (isTouchInteraction()) return;
+        if (isTouchInteraction() || !tipActiveEl) return;
         if (tipActiveEl && tipActiveEl.matches && tipActiveEl.matches(':hover')) return;
         if (closestEl(e.target, '[data-oyiso-tooltip]')) hideTooltip(true);
     });
     window.addEventListener('scroll', () => {
-        if (tipActiveEl || tipHideTimer || tipTouchTimer) {
+        tipAdminBarOffset = null;
+        if (tipActiveEl || tipHideTimer || tipTouchTimer || tipPendingTarget) {
             hideTooltip(true);
         }
     }, { capture: true, passive: true });
