@@ -387,7 +387,7 @@ final class Oyiso_MCP_Server
                 return $version;
             }
         }
-        $version = '2.1.2';
+        $version = '2.1.3';
         return $version;
     }
 
