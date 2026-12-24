@@ -920,8 +920,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     z-index: 1;
     width: 100%;
     max-width: 460px;
-    max-height: 86vh;
-    max-height: 86dvh;
+    max-height: min(560px, 84vh);
+    max-height: min(560px, 84dvh);
     display: flex;
     flex-direction: column;
     background: var(--oyiso-swatch-modal-bg);
@@ -1196,6 +1196,36 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
 }
 
+/* Smooth top & bottom scroll edge fade masks (works identically on light & dark surfaces) */
+@property --oyiso-swatch-fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --oyiso-swatch-fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+.oyiso-swatch-scroll-fade {
+    --oyiso-swatch-fade-size: 28px;
+    --oyiso-swatch-fade-top: 0px;
+    --oyiso-swatch-fade-bottom: 0px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.45) calc(var(--oyiso-swatch-fade-top) * 0.45), #000 var(--oyiso-swatch-fade-top), #000 calc(100% - var(--oyiso-swatch-fade-bottom)), rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-swatch-fade-bottom) * 0.45), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.45) calc(var(--oyiso-swatch-fade-top) * 0.45), #000 var(--oyiso-swatch-fade-top), #000 calc(100% - var(--oyiso-swatch-fade-bottom)), rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-swatch-fade-bottom) * 0.45), transparent 100%);
+    transition: --oyiso-swatch-fade-top 180ms ease, --oyiso-swatch-fade-bottom 180ms ease;
+}
+
+.oyiso-swatch-scroll-fade[data-fade-top="true"] {
+    --oyiso-swatch-fade-top: var(--oyiso-swatch-fade-size, 28px);
+}
+
+.oyiso-swatch-scroll-fade[data-fade-bottom="true"] {
+    --oyiso-swatch-fade-bottom: var(--oyiso-swatch-fade-size, 28px);
+}
+
 /* Body (OverlayScrollbars v2 host with graceful native fallback) */
 .oyiso-swatch-modal__body {
     flex: 1;
@@ -1207,6 +1237,10 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     background: var(--oyiso-swatch-modal-bg);
     scrollbar-width: thin;
     scrollbar-color: rgba(100, 116, 139, 0.36) transparent;
+}
+
+.oyiso-swatch-modal__body.is-height-animating {
+    overflow: hidden !important;
 }
 
 .oyiso-swatch-modal__body::-webkit-scrollbar {
@@ -1325,8 +1359,9 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     overflow-wrap: break-word;
 }
 
-/* Modal view mode switcher (Small grid / Large grid / List) */
+/* Modal view mode switcher (Small grid / Large grid / List) with sliding indicator */
 .oyiso-swatch-view-switch {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -1337,7 +1372,25 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     border: 1px solid var(--oyiso-swatch-border-divider);
 }
 
+.oyiso-swatch-view-switch__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 0;
+    width: 26px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--oyiso-swatch-control-active-bg);
+    box-shadow: var(--oyiso-swatch-control-shadow);
+    pointer-events: none;
+    transform: translate3d(calc(var(--oyiso-view-idx, 0) * 28px), 0, 0);
+    transition: transform 240ms var(--oyiso-swatch-ease);
+    will-change: transform;
+}
+
 .oyiso-swatch-view-switch__btn {
+    position: relative;
+    z-index: 1;
     width: 26px !important;
     height: 24px !important;
     min-width: 26px !important;
@@ -1360,7 +1413,7 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     -webkit-appearance: none;
     appearance: none;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    transition: color 180ms ease, box-shadow 140ms ease;
 }
 
 .oyiso-swatch-view-switch__btn svg {
@@ -1379,9 +1432,9 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 }
 
 .oyiso-swatch-view-switch__btn.is-active {
-    background: var(--oyiso-swatch-control-active-bg) !important;
+    background: transparent !important;
     color: var(--oyiso-swatch-text) !important;
-    box-shadow: var(--oyiso-swatch-control-shadow) !important;
+    box-shadow: none !important;
 }
 
 .oyiso-swatch-view-switch__btn:focus-visible {
@@ -1389,12 +1442,27 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--oyiso-swatch-accent) 32%, transparent) !important;
 }
 
+@keyframes oyiso-swatch-view-in {
+    from {
+        opacity: 0;
+        transform: translate3d(var(--oyiso-view-enter-x, 0px), 3px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.oyiso-swatches--modal.is-view-entering {
+    animation: oyiso-swatch-view-in 220ms var(--oyiso-swatch-ease) both;
+}
+
 /* Modal view: Large grid (3-column media cards with name caption) */
 .oyiso-swatches--modal.oyiso-swatches--view-large {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     padding: 4px 2px;
 }
 
@@ -1491,10 +1559,10 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    padding: 7px 8px;
+    padding: 6px 7px;
     font-size: 12px !important;
     font-weight: 500 !important;
-    line-height: 1.32 !important;
+    line-height: 1.3 !important;
     color: var(--oyiso-swatch-text);
     word-break: break-word;
 }
@@ -1504,7 +1572,7 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 5px;
     padding: 4px 2px;
 }
 
@@ -1512,10 +1580,10 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 10px;
+    gap: 9px;
     width: 100% !important;
-    min-height: 50px !important;
-    padding: 6px 10px 6px 6px !important;
+    min-height: 44px !important;
+    padding: 5px 10px 5px 5px !important;
     text-align: left;
     white-space: normal;
     border-radius: max(6px, min(var(--oyiso-swatch-radius), 12px)) !important;
@@ -1524,8 +1592,8 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 }
 
 .oyiso-swatches .oyiso-swatch--row.oyiso-swatch--row-plain {
-    min-height: 40px !important;
-    padding: 8px 12px !important;
+    min-height: 38px !important;
+    padding: 7px 12px !important;
 }
 
 .oyiso-swatches .oyiso-swatch--row.is-selected,
@@ -1537,8 +1605,8 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 .oyiso-swatch__row-thumb {
     position: relative;
     display: block;
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
     aspect-ratio: 1 / 1;
     flex: none;
     overflow: hidden;
@@ -1548,8 +1616,8 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 }
 
 .oyiso-swatch__row-thumb--color {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
 }
 
 .oyiso-swatch__row-thumb img {
@@ -1946,8 +2014,8 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 
     .oyiso-swatch-modal__dialog {
         max-width: none;
-        max-height: calc(88vh + 48px);
-        max-height: calc(88dvh + 48px);
+        max-height: calc(78vh + 48px);
+        max-height: calc(78dvh + 48px);
         border-radius: 12px 12px 0 0;
         border-bottom: 0;
         padding-bottom: 48px;
@@ -2056,7 +2124,9 @@ html.oyiso-swatch-modal-open .fkcart-modal-open .fkcart-modal {
     .oyiso-swatch-modal__title a,
     .oyiso-swatch-modal__title-arrow,
     .oyiso-swatch-modal__close,
+    .oyiso-swatch-view-switch__thumb,
     .oyiso-swatch-view-switch__btn,
+    .oyiso-swatch-scroll-fade,
     .oyiso-swatch__check,
     .oyiso-swatch__radio,
     .oyiso-swatch-qty,
@@ -2066,6 +2136,10 @@ html.oyiso-swatch-modal-open .fkcart-modal-open .fkcart-modal {
     .oyiso-swatch-toast,
     .oyiso-swatch-toast__close {
         transition-duration: 0.01ms !important;
+    }
+
+    .oyiso-swatches--modal.is-view-entering {
+        animation: none !important;
     }
 
     .oyiso-swatch-spinner {

@@ -1957,6 +1957,9 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     // Default view is small grid
     assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'small');
     assert.ok(modal.querySelector('.oyiso-swatches--view-small'), 'default view must render small grid');
+    const switcher = modal.querySelector('.oyiso-swatch-view-switch');
+    assert.ok(switcher && switcher.querySelector('.oyiso-swatch-view-switch__thumb'), 'switcher renders sliding thumb indicator');
+    assert.equal(switcher.style.getPropertyValue('--oyiso-view-idx'), '0');
     assert.equal(modal.querySelector('[data-oyiso-modal-view="small"]').getAttribute('aria-pressed'), 'true');
     assert.equal(modal.querySelectorAll('.oyiso-swatch-view-switch__btn').length, 3);
 
@@ -1964,8 +1967,10 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavors"][data-value="fresh-mint"]').click();
     assert.equal(modal.querySelector('[data-value="fresh-mint"]').getAttribute('aria-checked'), 'true');
 
-    // Switch to large grid
+    // Switch to large grid (switcher node stays mounted so CSS thumb slides smoothly)
     modal.querySelector('[data-oyiso-modal-view="large"]').click();
+    assert.equal(modal.querySelector('.oyiso-swatch-view-switch'), switcher, 'view switcher DOM must stay mounted so sliding thumb animates');
+    assert.equal(switcher.style.getPropertyValue('--oyiso-view-idx'), '1');
     assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'large');
     assert.equal(window.localStorage.getItem('oyiso_swatch_modal_view'), 'large');
     assert.ok(modal.querySelector('.oyiso-swatches--view-large'), 'large view class must be applied');
@@ -1977,6 +1982,8 @@ test('modal view switcher toggles between small grid (default), large grid, and 
 
     // Switch to list view
     modal.querySelector('[data-oyiso-modal-view="list"]').click();
+    assert.equal(modal.querySelector('.oyiso-swatch-view-switch'), switcher, 'view switcher DOM remains mounted on list switch');
+    assert.equal(switcher.style.getPropertyValue('--oyiso-view-idx'), '2');
     assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'list');
     assert.equal(window.localStorage.getItem('oyiso_swatch_modal_view'), 'list');
     assert.ok(modal.querySelector('.oyiso-swatches--view-list'), 'list view class must be applied');
@@ -1986,10 +1993,38 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     assert.ok(oosRow && oosRow.classList.contains('is-unavailable') && oosRow.disabled, 'unavailable variation stays disabled in list view');
     assert.ok(oosRow.querySelector('.oyiso-swatch__row-oos'), 'list rows render OOS status label');
 
+    // Scroll fade mask toggles data-fade-top / data-fade-bottom based on scroll position
+    const bodyEl = modal.querySelector('.oyiso-swatch-modal__body');
+    assert.equal(bodyEl.classList.contains('oyiso-swatch-scroll-fade'), true, 'scroll container binds fade mask class');
+    Object.defineProperty(bodyEl, 'clientHeight', { value: 300, configurable: true });
+    Object.defineProperty(bodyEl, 'scrollHeight', { value: 600, configurable: true });
+    bodyEl.scrollTop = 0;
+    bodyEl.dispatchEvent(new window.Event('scroll'));
+    assert.equal(bodyEl.getAttribute('data-fade-top'), null, 'top fade hidden at scrollTop=0');
+    assert.equal(bodyEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown when overflow exists below');
+
+    bodyEl.scrollTop = 120;
+    bodyEl.dispatchEvent(new window.Event('scroll'));
+    assert.equal(bodyEl.getAttribute('data-fade-top'), 'true', 'top fade shown after scrolling down');
+    assert.equal(bodyEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown mid-scroll');
+
+    bodyEl.scrollTop = 300;
+    bodyEl.dispatchEvent(new window.Event('scroll'));
+    assert.equal(bodyEl.getAttribute('data-fade-top'), 'true', 'top fade stays on at bottom');
+    assert.equal(bodyEl.getAttribute('data-fade-bottom'), null, 'bottom fade clears at scroll bottom');
+
     // Pure text-only product omits visual view switcher cleanly
     document.querySelector('[data-oyiso-swatch-trigger="7702"]').click();
     assert.equal(modal.querySelector('.oyiso-swatch-view-switch'), null, 'pure text-only products omit visual grid switcher');
     assert.ok(modal.querySelector('.oyiso-swatches--view-small'), 'text-only modal renders clean compact pills');
+
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\.oyiso-swatch-modal__dialog\s*\{[^}]*max-height:\s*min\(560px,\s*84dvh\);/);
+    assert.match(css, /@property\s+--oyiso-swatch-fade-top/);
+    assert.match(css, /\.oyiso-swatch-view-switch__thumb\s*\{[^}]*translate3d\(calc\(var\(--oyiso-view-idx,\s*0\)\s*\*\s*28px\)/);
 });
 
 test('auto dark/light surface detection adapts cards, tooltips, and modal to page and section luminance', () => {

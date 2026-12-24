@@ -2098,6 +2098,13 @@
         return false;
     }
 
+    const MODAL_VIEW_ORDER = ['small', 'large', 'list'];
+
+    function getModalViewIndex(view) {
+        const idx = MODAL_VIEW_ORDER.indexOf(view);
+        return idx >= 0 ? idx : 0;
+    }
+
     function renderModalViewSwitcher(activeView) {
         const tipOn = Boolean(settings.showTooltip);
         const items = [
@@ -2105,12 +2112,13 @@
             { id: 'large', label: i18n.viewLarge || 'Large grid', icon: VIEW_LARGE_ICON_SVG },
             { id: 'list', label: i18n.viewList || 'List', icon: VIEW_LIST_ICON_SVG },
         ];
+        const activeIdx = getModalViewIndex(activeView);
         const btns = items.map(item => {
             const active = activeView === item.id;
             const tipAttr = tipOn ? ` data-oyiso-tooltip="${escHtml(item.label)}"` : '';
             return `<button type="button" class="oyiso-swatch-view-switch__btn${active ? ' is-active' : ''}" data-oyiso-modal-view="${item.id}" aria-pressed="${active ? 'true' : 'false'}" aria-label="${escHtml(item.label)}"${tipAttr}>${item.icon}</button>`;
         }).join('');
-        return `<div class="oyiso-swatch-view-switch" role="group" aria-label="${escHtml(i18n.viewMode || 'View mode')}">${btns}</div>`;
+        return `<div class="oyiso-swatch-view-switch" role="group" aria-label="${escHtml(i18n.viewMode || 'View mode')}" style="--oyiso-view-idx:${activeIdx};"><span class="oyiso-swatch-view-switch__thumb" aria-hidden="true"></span>${btns}</div>`;
     }
 
     function renderModalSwatchButton(term, style, isSelected, isUnavailable, attrKey, viewMode = 'small') {
@@ -2205,9 +2213,29 @@
 
     let modalScrollbar = null;
     let nativeBodyObserver = null;
+    let modalScrollFadeSync = null;
+    let modalScrollFadeCleanup = null;
+    let modalBodyHeightTimer = null;
     let osPluginsRegistered = false;
 
+    function resetBodyHeightAnim(dialog) {
+        clearTimeout(modalBodyHeightTimer);
+        modalBodyHeightTimer = null;
+        const bodyEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body');
+        if (bodyEl) {
+            bodyEl.classList.remove('is-height-animating');
+            bodyEl.style.height = '';
+            bodyEl.style.transition = '';
+            bodyEl.style.flex = '';
+        }
+    }
+
     function destroyModalScrollbar() {
+        if (modalScrollFadeCleanup) {
+            modalScrollFadeCleanup();
+            modalScrollFadeCleanup = null;
+        }
+        modalScrollFadeSync = null;
         if (nativeBodyObserver) {
             nativeBodyObserver.disconnect();
             nativeBodyObserver = null;
@@ -2222,25 +2250,76 @@
         }
     }
 
+    function bindModalScrollFade(viewport, innerEl, osInstance, onResizeExtra) {
+        if (!viewport) return;
+        viewport.classList.add('oyiso-swatch-scroll-fade');
+
+        const syncFade = () => {
+            if (!viewport.isConnected) return;
+            const scrollTop = viewport.scrollTop || 0;
+            const maxScroll = Math.max(0, (viewport.scrollHeight || 0) - (viewport.clientHeight || 0));
+            const showTop = scrollTop > 1;
+            const showBottom = (viewport.clientHeight || 0) > 0 && (maxScroll - scrollTop) > 1;
+            if (showTop) viewport.setAttribute('data-fade-top', 'true');
+            else viewport.removeAttribute('data-fade-top');
+            if (showBottom) viewport.setAttribute('data-fade-bottom', 'true');
+            else viewport.removeAttribute('data-fade-bottom');
+        };
+
+        const handleResize = () => {
+            if (typeof onResizeExtra === 'function') onResizeExtra();
+            syncFade();
+        };
+
+        modalScrollFadeSync = syncFade;
+        handleResize();
+        viewport.addEventListener('scroll', syncFade, { passive: true });
+        window.addEventListener('resize', syncFade, { passive: true });
+
+        let ro = null;
+        if (typeof ResizeObserver === 'function') {
+            ro = new ResizeObserver(handleResize);
+            ro.observe(viewport);
+            if (innerEl) ro.observe(innerEl);
+        }
+
+        let offOs = null;
+        if (osInstance && typeof osInstance.on === 'function') {
+            try {
+                offOs = osInstance.on({ initialized: syncFade, updated: syncFade, scroll: syncFade });
+            } catch {
+                offOs = null;
+            }
+        }
+
+        modalScrollFadeCleanup = () => {
+            viewport.removeEventListener('scroll', syncFade);
+            window.removeEventListener('resize', syncFade);
+            if (ro) ro.disconnect();
+            if (typeof offOs === 'function') {
+                try { offOs(); } catch { /* ignore */ }
+            }
+            viewport.removeAttribute('data-fade-top');
+            viewport.removeAttribute('data-fade-bottom');
+        };
+    }
+
     function mountModalScrollbar(dialog) {
         destroyModalScrollbar();
         const bodyEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body');
-        const globalOs = window.OverlayScrollbarsGlobal;
-        if (!bodyEl || typeof ResizeObserver !== 'function') {
+        if (!bodyEl) {
             return;
         }
+        const inner = bodyEl.querySelector('.oyiso-swatch-modal__body-inner');
+        const globalOs = window.OverlayScrollbarsGlobal;
         const prefersNativeScroll = typeof window.matchMedia === 'function'
             && window.matchMedia('(max-width: 782px), (pointer: coarse)').matches;
-        if (prefersNativeScroll || !globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+        if (prefersNativeScroll || !globalOs || typeof globalOs.OverlayScrollbars !== 'function' || typeof ResizeObserver !== 'function') {
             bodyEl.removeAttribute('data-overlayscrollbars-initialize');
-            const inner = bodyEl.querySelector('.oyiso-swatch-modal__body-inner');
-            if (inner) {
-                const update = () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight);
-                nativeBodyObserver = new ResizeObserver(update);
-                nativeBodyObserver.observe(bodyEl);
-                nativeBodyObserver.observe(inner);
-                update();
-            }
+            const updateNativeOverflow = inner
+                ? () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight)
+                : null;
+            bindModalScrollFade(bodyEl, inner, null, updateNativeOverflow);
             return;
         }
         if (!osPluginsRegistered && globalOs.ClickScrollPlugin) {
@@ -2266,6 +2345,10 @@
                 clickScroll: true,
             },
         });
+        const osViewport = modalScrollbar && typeof modalScrollbar.elements === 'function'
+            ? modalScrollbar.elements().viewport
+            : bodyEl.querySelector('[data-overlayscrollbars-viewport]');
+        bindModalScrollFade(osViewport || bodyEl, inner, modalScrollbar, null);
     }
 
     function mountModalProduct(dialog, p) {
@@ -2321,6 +2404,8 @@
 
     function setModalView(nextView, dialog) {
         if (!VALID_MODAL_VIEWS.has(nextView) || !modalState.product) return;
+        const prevView = currentModalView;
+        const dirPx = getModalViewIndex(nextView) >= getModalViewIndex(prevView) ? 6 : -6;
         currentModalView = nextView;
         writeStoredModalView(nextView);
         hideTooltip(true);
@@ -2332,29 +2417,98 @@
         const dlg = dialog || (root && root.querySelector('.oyiso-swatch-modal__dialog'));
         if (!dlg) return;
 
+        const bodyEl = dlg.querySelector('.oyiso-swatch-modal__body');
         const groupsHost = dlg.querySelector('[data-oyiso-modal-groups]');
-        if (groupsHost) {
-            clearTimeout(modalSizeTimer);
-            modalSizeTimer = null;
-            resetDialogSizeStyles(dlg);
-            groupsHost.innerHTML = renderModalGroupsHtml(modalState.product, nextView);
-            dlg.dataset.oyisoMountedView = nextView;
-            syncModalInPlace(dlg, { skipAnimate: true });
-            const activeBtn = dlg.querySelector(`button[data-oyiso-modal-view="${nextView}"]`);
-            if (activeBtn && typeof activeBtn.focus === 'function') {
-                suppressFocusTooltip = true;
-                try {
-                    activeBtn.focus({ preventScroll: true });
-                } finally {
-                    suppressFocusTooltip = false;
-                }
-            }
-            if (modalScrollbar) {
-                try { modalScrollbar.update(); } catch { /* ignore */ }
-            }
-        } else {
+        if (!groupsHost) {
             mountModalProduct(dlg, modalState.product);
             syncModalInPlace(dlg, { skipAnimate: true });
+            return;
+        }
+
+        const shouldAnimate = root && root.classList.contains('is-open') && dlg.isConnected
+            && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+        // Capture current body height BEFORE swapping swatches so modal expands/contracts smoothly
+        const prevBodyH = bodyEl ? bodyEl.getBoundingClientRect().height : 0;
+        clearTimeout(modalSizeTimer);
+        modalSizeTimer = null;
+        resetDialogSizeStyles(dlg);
+        resetBodyHeightAnim(dlg);
+
+        // Update the existing segmented switcher in place so its sliding pill thumb glides smoothly
+        const switcher = dlg.querySelector('.oyiso-swatch-view-switch');
+        if (switcher) {
+            switcher.style.setProperty('--oyiso-view-idx', String(getModalViewIndex(nextView)));
+            switcher.querySelectorAll('button[data-oyiso-modal-view]').forEach(btn => {
+                const isAct = btn.getAttribute('data-oyiso-modal-view') === nextView;
+                btn.classList.toggle('is-active', isAct);
+                btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+            });
+        }
+
+        // Swap only the swatch buttons inside each attribute group (preserving headings & switcher DOM)
+        const attrs = Array.isArray(modalState.product.attributes) ? modalState.product.attributes : [];
+        const hasVisual = attrs.some(isVisualModalAttr);
+        const effectiveView = hasVisual ? nextView : 'small';
+
+        attrs.forEach(attr => {
+            const groupEl = groupsHost.querySelector(`[data-oyiso-modal-group="${escapeSelector(attr.key)}"]`);
+            const listEl = groupEl && groupEl.querySelector('.oyiso-swatches--modal');
+            if (!listEl) return;
+            const visualAttr = isVisualModalAttr(attr);
+            const groupView = effectiveView === 'large'
+                ? (visualAttr ? 'large' : 'small')
+                : effectiveView;
+            listEl.className = `oyiso-swatches oyiso-swatches--modal oyiso-swatches--view-${groupView}`;
+            listEl.innerHTML = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key, groupView)).join('');
+            if (shouldAnimate) {
+                listEl.style.setProperty('--oyiso-view-enter-x', `${dirPx}px`);
+                listEl.classList.remove('is-view-entering');
+                void listEl.offsetWidth;
+                listEl.classList.add('is-view-entering');
+            }
+        });
+
+        dlg.dataset.oyisoMountedView = nextView;
+        syncModalInPlace(dlg, { skipAnimate: true });
+
+        // Reset viewport scroll to top when changing layouts so top fade clears cleanly
+        const scrollVp = modalScrollbar && typeof modalScrollbar.elements === 'function'
+            ? modalScrollbar.elements().viewport
+            : bodyEl;
+        if (scrollVp) {
+            scrollVp.scrollTop = 0;
+        }
+
+        if (bodyEl && shouldAnimate && prevBodyH > 0) {
+            bodyEl.style.transition = 'none';
+            bodyEl.style.height = 'auto';
+            bodyEl.style.flex = '0 1 auto';
+            const nextBodyH = bodyEl.getBoundingClientRect().height;
+            if (nextBodyH > 0 && Math.abs(nextBodyH - prevBodyH) >= 1) {
+                bodyEl.classList.add('is-height-animating');
+                bodyEl.style.height = `${prevBodyH.toFixed(2)}px`;
+                void bodyEl.offsetHeight;
+                bodyEl.style.transition = 'height 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+                bodyEl.style.height = `${nextBodyH.toFixed(2)}px`;
+                modalBodyHeightTimer = setTimeout(() => {
+                    modalBodyHeightTimer = null;
+                    resetBodyHeightAnim(dlg);
+                    if (modalScrollbar) {
+                        try { modalScrollbar.update(); } catch { /* ignore */ }
+                    }
+                    if (modalScrollFadeSync) modalScrollFadeSync();
+                }, 280);
+            } else {
+                resetBodyHeightAnim(dlg);
+            }
+        }
+
+        if (modalScrollbar) {
+            try { modalScrollbar.update(); } catch { /* ignore */ }
+        }
+        if (modalScrollFadeSync) {
+            modalScrollFadeSync();
         }
     }
 
@@ -2589,6 +2743,7 @@
             clearTimeout(modalSizeTimer);
             modalSizeTimer = null;
             resetDialogSizeStyles(dialog);
+            resetBodyHeightAnim(dialog);
             root.classList.remove('is-open');
             root.setAttribute('aria-hidden', 'true');
             document.documentElement.classList.remove('oyiso-swatch-modal-open');
@@ -2626,6 +2781,9 @@
             syncModalInPlace(dialog);
         }
 
+        if (modalScrollFadeSync) {
+            modalScrollFadeSync();
+        }
         lockPageScroll();
         document.documentElement.classList.add('oyiso-swatch-modal-open');
         const rafToken = ++modalOpenRafSeq;
@@ -2633,6 +2791,9 @@
             if (!modalState.open || rafToken !== modalOpenRafSeq) return;
             root.classList.add('is-open');
             root.setAttribute('aria-hidden', 'false');
+            if (modalScrollFadeSync) {
+                modalScrollFadeSync();
+            }
             if (!wasOpen && !root.contains(document.activeElement)) {
                 if (!dialog.hasAttribute('tabindex')) {
                     dialog.setAttribute('tabindex', '-1');
