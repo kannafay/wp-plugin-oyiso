@@ -1044,6 +1044,7 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     justify-content: center;
     vertical-align: -0.16em;
     margin-inline-start: 4px;
+    text-decoration: none !important;
     color: var(--oyiso-swatch-muted);
     opacity: 0.78;
     transition: color 180ms ease, opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1051,7 +1052,10 @@ a.oyiso-swatch-modal__thumb:focus-visible {
 
 .oyiso-swatch-modal__title a:hover {
     color: var(--oyiso-swatch-accent-text) !important;
-    text-decoration: none !important;
+    text-decoration: underline !important;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 1.5px;
+    text-decoration-skip-ink: auto;
 }
 
 .oyiso-swatch-modal__title a:hover .oyiso-swatch-modal__title-arrow,
