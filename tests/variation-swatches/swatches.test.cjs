@@ -1954,18 +1954,21 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     document.querySelector('[data-oyiso-swatch-trigger="7701"]').click();
     const modal = document.getElementById('oyiso-swatch-modal');
 
-    // Default view is small grid
+    // Default view is small grid, and single-attribute heading is pinned outside scroll body so top fade never dims it
     assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'small');
     assert.ok(modal.querySelector('.oyiso-swatches--view-small'), 'default view must render small grid');
-    const switcher = modal.querySelector('.oyiso-swatch-view-switch');
+    const pinnedHead = modal.querySelector('.oyiso-swatch-modal__pinned-head');
+    assert.ok(pinnedHead && !modal.querySelector('.oyiso-swatch-modal__body').contains(pinnedHead), 'single-attribute heading must be pinned above scroll body');
+    const switcher = pinnedHead.querySelector('.oyiso-swatch-view-switch');
     assert.ok(switcher && switcher.querySelector('.oyiso-swatch-view-switch__thumb'), 'switcher renders sliding thumb indicator');
     assert.equal(switcher.style.getPropertyValue('--oyiso-view-idx'), '0');
     assert.equal(modal.querySelector('[data-oyiso-modal-view="small"]').getAttribute('aria-pressed'), 'true');
     assert.equal(modal.querySelectorAll('.oyiso-swatch-view-switch__btn').length, 3);
 
-    // Select a flavor before switching views
+    // Select a flavor before switching views (selected label updates inside pinned header)
     modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavors"][data-value="fresh-mint"]').click();
     assert.equal(modal.querySelector('[data-value="fresh-mint"]').getAttribute('aria-checked'), 'true');
+    assert.equal(pinnedHead.querySelector('[data-oyiso-modal-group-val]').textContent, 'Fresh Mint', 'pinned header reflects selected value');
 
     // Switch to large grid (switcher node stays mounted so CSS thumb slides smoothly)
     modal.querySelector('[data-oyiso-modal-view="large"]').click();

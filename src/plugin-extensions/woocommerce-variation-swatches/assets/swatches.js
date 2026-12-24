@@ -2184,7 +2184,17 @@
         return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}" data-label="${escHtml(term.label)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
     }
 
-    function renderModalGroupsHtml(p, viewMode) {
+    function renderModalGroupHeadHtml(attr, switcherHtml) {
+        return `<div class="oyiso-swatch-modal__group-head" data-oyiso-modal-head="${escHtml(attr.key)}">
+            <div class="oyiso-swatch-modal__group-title">
+                <span class="oyiso-swatch-modal__group-label">${escHtml(formatAttrLabel(attr.label))}</span>
+                <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val="${escHtml(attr.key)}"></span>
+            </div>
+            ${switcherHtml}
+        </div>`;
+    }
+
+    function renderModalGroupsHtml(p, viewMode, pinSingleHead = false) {
         const attrs = Array.isArray(p && p.attributes) ? p.attributes : [];
         const firstVisualIdx = attrs.findIndex(isVisualModalAttr);
         const showSwitcher = firstVisualIdx !== -1;
@@ -2198,14 +2208,9 @@
             const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
             const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key, groupView)).join('');
             const switcherHtml = showSwitcher && idx === firstVisualIdx ? renderModalViewSwitcher(effectiveView) : '';
+            const headHtml = (pinSingleHead && attrs.length === 1) ? '' : renderModalGroupHeadHtml(attr, switcherHtml);
             return `<div class="oyiso-swatch-modal__group" data-oyiso-modal-group="${escHtml(attr.key)}">
-                <div class="oyiso-swatch-modal__group-head">
-                    <div class="oyiso-swatch-modal__group-title">
-                        <span class="oyiso-swatch-modal__group-label">${escHtml(formatAttrLabel(attr.label))}</span>
-                        <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val></span>
-                    </div>
-                    ${switcherHtml}
-                </div>
+                ${headHtml}
                 <div class="oyiso-swatches oyiso-swatches--modal oyiso-swatches--view-${groupView}" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
             </div>`;
         }).join('');
@@ -2353,7 +2358,20 @@
 
     function mountModalProduct(dialog, p) {
         destroyModalScrollbar();
-        const groupsHtml = renderModalGroupsHtml(p, currentModalView);
+        const attrs = Array.isArray(p && p.attributes) ? p.attributes : [];
+        const pinSingleHead = attrs.length === 1;
+        let pinnedHeadHtml = '';
+        if (pinSingleHead) {
+            const attr = attrs[0];
+            const showSwitcher = isVisualModalAttr(attr);
+            const effectiveView = showSwitcher && VALID_MODAL_VIEWS.has(currentModalView) ? currentModalView : 'small';
+            const switcherHtml = showSwitcher ? renderModalViewSwitcher(effectiveView) : '';
+            pinnedHeadHtml = `<div class="oyiso-swatch-modal__pinned-head">${renderModalGroupHeadHtml(attr, switcherHtml)}</div>`;
+        }
+        const groupsHtml = renderModalGroupsHtml(p, currentModalView, pinSingleHead);
+        const bodyModClass = pinSingleHead
+            ? ' has-pinned-head'
+            : (attrs.length > 1 ? ' has-sticky-heads' : '');
         const root = document.getElementById('oyiso-swatch-modal');
         if (root) {
             root.setAttribute('data-oyiso-modal-view', currentModalView);
@@ -2385,7 +2403,8 @@
                 </div>
                 <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
             </div>
-            <div class="oyiso-swatch-modal__body">
+            ${pinnedHeadHtml}
+            <div class="oyiso-swatch-modal__body${bodyModClass}">
                 <div class="oyiso-swatch-modal__body-inner">
                     <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
                     <div class="oyiso-swatch-modal__groups" data-oyiso-modal-groups>${groupsHtml}</div>
@@ -2656,7 +2675,8 @@
                 if (!group) return;
                 const chosenSlug = modalState.selected[attr.key] || '';
                 const chosenTerm = (attr.terms || []).find(t => t.slug === chosenSlug);
-                const valEl = group.querySelector('[data-oyiso-modal-group-val]');
+                const valEl = dialog.querySelector(`[data-oyiso-modal-group-val="${escapeSelector(attr.key)}"]`)
+                    || group.querySelector('[data-oyiso-modal-group-val]');
                 if (valEl) valEl.textContent = chosenTerm ? chosenTerm.label : '';
 
                 group.querySelectorAll('[data-oyiso-modal-swatch]').forEach(btn => {
@@ -3382,7 +3402,7 @@
         if (target.closest('button, a, input, select, textarea')) return;
 
         const onHandle = Boolean(target.closest('.oyiso-swatch-modal__handle'));
-        const onHeader = Boolean(target.closest('.oyiso-swatch-modal__header'));
+        const onHeader = Boolean(target.closest('.oyiso-swatch-modal__header, .oyiso-swatch-modal__pinned-head'));
         if (onHandle || onHeader) {
             beginSheetDrag(e.clientX, e.clientY, { mode: 'pointer', pointerId: e.pointerId, fromBody: false });
         }
