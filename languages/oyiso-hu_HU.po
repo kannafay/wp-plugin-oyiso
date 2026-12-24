@@ -934,3 +934,19 @@ msgstr "Utcanév"
 msgid "Please enter a valid local phone number, e.g. %s."
 msgstr "Kérjük, adjon meg érvényes belföldi telefonszámot, pl. %s."
 
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
+msgstr "Nagy rács"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr "Lista"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
+msgstr "Kis rács"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
+msgstr "Nézetmód"
+

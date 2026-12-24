@@ -189,7 +189,7 @@ try {
     // Exercise v2 modules: swatches, security bounds, comments list shrinking, shipping rules, checkout template/theme
     $v2 = $patch([
         'oyiso_wc_variation_swatches_enabled' => true,
-        'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_max_swatches' => 8, 'accent_color' => '#2563EB'],
+        'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_limit_mode' => 'all', 'card_max_swatches' => 8, 'modal_default_view' => 'list', 'theme_mode' => 'dark', 'accent_color' => '#2563EB'],
         'oyiso_compliance_popup_enabled' => true,
         'oyiso_compliance_popup_options' => [
             'age_enabled' => true,
@@ -238,7 +238,10 @@ try {
     $v2Data = $v2->get_data();
     $check($v2Data['oyiso_wc_variation_swatches_enabled'] === true
         && $v2Data['oyiso_wc_variation_swatches_options']['card_mode'] === 'modal'
+        && $v2Data['oyiso_wc_variation_swatches_options']['card_limit_mode'] === 'all'
         && $v2Data['oyiso_wc_variation_swatches_options']['card_max_swatches'] === 8
+        && $v2Data['oyiso_wc_variation_swatches_options']['modal_default_view'] === 'list'
+        && $v2Data['oyiso_wc_variation_swatches_options']['theme_mode'] === 'dark'
         && $v2Data['oyiso_wc_variation_swatches_options']['accent_color'] === '#2563eb', 'Swatches settings must round-trip cleanly.');
     $check($v2Data['oyiso_wc_product_table_options']['access_mode'] === 'admin'
         && !array_key_exists('access_key', $v2Data['oyiso_wc_product_table_options']), 'Product table access_mode must round-trip without exposing access_key.');

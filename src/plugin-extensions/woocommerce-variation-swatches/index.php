@@ -96,6 +96,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'card_primary_attribute' => '',
                 'card_update_image' => true,
                 'modal_show_sku' => true,
+                'modal_default_view' => 'small',
                 'after_add_to_cart' => 'drawer',
                 'single_enabled' => true,
                 'single_show_selected' => true,
@@ -107,6 +108,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'swatch_size' => 42,
                 'card_swatch_size' => 32,
                 'tooltip_font_size' => 12,
+                'theme_mode' => 'auto',
                 'accent_mode' => 'follow',
                 'accent_color' => self::defaultAccentColor(),
                 'accent_text_mode' => 'auto',
@@ -149,6 +151,24 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             ];
         }
 
+        private static function relativeLuminance(string $hex): float
+        {
+            $clean = ltrim($hex, '#');
+            if (strlen($clean) === 3) {
+                $clean = $clean[0] . $clean[0] . $clean[1] . $clean[1] . $clean[2] . $clean[2];
+            }
+            if (strlen($clean) !== 6) {
+                return 0.0;
+            }
+            $lin = static function (int $ch): float {
+                $c = $ch / 255.0;
+                return $c <= 0.04045 ? ($c / 12.92) : pow(($c + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * $lin(hexdec(substr($clean, 0, 2)))
+                + 0.7152 * $lin(hexdec(substr($clean, 2, 2)))
+                + 0.0722 * $lin(hexdec(substr($clean, 4, 2)));
+        }
+
         private static function contrastingText(string $hex): string
         {
             $clean = ltrim($hex, '#');
@@ -163,6 +183,22 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $b = hexdec(substr($clean, 4, 2)) / 255;
             $lum = 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
             return $lum > 0.62 ? '#111827' : '#ffffff';
+        }
+
+        /** @return array{accent: string, on_accent: string} */
+        public static function resolveDarkAccentPair(string $accentHex, string $onAccent): array
+        {
+            // Lift near-black accents (such as factory default #111827) onto dark surfaces so borders, prices & CTAs stay crisp.
+            if (self::relativeLuminance($accentHex) < 0.08) {
+                return [
+                    'accent' => '#f1f5f9',
+                    'on_accent' => '#111827',
+                ];
+            }
+            return [
+                'accent' => $accentHex,
+                'on_accent' => $onAccent,
+            ];
         }
 
         /** @return array<string, mixed> */
@@ -192,7 +228,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             $limitMode = is_string($value['card_limit_mode'] ?? null) ? trim($value['card_limit_mode']) : '';
-            if (in_array($limitMode, ['auto', 'fixed'], true)) {
+            if (in_array($limitMode, ['auto', 'fixed', 'all'], true)) {
                 $out['card_limit_mode'] = $limitMode;
             }
 
@@ -213,6 +249,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 if (array_key_exists($boolKey, $value)) {
                     $out[$boolKey] = in_array($value[$boolKey], [true, 1, '1', 'true', 'yes'], true);
                 }
+            }
+
+            $modalDefaultView = is_string($value['modal_default_view'] ?? null) ? trim($value['modal_default_view']) : '';
+            if (in_array($modalDefaultView, ['small', 'large', 'list'], true)) {
+                $out['modal_default_view'] = $modalDefaultView;
             }
 
             $afterAdd = is_string($value['after_add_to_cart'] ?? null) ? trim($value['after_add_to_cart']) : '';
@@ -252,6 +293,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             if (isset($value['tooltip_font_size']) && is_numeric($value['tooltip_font_size'])) {
                 $out['tooltip_font_size'] = max(10, min(20, (int) $value['tooltip_font_size']));
+            }
+
+            $themeMode = is_string($value['theme_mode'] ?? null) ? trim($value['theme_mode']) : '';
+            if (in_array($themeMode, ['auto', 'light', 'dark'], true)) {
+                $out['theme_mode'] = $themeMode;
             }
 
             $out['accent_mode'] = class_exists('Oyiso_General_Settings')
@@ -599,14 +645,17 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $onAccent = ($settings['accent_text_mode'] === 'custom' && $settings['accent_text_color'] !== '')
                 ? $settings['accent_text_color']
                 : self::contrastingText($accent);
+            $darkPair = self::resolveDarkAccentPair($accent, $onAccent);
             $inlineCss = sprintf(
-                ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;--oyiso-swatch-tooltip-size:%dpx;--oyiso-swatch-accent:%s;--oyiso-swatch-on-accent:%s;}',
+                ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;--oyiso-swatch-tooltip-size:%dpx;--oyiso-swatch-accent:%s;--oyiso-swatch-on-accent:%s;--oyiso-swatch-dark-accent:%s;--oyiso-swatch-dark-on-accent:%s;}',
                 $settings['border_radius'],
                 $settings['swatch_size'],
                 $settings['card_swatch_size'],
                 $settings['tooltip_font_size'],
                 $accent,
-                $onAccent
+                $onAccent,
+                $darkPair['accent'],
+                $darkPair['on_accent']
             );
             wp_add_inline_style(self::ASSET_HANDLE, $inlineCss);
 
@@ -634,10 +683,12 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'cardMaxSwatches' => $settings['card_max_swatches'],
                     'cardUpdateImage' => $settings['card_update_image'],
                     'modalShowSku' => $settings['modal_show_sku'],
+                    'modalDefaultView' => $settings['modal_default_view'],
                     'afterAddToCart' => $settings['after_add_to_cart'],
                     'singleShowSelected' => $settings['single_show_selected'],
                     'oosBehavior' => $settings['oos_behavior'],
                     'showTooltip' => $settings['show_tooltip'],
+                    'themeMode' => $settings['theme_mode'],
                 ],
                 'i18n' => [
                     'selectOptions' => oyiso_t('Select options'),
@@ -659,6 +710,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'sku' => oyiso_t('SKU'),
                     'more' => oyiso_t('More'),
                     'less' => oyiso_t('Less'),
+                    'viewMode' => oyiso_t('View mode'),
+                    'viewSmall' => oyiso_t('Small grid'),
+                    'viewLarge' => oyiso_t('Large grid'),
+                    'viewList' => oyiso_t('List'),
                 ],
             ]);
         }
@@ -673,11 +728,17 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return;
             }
             self::$modalRendered = true;
+            $themeMode = in_array($settings['theme_mode'] ?? 'auto', ['auto', 'light', 'dark'], true)
+                ? (string) $settings['theme_mode']
+                : 'auto';
+            $modalDefaultView = in_array($settings['modal_default_view'] ?? 'small', ['small', 'large', 'list'], true)
+                ? (string) $settings['modal_default_view']
+                : 'small';
             ?>
-            <div id="oyiso-swatch-tooltip" class="oyiso-swatch-tooltip" role="tooltip" aria-hidden="true"></div>
-            <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite"></div>
+            <div id="oyiso-swatch-tooltip" class="oyiso-swatch-tooltip" role="tooltip" aria-hidden="true" data-oyiso-theme="<?php echo esc_attr($themeMode); ?>"></div>
+            <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite" data-oyiso-theme="<?php echo esc_attr($themeMode); ?>"></div>
             <?php if ($settings['card_mode'] !== 'off'): ?>
-                <div id="oyiso-swatch-modal" class="oyiso-swatch-modal" aria-hidden="true" data-oos-behavior="<?php echo esc_attr($settings['oos_behavior']); ?>">
+                <div id="oyiso-swatch-modal" class="oyiso-swatch-modal" aria-hidden="true" data-oos-behavior="<?php echo esc_attr($settings['oos_behavior']); ?>" data-oyiso-theme="<?php echo esc_attr($themeMode); ?>" data-oyiso-modal-view="<?php echo esc_attr($modalDefaultView); ?>">
                     <div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>
                     <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title" tabindex="-1"></div>
                 </div>
@@ -771,7 +832,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             self::$swatchesRendered = true;
             self::enqueueAssetsNow();
 
-            return '<div class="oyiso-swatch-field" data-oyiso-swatch-field="' . esc_attr($attrName) . '" data-oyiso-attr-label="' . esc_attr($descriptor['label']) . '">'
+            $themeMode = in_array($settings['theme_mode'] ?? 'auto', ['auto', 'light', 'dark'], true)
+                ? (string) $settings['theme_mode']
+                : 'auto';
+
+            return '<div class="oyiso-swatch-field" data-oyiso-swatch-field="' . esc_attr($attrName) . '" data-oyiso-attr-label="' . esc_attr($descriptor['label']) . '" data-oyiso-theme="' . esc_attr($themeMode) . '">'
                 . $hiddenSelect
                 . $swatchesHtml
                 . '</div>';
@@ -905,7 +970,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             $productId = (int) $product->get_id();
             $mode = (string) $cardData['mode'];
-            $limitMode = ($settings['card_limit_mode'] ?? 'auto') === 'fixed' ? 'fixed' : 'auto';
+            $rawLimitMode = is_string($settings['card_limit_mode'] ?? null) ? $settings['card_limit_mode'] : 'auto';
+            $limitMode = in_array($rawLimitMode, ['auto', 'fixed', 'all'], true) ? $rawLimitMode : 'auto';
+            $themeMode = in_array($settings['theme_mode'] ?? 'auto', ['auto', 'light', 'dark'], true)
+                ? (string) $settings['theme_mode']
+                : 'auto';
             $maxRows = max(1, min(5, (int) ($settings['card_max_rows'] ?? 1)));
             $cardSwatchSize = max(18, (int) ($settings['card_swatch_size'] ?? 32));
             $autoMaxHeight = $cardSwatchSize * $maxRows + 6 * ($maxRows - 1) + 8;
@@ -947,6 +1016,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                         $maxRows,
                         $autoMaxHeight
                     );
+                } elseif ($limitMode === 'all') {
+                    $shown = $terms;
+                    $extraButton = '';
                 } else {
                     $shown = $maxSwatches > 0 ? array_slice($terms, 0, $maxSwatches) : $terms;
                     $overflow = $totalTerms - count($shown);
@@ -976,10 +1048,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
                 $singleAttr = (int) ($cardData['attribute_count'] ?? 0) === 1 ? '1' : '0';
                 return sprintf(
-                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oyiso-single-attr="%s" data-oos-behavior="%s"%s>%s</div>',
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oyiso-single-attr="%s" data-oos-behavior="%s" data-oyiso-theme="%s"%s>%s</div>',
                     $productId,
                     $singleAttr,
                     esc_attr($oosBehavior),
+                    esc_attr($themeMode),
                     $autoAttrs,
                     $groupHtml
                 );
@@ -996,7 +1069,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
                 $isPrimary = $index === 0;
                 $useAuto = $isPrimary && $limitMode === 'auto';
-                $overflow = ($isPrimary && !$useAuto && $maxSwatches > 0) ? max(0, count($terms) - $maxSwatches) : 0;
+                $overflow = ($isPrimary && $limitMode === 'fixed' && $maxSwatches > 0) ? max(0, count($terms) - $maxSwatches) : 0;
                 $attrCopy = $attr;
                 $attrCopy['terms'] = $terms;
 
@@ -1041,9 +1114,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             $variationsJson = wp_json_encode($cardData['variations']);
             return sprintf(
-                '<div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="%d" data-oyiso-mode="inline" data-oos-behavior="%s" data-oyiso-variations="%s">%s</div>',
+                '<div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="%d" data-oyiso-mode="inline" data-oos-behavior="%s" data-oyiso-theme="%s" data-oyiso-variations="%s">%s</div>',
                 $productId,
                 esc_attr($oosBehavior),
+                esc_attr($themeMode),
                 esc_attr(is_string($variationsJson) ? $variationsJson : '[]'),
                 $rows
             );

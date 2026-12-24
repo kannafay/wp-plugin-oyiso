@@ -85,19 +85,25 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                                     [
                                                         'value' => 'fixed',
                                                         'title' => '固定数量',
-                                                        'desc' => '填 0 表示不限制（全部展示）；大于 0 时超出部分显示「+N」按钮。',
+                                                        'desc' => '设置卡片固定展示的数量，超出部分显示「+N」按钮。',
                                                         'fields' => [
                                                             [
                                                                 'id' => 'card_max_swatches',
                                                                 'type' => 'number',
                                                                 'title' => '最多显示数量',
-                                                                'min' => 0,
+                                                                'min' => 1,
                                                                 'max' => 99,
                                                                 'step' => 1,
                                                                 'unit' => '个',
                                                                 'default' => $defaults['card_max_swatches'],
                                                             ],
                                                         ],
+                                                    ],
+                                                    [
+                                                        'value' => 'all',
+                                                        'title' => '全部显示',
+                                                        'desc' => '在商品卡片上直接展示该属性的全部变体，不折叠也不显示「+N」按钮。',
+                                                        'fields' => [],
                                                     ],
                                                 ],
                                             ],
@@ -140,6 +146,30 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'label' => '在选规格弹窗顶部展示当前匹配变体的 SKU 和库存状态。',
                                 'default' => $defaults['modal_show_sku'],
                                 'dependency' => ['card_mode', '!=', 'off'],
+                            ],
+                            [
+                                'id' => 'modal_default_view',
+                                'type' => 'tabbed',
+                                'title' => '弹窗默认视图',
+                                'default' => $defaults['modal_default_view'],
+                                'dependency' => ['card_mode', '!=', 'off'],
+                                'tabs' => [
+                                    [
+                                        'value' => 'small',
+                                        'title' => '小图',
+                                        'fields' => [],
+                                    ],
+                                    [
+                                        'value' => 'large',
+                                        'title' => '大图',
+                                        'fields' => [],
+                                    ],
+                                    [
+                                        'value' => 'list',
+                                        'title' => '列表',
+                                        'fields' => [],
+                                    ],
+                                ],
                             ],
                             [
                                 'id' => 'after_add_to_cart',
@@ -239,6 +269,30 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'step' => 1,
                                 'unit' => 'px',
                                 'default' => $defaults['card_swatch_size'],
+                            ],
+                            [
+                                'id' => 'theme_mode',
+                                'type' => 'tabbed',
+                                'title' => '深浅色模式',
+                                'default' => $defaults['theme_mode'],
+                                'tabs' => [
+                                    [
+                                        'value' => 'auto',
+                                        'title' => '自动适配',
+                                        'desc' => '自动识别商品卡片与页面背景明暗，适配浅色与深色主题。',
+                                        'fields' => [],
+                                    ],
+                                    [
+                                        'value' => 'light',
+                                        'title' => '浅色',
+                                        'fields' => [],
+                                    ],
+                                    [
+                                        'value' => 'dark',
+                                        'title' => '深色',
+                                        'fields' => [],
+                                    ],
+                                ],
                             ],
                             [
                                 'id' => 'accent_color',

@@ -933,3 +933,20 @@ msgstr "z. B. 11A"
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "z. B. Aktuelle Angebote"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
+msgstr "Großes Raster"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr "Liste"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
+msgstr "Kleines Raster"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
+msgstr "Ansichtsmodus"
+

@@ -933,3 +933,20 @@ msgstr "bijv. 11A"
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "bijv. Uitgelichte aanbiedingen"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
+msgstr "Groot raster"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr "Lijst"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
+msgstr "Klein raster"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
+msgstr "Weergavemodus"
+

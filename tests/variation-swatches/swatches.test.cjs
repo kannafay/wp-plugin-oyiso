@@ -1898,3 +1898,174 @@ test('modal scroll lock uses overflow:hidden + scrollbar-gutter:stable without b
     assert.doesNotMatch(css, /html\.oyiso-swatch-scroll-lock\s+body\s*\{[^}]*position:\s*fixed/, 'must not use body position:fixed scroll lock');
     assert.match(css, /\.oyiso-swatch-modal__backdrop\s*\{[^}]*touch-action:\s*none;/);
 });
+
+test('modal view switcher toggles between small grid (default), large grid, and list while preserving selection and persisting preference', () => {
+    const preloaded = {
+        '7701': {
+            product_id: 7701,
+            title: 'WGA 50000 Puffs',
+            permalink: 'http://vape.local/product/wga/',
+            price_html: '99,00 zł',
+            sku: 'W50K',
+            image: 'http://vape.local/parent-600.webp',
+            attributes: [{
+                key: 'attribute_pa_flavors',
+                label: 'Flavors',
+                style: 'auto_image',
+                terms: [
+                    { slug: 'fresh-mint', label: 'Fresh Mint', image: 'http://vape.local/mint-150.webp', catalog_image: 'http://vape.local/mint-600.webp' },
+                    { slug: 'berry-ice', label: 'Berry Ice & Dragon Fruit', image: 'http://vape.local/berry-150.webp', catalog_image: 'http://vape.local/berry-600.webp' },
+                ],
+            }],
+            variations: [
+                { variation_id: 7711, attributes: { attribute_pa_flavors: 'fresh-mint' }, in_stock: true, is_purchasable: true },
+                { variation_id: 7712, attributes: { attribute_pa_flavors: 'berry-ice' }, in_stock: false, is_purchasable: true },
+            ],
+        },
+        '7702': {
+            product_id: 7702,
+            title: 'Text Only Tee',
+            permalink: 'http://vape.local/product/tee/',
+            price_html: '49,00 zł',
+            sku: 'TEE',
+            image: '',
+            attributes: [{
+                key: 'attribute_pa_size',
+                label: 'Size',
+                style: 'label',
+                terms: [
+                    { slug: 'm', label: 'M' },
+                    { slug: 'l', label: 'L' },
+                ],
+            }],
+            variations: [
+                { variation_id: 7721, attributes: { attribute_pa_size: 'm' }, in_stock: true, is_purchasable: true },
+                { variation_id: 7722, attributes: { attribute_pa_size: 'l' }, in_stock: true, is_purchasable: true },
+            ],
+        },
+    };
+
+    const { window, document } = bootDom(`
+        <a href="#" data-oyiso-swatch-trigger="7701" data-oyiso-swatch-mode="modal">Open Visual</a>
+        <a href="#" data-oyiso-swatch-trigger="7702" data-oyiso-swatch-mode="modal">Open Text</a>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    document.querySelector('[data-oyiso-swatch-trigger="7701"]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+
+    // Default view is small grid
+    assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'small');
+    assert.ok(modal.querySelector('.oyiso-swatches--view-small'), 'default view must render small grid');
+    assert.equal(modal.querySelector('[data-oyiso-modal-view="small"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(modal.querySelectorAll('.oyiso-swatch-view-switch__btn').length, 3);
+
+    // Select a flavor before switching views
+    modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavors"][data-value="fresh-mint"]').click();
+    assert.equal(modal.querySelector('[data-value="fresh-mint"]').getAttribute('aria-checked'), 'true');
+
+    // Switch to large grid
+    modal.querySelector('[data-oyiso-modal-view="large"]').click();
+    assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'large');
+    assert.equal(window.localStorage.getItem('oyiso_swatch_modal_view'), 'large');
+    assert.ok(modal.querySelector('.oyiso-swatches--view-large'), 'large view class must be applied');
+    const lgCard = modal.querySelector('.oyiso-swatch--card-lg[data-value="fresh-mint"]');
+    assert.ok(lgCard, 'large view renders .oyiso-swatch--card-lg cards');
+    assert.equal(lgCard.getAttribute('aria-checked'), 'true', 'selection persists across view switch');
+    assert.equal(lgCard.querySelector('img').getAttribute('src'), 'http://vape.local/mint-600.webp', 'large view prefers high-res catalog_image');
+    assert.equal(lgCard.hasAttribute('data-oyiso-tooltip'), false, 'large cards display name below image so hover tooltip is omitted');
+
+    // Switch to list view
+    modal.querySelector('[data-oyiso-modal-view="list"]').click();
+    assert.equal(modal.getAttribute('data-oyiso-modal-view'), 'list');
+    assert.equal(window.localStorage.getItem('oyiso_swatch_modal_view'), 'list');
+    assert.ok(modal.querySelector('.oyiso-swatches--view-list'), 'list view class must be applied');
+    const selectedRow = modal.querySelector('.oyiso-swatch--row[data-value="fresh-mint"]');
+    const oosRow = modal.querySelector('.oyiso-swatch--row[data-value="berry-ice"]');
+    assert.ok(selectedRow && selectedRow.classList.contains('is-selected'), 'selected row preserves is-selected state');
+    assert.ok(oosRow && oosRow.classList.contains('is-unavailable') && oosRow.disabled, 'unavailable variation stays disabled in list view');
+    assert.ok(oosRow.querySelector('.oyiso-swatch__row-oos'), 'list rows render OOS status label');
+
+    // Pure text-only product omits visual view switcher cleanly
+    document.querySelector('[data-oyiso-swatch-trigger="7702"]').click();
+    assert.equal(modal.querySelector('.oyiso-swatch-view-switch'), null, 'pure text-only products omit visual grid switcher');
+    assert.ok(modal.querySelector('.oyiso-swatches--view-small'), 'text-only modal renders clean compact pills');
+});
+
+test('auto dark/light surface detection adapts cards, tooltips, and modal to page and section luminance', () => {
+    const preloaded = {
+        '8801': {
+            product_id: 8801,
+            title: 'Dark Theme Vape',
+            permalink: 'http://vape.local/p/',
+            price_html: '89,00 zł',
+            attributes: [{
+                key: 'attribute_pa_flavors',
+                label: 'Flavors',
+                style: 'label',
+                terms: [{ slug: 'mint', label: 'Mint' }],
+            }],
+            variations: [{ variation_id: 8811, attributes: { attribute_pa_flavors: 'mint' }, in_stock: true, is_purchasable: true }],
+        },
+    };
+
+    const { window, document } = bootDom(`
+        <section id="light-sec" style="background-color: rgb(255, 255, 255);">
+            <li class="product" id="light-card">
+                <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="8801" data-oyiso-theme="auto">
+                    <div class="oyiso-swatches oyiso-swatches--card">
+                        <button type="button" class="oyiso-swatch oyiso-swatch--label" data-value="mint" data-oyiso-tooltip="Mint">Mint</button>
+                    </div>
+                </div>
+                <a href="#" id="light-trigger" data-oyiso-swatch-trigger="8801" data-oyiso-swatch-mode="modal">Select</a>
+            </li>
+        </section>
+        <section id="dark-sec" style="background-color: rgb(20, 23, 30);">
+            <li class="product" id="dark-card">
+                <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="8801" data-oyiso-theme="auto">
+                    <div class="oyiso-swatches oyiso-swatches--card">
+                        <button type="button" class="oyiso-swatch oyiso-swatch--label" id="dark-swatch" data-value="mint" data-oyiso-tooltip="Mint">Mint</button>
+                    </div>
+                </div>
+                <a href="#" id="dark-trigger" data-oyiso-swatch-trigger="8801" data-oyiso-swatch-mode="modal">Select</a>
+            </li>
+        </section>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `, { settings: { themeMode: 'auto' } });
+
+    const lightBox = document.querySelector('#light-card .oyiso-card-swatches');
+    const darkBox = document.querySelector('#dark-card .oyiso-card-swatches');
+    assert.equal(lightBox.getAttribute('data-oyiso-theme'), 'light', 'white surface card resolves to light');
+    assert.equal(darkBox.getAttribute('data-oyiso-theme'), 'dark', 'dark surface card resolves to dark');
+
+    // Hovering a dark-card swatch syncs tooltip theme to dark
+    const darkSwatch = document.getElementById('dark-swatch');
+    darkSwatch.getBoundingClientRect = () => ({ left: 100, top: 100, width: 32, height: 32, right: 132, bottom: 132 });
+    darkSwatch.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(document.getElementById('oyiso-swatch-tooltip').getAttribute('data-oyiso-theme'), 'dark');
+
+    // Opening modal from dark card inherits dark theme; opening from light card inherits light theme
+    document.getElementById('dark-trigger').click();
+    assert.equal(document.getElementById('oyiso-swatch-modal').getAttribute('data-oyiso-theme'), 'dark');
+
+    document.getElementById('light-trigger').click();
+    assert.equal(document.getElementById('oyiso-swatch-modal').getAttribute('data-oyiso-theme'), 'light');
+
+    // Explicit CSS dark theme coverage check
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\[data-oyiso-theme="dark"\][\s\S]*?--oyiso-swatch-modal-bg:\s*#14171e;/);
+    assert.match(css, /body\.woodmart-dark[\s\S]*?\[data-oyiso-theme="auto"\]/);
+});
+
+test('explicit themeMode dark/light overrides surface luminance detection', () => {
+    const { document } = bootDom(`
+        <section style="background-color: rgb(255, 255, 255);">
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1" data-oyiso-theme="dark"></div>
+        </section>
+    `, { settings: { themeMode: 'dark' } });
+
+    assert.equal(document.querySelector('.oyiso-card-swatches').getAttribute('data-oyiso-theme'), 'dark');
+});

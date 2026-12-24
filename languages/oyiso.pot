@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"POT-Creation-Date: 2026-12-19 06:13+0000\n"
+"POT-Creation-Date: 2026-12-24 12:26+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -48,15 +48,15 @@ msgstr ""
 msgid "Add a short description for this card in Elementor."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:639
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:695
 msgid "Add to cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:465 src/plugin-extensions/woocommerce-variation-swatches/index.php:641
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:511 src/plugin-extensions/woocommerce-variation-swatches/index.php:697
 msgid "Added to cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:640
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:696
 msgid "Adding…"
 msgstr ""
 
@@ -76,7 +76,7 @@ msgstr ""
 msgid "All prizes have been claimed. This draw has ended."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:619
+#: src/wp-optimize/security/registration-captcha.php:631
 msgid "Answer"
 msgstr ""
 
@@ -116,15 +116,15 @@ msgstr ""
 msgid "Claimed"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:620
+#: src/wp-optimize/security/registration-captcha.php:632
 msgid "Click to verify"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:739 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:927 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:980 src/plugin-extensions/woocommerce-checkout-maintenance/index.php:386 src/plugin-extensions/woocommerce-variation-swatches/index.php:650
+#: src/plugin-extensions/elementor-widgets/index.php:739 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:927 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:980 src/plugin-extensions/woocommerce-checkout-maintenance/index.php:386 src/plugin-extensions/woocommerce-variation-swatches/index.php:706
 msgid "Close"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:621
+#: src/wp-optimize/security/registration-captcha.php:633
 msgid "Code"
 msgstr ""
 
@@ -164,7 +164,7 @@ msgstr ""
 msgid "Copy Promo Code"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:425 src/plugin-extensions/woocommerce-variation-swatches/index.php:435
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:471 src/plugin-extensions/woocommerce-variation-swatches/index.php:481
 msgid "Could not add this item to cart."
 msgstr ""
 
@@ -212,7 +212,7 @@ msgstr ""
 msgid "Daily Wins per Member"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:652
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:708
 msgid "Decrease quantity"
 msgstr ""
 
@@ -280,11 +280,11 @@ msgstr ""
 msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:622
+#: src/wp-optimize/security/registration-captcha.php:634
 msgid "Enter the code"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:623
+#: src/wp-optimize/security/registration-captcha.php:635
 msgid "Enter the result"
 msgstr ""
 
@@ -348,27 +348,27 @@ msgstr ""
 msgid "High demand right now. Please try again in a moment."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1255 src/plugin-extensions/woocommerce-checkout-form/index.php:1323
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1292 src/plugin-extensions/woocommerce-checkout-form/index.php:1360
 msgid "House number"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:2215 src/plugin-extensions/woocommerce-checkout-form/index.php:2308
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2252 src/plugin-extensions/woocommerce-checkout-form/index.php:2345
 msgid "House number is a required field."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:624
+#: src/wp-optimize/security/registration-captcha.php:636
 msgid "Human Verification"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:625
+#: src/wp-optimize/security/registration-captcha.php:637
 msgid "Human verification failed. Please click to verify again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:626
+#: src/wp-optimize/security/registration-captcha.php:638
 msgid "Human verification failed. Please slide to verify again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:627
+#: src/wp-optimize/security/registration-captcha.php:639
 msgid "Human verification failed. Please try again."
 msgstr ""
 
@@ -376,19 +376,19 @@ msgstr ""
 msgid "I am {age}+, Enter"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:645
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:538 src/plugin-extensions/woocommerce-variation-swatches/data.php:88 src/plugin-extensions/woocommerce-variation-swatches/index.php:701
 msgid "In stock"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:628
+#: src/wp-optimize/security/registration-captcha.php:640
 msgid "Incorrect verification answer. Please try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:629
+#: src/wp-optimize/security/registration-captcha.php:641
 msgid "Incorrect verification code. Please try again."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:653
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:709
 msgid "Increase quantity"
 msgstr ""
 
@@ -420,15 +420,19 @@ msgstr ""
 msgid "Invalid reward value. Unable to issue the coupon."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:630
+#: src/wp-optimize/security/registration-captcha.php:642
 msgid "Invalid verification scope."
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
 msgstr ""
 
 #: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
 msgid "Learn More"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:656
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:712
 msgid "Less"
 msgstr ""
 
@@ -440,11 +444,15 @@ msgstr ""
 msgid "Limited-Time Offers"
 msgstr ""
 
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr ""
+
 #: src/plugin-extensions/elementor-widgets/index.php:769
 msgid "Load More"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:648
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:704
 msgid "Loading options…"
 msgstr ""
 
@@ -476,7 +484,7 @@ msgstr ""
 msgid "Minimum Spend"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:1088 src/plugin-extensions/woocommerce-variation-swatches/index.php:655 src/plugin-extensions/woocommerce-variation-swatches/index.php:984
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:1079 src/plugin-extensions/woocommerce-variation-swatches/index.php:1187 src/plugin-extensions/woocommerce-variation-swatches/index.php:711
 msgid "More"
 msgstr ""
 
@@ -524,7 +532,7 @@ msgstr ""
 msgid "Out of Stock"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:1157 src/plugin-extensions/woocommerce-variation-swatches/index.php:644
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:539 src/plugin-extensions/woocommerce-variation-swatches/data.php:88 src/plugin-extensions/woocommerce-variation-swatches/index.php:1256 src/plugin-extensions/woocommerce-variation-swatches/index.php:700
 msgid "Out of stock"
 msgstr ""
 
@@ -544,11 +552,11 @@ msgstr ""
 msgid "Please check your contact details, address and order notes, then try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:631
+#: src/wp-optimize/security/registration-captcha.php:643
 msgid "Please complete the human verification."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:632
+#: src/wp-optimize/security/registration-captcha.php:644
 msgid "Please enable JavaScript to complete human verification."
 msgstr ""
 
@@ -556,23 +564,23 @@ msgstr ""
 msgid "Please enable WooCommerce first."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:2207 src/plugin-extensions/woocommerce-checkout-form/index.php:2305
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2244 src/plugin-extensions/woocommerce-checkout-form/index.php:2342
 msgid "Please enter a street name."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1412 src/plugin-extensions/woocommerce-checkout-form/index.php:2222 src/plugin-extensions/woocommerce-checkout-form/index.php:2310
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1449 src/plugin-extensions/woocommerce-checkout-form/index.php:2259 src/plugin-extensions/woocommerce-checkout-form/index.php:2347
 msgid "Please enter a valid house number, e.g. 11 or 11A."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1937 src/plugin-extensions/woocommerce-checkout-form/index.php:2469
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1974 src/plugin-extensions/woocommerce-checkout-form/index.php:2507
 msgid "Please enter a valid local phone number, e.g. %s."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1942 src/plugin-extensions/woocommerce-checkout-form/index.php:2472
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1979 src/plugin-extensions/woocommerce-checkout-form/index.php:2510
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:2107 src/plugin-extensions/woocommerce-checkout-form/index.php:2478
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2144 src/plugin-extensions/woocommerce-checkout-form/index.php:2517
 msgid "Please enter a valid postcode, e.g. %s."
 msgstr ""
 
@@ -580,11 +588,11 @@ msgstr ""
 msgid "Please review your order details and shipping address before submitting."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:647
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:703
 msgid "Please select options"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:416
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:462
 msgid "Please select valid product options."
 msgstr ""
 
@@ -628,15 +636,15 @@ msgstr ""
 msgid "Product Discount"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:462
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:490
 msgid "Product is unavailable."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:457
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:485
 msgid "Product not found or not variable."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:404
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:450
 msgid "Product not found or unavailable."
 msgstr ""
 
@@ -644,7 +652,7 @@ msgstr ""
 msgid "Promo Code"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:651
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:707
 msgid "Quantity"
 msgstr ""
 
@@ -652,7 +660,7 @@ msgstr ""
 msgid "Redemption Limits"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:633
+#: src/wp-optimize/security/registration-captcha.php:645
 msgid "Refresh verification"
 msgstr ""
 
@@ -676,15 +684,15 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:654
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:710
 msgid "SKU"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:431
 msgid "Security check failed. Please refresh and try again."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:638 src/plugin-extensions/woocommerce-variation-swatches/index.php:905
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:694 src/plugin-extensions/woocommerce-variation-swatches/index.php:993
 msgid "Select options"
 msgstr ""
 
@@ -700,8 +708,12 @@ msgstr ""
 msgid "Show More"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:634
+#: src/wp-optimize/security/registration-captcha.php:646
 msgid "Slide right to verify"
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
 msgstr ""
 
 #: src/plugin-extensions/compliance-popup/index.php:585 src/plugin-extensions/compliance-popup/index.php:660
@@ -716,15 +728,15 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1017 src/plugin-extensions/woocommerce-checkout-form/index.php:1242 src/plugin-extensions/woocommerce-checkout-form/index.php:1322
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1027 src/plugin-extensions/woocommerce-checkout-form/index.php:1279 src/plugin-extensions/woocommerce-checkout-form/index.php:1359
 msgid "Street"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1023 src/plugin-extensions/woocommerce-checkout-form/index.php:1245
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1033 src/plugin-extensions/woocommerce-checkout-form/index.php:1282
 msgid "Street name"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:635
+#: src/wp-optimize/security/registration-captcha.php:647
 msgid "Submitted too quickly. Please wait a moment and try again."
 msgstr ""
 
@@ -760,7 +772,7 @@ msgstr ""
 msgid "This entry is not a winning draw and cannot be claimed."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:420
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:466
 msgid "This variation is currently out of stock."
 msgstr ""
 
@@ -768,7 +780,7 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:636
+#: src/wp-optimize/security/registration-captcha.php:648
 msgid "Too many registration attempts. Please try again later."
 msgstr ""
 
@@ -792,11 +804,11 @@ msgstr ""
 msgid "Total remaining: %d"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:649
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:705
 msgid "Unable to load product options. Please try again."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:646
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:702
 msgid "Unavailable"
 msgstr ""
 
@@ -832,44 +844,48 @@ msgstr ""
 msgid "Validity Period"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:361 src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:407 src/plugin-extensions/woocommerce-variation-swatches/index.php:426
 msgid "Variation swatches are disabled."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:637
+#: src/wp-optimize/security/registration-captcha.php:649
 msgid "Verification expired. Please refresh the page and try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:638
+#: src/wp-optimize/security/registration-captcha.php:650
 msgid "Verification failed, try again"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:639
+#: src/wp-optimize/security/registration-captcha.php:651
 msgid "Verification failed. Please refresh the page and try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:640
+#: src/wp-optimize/security/registration-captcha.php:652
 msgid "Verification is disabled."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:641
+#: src/wp-optimize/security/registration-captcha.php:653
 msgid "Verification service unavailable. Please try again later."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:642
+#: src/wp-optimize/security/registration-captcha.php:654
 msgid "Verified"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:643
+#: src/wp-optimize/security/registration-captcha.php:655
 msgid "Verifying…"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:642
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:698
 msgid "View cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:643
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:699
 msgid "View details"
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
 msgstr ""
 
 #: src/plugin-extensions/compliance-popup/index.php:48
@@ -924,7 +940,7 @@ msgstr ""
 msgid "Your coupon is being issued. Please try again in a moment."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1256
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1293
 msgid "e.g. 11A"
 msgstr ""
 

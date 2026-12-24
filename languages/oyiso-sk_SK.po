@@ -933,3 +933,20 @@ msgstr "napr. 11A"
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "napr. Odporúčané ponuky"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
+msgstr "Veľká mriežka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr "Zoznam"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
+msgstr "Malá mriežka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
+msgstr "Režim zobrazenia"
+

@@ -265,4 +265,40 @@ assertTrue(!str_contains($singleHtml, 'data-image='), 'single product swatch omi
 assertTrue(!str_contains($singleHtml, 'data-price-html='), 'single product swatch omits unused card data-price-html');
 assertTrue(!str_contains($singleHtml, 'data-srcset='), 'single product swatch omits unused data-srcset');
 
+// "all" limit mode renders every visible swatch with zero auto-row attrs and no +N button
+$allModeSettings = array_merge($settings, [
+    'card_limit_mode' => 'all',
+    'card_max_swatches' => 1,
+    'theme_mode' => 'dark',
+]);
+$allModeCardHtml = Oyiso_WC_Variation_Swatches::buildCardSwatchesMarkup($GLOBALS['__oyiso_test_products'][100], $allModeSettings);
+assertTrue(!str_contains($allModeCardHtml, 'data-oyiso-auto-rows='), 'all limit mode must not emit data-oyiso-auto-rows');
+assertTrue(!str_contains($allModeCardHtml, 'oyiso-swatch--more'), 'all limit mode must not emit +N overflow button');
+assertTrue(substr_count($allModeCardHtml, 'role="radio"') === 2, 'all limit mode renders every variation swatch');
+assertTrue(str_contains($allModeCardHtml, 'data-oyiso-theme="dark"'), 'card markup emits configured theme_mode attribute');
+
+// Sanitization & dark accent contrast lifting
+$sanitized = Oyiso_WC_Variation_Swatches::sanitizeSettings([
+    'card_limit_mode' => 'all',
+    'modal_default_view' => 'list',
+    'theme_mode' => 'dark',
+]);
+assertTrue($sanitized['card_limit_mode'] === 'all', 'sanitizeSettings accepts card_limit_mode=all');
+assertTrue($sanitized['modal_default_view'] === 'list', 'sanitizeSettings accepts modal_default_view=list');
+assertTrue($sanitized['theme_mode'] === 'dark', 'sanitizeSettings accepts theme_mode=dark');
+
+$sanitizedBad = Oyiso_WC_Variation_Swatches::sanitizeSettings([
+    'card_limit_mode' => 'bogus',
+    'modal_default_view' => 'grid99',
+    'theme_mode' => 'neon',
+]);
+assertTrue($sanitizedBad['card_limit_mode'] === 'auto', 'invalid card_limit_mode falls back to auto');
+assertTrue($sanitizedBad['modal_default_view'] === 'small', 'invalid modal_default_view falls back to small');
+assertTrue($sanitizedBad['theme_mode'] === 'auto', 'invalid theme_mode falls back to auto');
+
+$darkNearBlack = Oyiso_WC_Variation_Swatches::resolveDarkAccentPair('#111827', '#ffffff');
+assertTrue($darkNearBlack['accent'] === '#f1f5f9' && $darkNearBlack['on_accent'] === '#111827', 'near-black accent lifts cleanly on dark surfaces');
+$darkVivid = Oyiso_WC_Variation_Swatches::resolveDarkAccentPair('#2563eb', '#ffffff');
+assertTrue($darkVivid['accent'] === '#2563eb' && $darkVivid['on_accent'] === '#ffffff', 'vivid brand accent keeps its hue on dark surfaces');
+
 echo "OK ({$passed} assertions passed)\n";

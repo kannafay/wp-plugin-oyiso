@@ -933,3 +933,20 @@ msgstr "p. ej., 11A"
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "p. ej., Ofertas destacadas"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:715
+msgid "Large grid"
+msgstr "Cuadrícula grande"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:716
+msgid "List"
+msgstr "Lista"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:714
+msgid "Small grid"
+msgstr "Cuadrícula pequeña"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:713
+msgid "View mode"
+msgstr "Modo de vista"
+

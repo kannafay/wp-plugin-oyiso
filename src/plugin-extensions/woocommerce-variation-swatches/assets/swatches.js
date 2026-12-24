@@ -63,6 +63,219 @@
         return promise;
     }
 
+    const MODAL_VIEW_STORAGE_KEY = 'oyiso_swatch_modal_view';
+    const VALID_MODAL_VIEWS = new Set(['small', 'large', 'list']);
+    const DARK_ROOT_CLASSES = [
+        'dark',
+        'wd-dark',
+        'woodmart-dark',
+        'dark-mode',
+        'is-dark-theme',
+        'dark-theme',
+        'theme-dark',
+        'color-scheme-dark',
+    ];
+
+    function getDefaultModalView() {
+        return VALID_MODAL_VIEWS.has(settings.modalDefaultView) ? settings.modalDefaultView : 'small';
+    }
+
+    function readStoredModalView() {
+        try {
+            const val = window.localStorage ? window.localStorage.getItem(MODAL_VIEW_STORAGE_KEY) : '';
+            return VALID_MODAL_VIEWS.has(val) ? val : '';
+        } catch {
+            return '';
+        }
+    }
+
+    function writeStoredModalView(view) {
+        try {
+            if (window.localStorage) {
+                window.localStorage.setItem(MODAL_VIEW_STORAGE_KEY, view);
+            }
+        } catch {
+            // Ignore storage errors in private/restricted browsers
+        }
+    }
+
+    let currentModalView = readStoredModalView() || getDefaultModalView();
+
+    // -------------------------------------------------------------------------
+    // 0. Adaptive light / dark surface theme detection
+    // -------------------------------------------------------------------------
+    function parseCssColor(raw) {
+        if (!raw || typeof raw !== 'string') return null;
+        const s = raw.trim().toLowerCase();
+        if (!s || s === 'transparent') return null;
+
+        let match = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/);
+        if (match) {
+            const r = parseFloat(match[1]);
+            const g = parseFloat(match[2]);
+            const b = parseFloat(match[3]);
+            let a = 1;
+            if (match[4] !== undefined) {
+                a = match[4].endsWith('%') ? parseFloat(match[4]) / 100 : parseFloat(match[4]);
+            }
+            if ([r, g, b, a].every(Number.isFinite)) {
+                return { r, g, b, a };
+            }
+        }
+
+        match = s.match(/^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/);
+        if (match) {
+            const r = parseFloat(match[1]) * 255;
+            const g = parseFloat(match[2]) * 255;
+            const b = parseFloat(match[3]) * 255;
+            let a = 1;
+            if (match[4] !== undefined) {
+                a = match[4].endsWith('%') ? parseFloat(match[4]) / 100 : parseFloat(match[4]);
+            }
+            if ([r, g, b, a].every(Number.isFinite)) {
+                return { r, g, b, a };
+            }
+        }
+        return null;
+    }
+
+    function computeColorLuminance(r, g, b) {
+        const lin = ch => {
+            const c = Math.max(0, Math.min(255, ch)) / 255;
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    }
+
+    function elementHasDarkClass(el) {
+        if (!el || !el.classList) return false;
+        for (let i = 0; i < DARK_ROOT_CLASSES.length; i++) {
+            if (el.classList.contains(DARK_ROOT_CLASSES[i])) return true;
+        }
+        return false;
+    }
+
+    function detectSurfaceTheme(startEl) {
+        const configured = settings.themeMode || 'auto';
+        if (configured === 'light' || configured === 'dark') {
+            return configured;
+        }
+
+        const rootEl = document.documentElement;
+        const bodyEl = document.body;
+        const probeStart = startEl && startEl.nodeType === 1 ? startEl : (bodyEl || rootEl);
+        const getStyle = typeof window.getComputedStyle === 'function' ? window.getComputedStyle : null;
+
+        let cur = probeStart;
+        while (cur && cur.nodeType === 1) {
+            if (cur !== startEl || cur === bodyEl || cur === rootEl) {
+                const attrTheme = (
+                    cur.getAttribute('data-theme')
+                    || cur.getAttribute('data-color-scheme')
+                    || cur.getAttribute('data-bs-theme')
+                    || ''
+                ).trim().toLowerCase();
+                if (attrTheme === 'dark' || attrTheme === 'light') {
+                    return attrTheme;
+                }
+                if ((cur === bodyEl || cur === rootEl) && elementHasDarkClass(cur)) {
+                    return 'dark';
+                }
+                if (getStyle) {
+                    const bg = parseCssColor(getStyle(cur).backgroundColor);
+                    if (bg && bg.a >= 0.25) {
+                        return computeColorLuminance(bg.r, bg.g, bg.b) < 0.35 ? 'dark' : 'light';
+                    }
+                }
+            }
+            cur = cur.parentElement;
+        }
+
+        if (getStyle) {
+            const textSource = probeStart || bodyEl || rootEl;
+            if (textSource) {
+                const fg = parseCssColor(getStyle(textSource).color);
+                if (fg && fg.a >= 0.25 && computeColorLuminance(fg.r, fg.g, fg.b) > 0.65) {
+                    return 'dark';
+                }
+            }
+            if (rootEl) {
+                const scheme = String(getStyle(rootEl).colorScheme || '').trim().toLowerCase();
+                if (scheme === 'dark') {
+                    return 'dark';
+                }
+            }
+        }
+
+        return 'light';
+    }
+
+    function applyThemeAttr(el, theme) {
+        if (!el || !theme) return;
+        if (el.getAttribute('data-oyiso-theme') !== theme) {
+            el.setAttribute('data-oyiso-theme', theme);
+        }
+    }
+
+    function resolveTargetTheme(el) {
+        const configured = settings.themeMode || 'auto';
+        if (configured === 'light' || configured === 'dark') {
+            return configured;
+        }
+        const host = closestEl(el, '[data-oyiso-theme="dark"], [data-oyiso-theme="light"]');
+        if (host) {
+            const val = host.getAttribute('data-oyiso-theme');
+            if (val === 'dark' || val === 'light') return val;
+        }
+        const card = el ? findCardRoot(el) : null;
+        if (card) {
+            const cardSwatches = card.querySelector('.oyiso-card-swatches[data-oyiso-theme="dark"], .oyiso-card-swatches[data-oyiso-theme="light"]');
+            if (cardSwatches) {
+                const cardTheme = cardSwatches.getAttribute('data-oyiso-theme');
+                if (cardTheme === 'dark' || cardTheme === 'light') return cardTheme;
+            }
+        }
+        return detectSurfaceTheme(el || document.body || document.documentElement);
+    }
+
+    function syncAutoThemes(force = false) {
+        const configured = settings.themeMode || 'auto';
+        const isAuto = configured === 'auto';
+        const pageTheme = isAuto ? detectSurfaceTheme(document.body || document.documentElement) : configured;
+
+        const selector = force
+            ? '.oyiso-card-swatches, .oyiso-swatch-field'
+            : '.oyiso-card-swatches:not([data-oyiso-theme-resolved="1"]), .oyiso-swatch-field:not([data-oyiso-theme-resolved="1"])';
+
+        document.querySelectorAll(selector).forEach(el => {
+            const resolved = isAuto ? detectSurfaceTheme(el) : configured;
+            applyThemeAttr(el, resolved);
+            el.dataset.oyisoThemeResolved = '1';
+            if (el.classList.contains('oyiso-swatch-field')) {
+                const table = el.closest('table.variations');
+                if (table) applyThemeAttr(table, resolved);
+            }
+        });
+
+        const tip = document.getElementById('oyiso-swatch-tooltip');
+        if (tip && (!tip.classList.contains('is-visible') || force)) {
+            applyThemeAttr(tip, pageTheme);
+        }
+        const toast = document.getElementById('oyiso-swatch-toast');
+        if (toast && (!toast.classList.contains('is-visible') || force)) {
+            applyThemeAttr(toast, pageTheme);
+        }
+        const modal = document.getElementById('oyiso-swatch-modal');
+        if (modal) {
+            if (!modalState.open || force) {
+                const nextModalTheme = modalState.open && modalState.opener
+                    ? resolveTargetTheme(modalState.opener)
+                    : pageTheme;
+                applyThemeAttr(modal, nextModalTheme);
+            }
+        }
+    }
+
     let toastTimer = null;
     let modalRequestSeq = 0;
     let modalState = {
@@ -197,6 +410,7 @@
             el.className = 'oyiso-swatch-tooltip';
             el.setAttribute('role', 'tooltip');
             el.setAttribute('aria-hidden', 'true');
+            el.setAttribute('data-oyiso-theme', resolveTargetTheme(document.body || document.documentElement));
             document.body.appendChild(el);
         }
         tipElCache = el;
@@ -364,6 +578,7 @@
         tipTouchTimer = null;
 
         const tip = getTooltipEl();
+        applyThemeAttr(tip, resolveTargetTheme(target));
         const wasVisible = tip.classList.contains('is-visible');
         const prevText = tip.dataset.oyisoTipText || '';
         const textChanged = prevText !== text;
@@ -606,7 +821,12 @@
             el.className = 'oyiso-swatch-toast';
             el.setAttribute('role', 'status');
             el.setAttribute('aria-live', 'polite');
+            el.setAttribute('data-oyiso-theme', resolveTargetTheme(document.body || document.documentElement));
             document.body.appendChild(el);
+        } else {
+            const modal = document.getElementById('oyiso-swatch-modal');
+            const themeSource = (modal && modalState.open) ? modal : (document.body || document.documentElement);
+            applyThemeAttr(el, resolveTargetTheme(themeSource));
         }
         const link = showCartLink && cfg.cartUrl
             ? ` <a href="${escHtml(cfg.cartUrl)}" data-oyiso-toast-cart>${escHtml(i18n.viewCart || 'View cart')}</a>`
@@ -1640,9 +1860,23 @@
     }
 
     function initDynamicElements() {
+        syncAutoThemes(false);
         initSingleProductForms();
         initInlineCards();
         initAutoRowCards(false);
+    }
+
+    if (typeof window.MutationObserver === 'function' && (settings.themeMode || 'auto') === 'auto') {
+        const themeAttrFilter = ['class', 'data-theme', 'data-color-scheme', 'data-bs-theme', 'style'];
+        const rootThemeObserver = new window.MutationObserver(() => {
+            syncAutoThemes(true);
+        });
+        if (document.documentElement) {
+            rootThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: themeAttrFilter });
+        }
+        if (document.body) {
+            rootThemeObserver.observe(document.body, { attributes: true, attributeFilter: themeAttrFilter });
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1831,6 +2065,8 @@
             root.className = 'oyiso-swatch-modal';
             root.setAttribute('aria-hidden', 'true');
             root.setAttribute('data-oos-behavior', settings.oosBehavior || 'cross');
+            root.setAttribute('data-oyiso-theme', resolveTargetTheme(document.body || document.documentElement));
+            root.setAttribute('data-oyiso-modal-view', currentModalView);
             root.innerHTML = '<div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>'
                 + '<div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title" tabindex="-1"></div>';
             document.body.appendChild(root);
@@ -1838,10 +2074,85 @@
         return root;
     }
 
-    function renderModalSwatchButton(term, style, isSelected, isUnavailable, attrKey) {
+    const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+    const MINUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+    const PLUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+    const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>';
+    const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+    const LINK_ARROW_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+    const CHECK_ICON_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    const VIEW_SMALL_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>';
+    const VIEW_LARGE_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+    const VIEW_LIST_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>';
+
+    function isVisualModalAttr(attr) {
+        if (!attr) return false;
+        const style = attr.style || 'auto_image';
+        const terms = Array.isArray(attr.terms) ? attr.terms : [];
+        if (style === 'auto_image' || style === 'image_label') {
+            return terms.some(t => Boolean(t && (t.image || t.catalog_image)));
+        }
+        if (style === 'color') {
+            return terms.some(t => Boolean(t && t.color));
+        }
+        return false;
+    }
+
+    function renderModalViewSwitcher(activeView) {
+        const tipOn = Boolean(settings.showTooltip);
+        const items = [
+            { id: 'small', label: i18n.viewSmall || 'Small grid', icon: VIEW_SMALL_ICON_SVG },
+            { id: 'large', label: i18n.viewLarge || 'Large grid', icon: VIEW_LARGE_ICON_SVG },
+            { id: 'list', label: i18n.viewList || 'List', icon: VIEW_LIST_ICON_SVG },
+        ];
+        const btns = items.map(item => {
+            const active = activeView === item.id;
+            const tipAttr = tipOn ? ` data-oyiso-tooltip="${escHtml(item.label)}"` : '';
+            return `<button type="button" class="oyiso-swatch-view-switch__btn${active ? ' is-active' : ''}" data-oyiso-modal-view="${item.id}" aria-pressed="${active ? 'true' : 'false'}" aria-label="${escHtml(item.label)}"${tipAttr}>${item.icon}</button>`;
+        }).join('');
+        return `<div class="oyiso-swatch-view-switch" role="group" aria-label="${escHtml(i18n.viewMode || 'View mode')}">${btns}</div>`;
+    }
+
+    function renderModalSwatchButton(term, style, isSelected, isUnavailable, attrKey, viewMode = 'small') {
         let resolved = style || 'auto_image';
-        if ((resolved === 'auto_image' || resolved === 'image_label') && !term.image) resolved = 'label';
+        const imgSrc = term.image || '';
+        const largeImgSrc = term.catalog_image || imgSrc;
+        if ((resolved === 'auto_image' || resolved === 'image_label') && !imgSrc && !largeImgSrc) resolved = 'label';
         if (resolved === 'color' && !term.color) resolved = 'label';
+
+        const colorBg = term.color_secondary
+            ? `linear-gradient(135deg, ${term.color} 50%, ${term.color_secondary} 50%)`
+            : (term.color || '');
+
+        if (viewMode === 'large' && (resolved === 'auto_image' || resolved === 'image_label' || resolved === 'color')) {
+            const classes = ['oyiso-swatch', 'oyiso-swatch--card-lg'];
+            if (isSelected) classes.push('is-selected');
+            if (isUnavailable) classes.push('is-unavailable');
+
+            const mediaHtml = resolved === 'color'
+                ? `<span class="oyiso-swatch__card-media oyiso-swatch__card-media--color"><span class="oyiso-swatch__color" style="background:${escHtml(colorBg)};"></span><span class="oyiso-swatch__check" aria-hidden="true">${CHECK_ICON_SVG}</span></span>`
+                : `<span class="oyiso-swatch__card-media"><img src="${escHtml(largeImgSrc)}" alt="${escHtml(term.label)}" loading="lazy" decoding="async" /><span class="oyiso-swatch__check" aria-hidden="true">${CHECK_ICON_SVG}</span></span>`;
+
+            return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}" data-label="${escHtml(term.label)}"${isUnavailable ? ' disabled' : ''}>${mediaHtml}<span class="oyiso-swatch__card-name" title="${escHtml(term.label)}">${escHtml(term.label)}</span></button>`;
+        }
+
+        if (viewMode === 'list') {
+            const classes = ['oyiso-swatch', 'oyiso-swatch--row'];
+            if (isSelected) classes.push('is-selected');
+            if (isUnavailable) classes.push('is-unavailable');
+
+            let thumbHtml = '';
+            if ((resolved === 'auto_image' || resolved === 'image_label') && (imgSrc || largeImgSrc)) {
+                thumbHtml = `<span class="oyiso-swatch__row-thumb"><img src="${escHtml(imgSrc || largeImgSrc)}" alt="" loading="lazy" decoding="async" /></span>`;
+            } else if (resolved === 'color') {
+                thumbHtml = `<span class="oyiso-swatch__row-thumb oyiso-swatch__row-thumb--color"><span class="oyiso-swatch__color" style="background:${escHtml(colorBg)};"></span></span>`;
+            } else {
+                classes.push('oyiso-swatch--row-plain');
+            }
+
+            const inner = `${thumbHtml}<span class="oyiso-swatch__row-body"><span class="oyiso-swatch__text">${escHtml(term.label)}</span></span><span class="oyiso-swatch__row-end"><span class="oyiso-swatch__row-oos" aria-hidden="true">${escHtml(i18n.outOfStock || 'Out of stock')}</span><span class="oyiso-swatch__radio" aria-hidden="true">${CHECK_ICON_SVG}</span></span>`;
+            return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}" data-label="${escHtml(term.label)}"${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
+        }
 
         const classes = ['oyiso-swatch', `oyiso-swatch--${resolved.replace('_', '-')}`];
         if (isSelected) classes.push('is-selected');
@@ -1853,14 +2164,11 @@
 
         let inner = '';
         if (resolved === 'auto_image') {
-            inner = `<span class="oyiso-swatch__media"><img src="${escHtml(term.image)}" alt="${escHtml(term.label)}" decoding="async" /></span>`;
+            inner = `<span class="oyiso-swatch__media"><img src="${escHtml(imgSrc || largeImgSrc)}" alt="${escHtml(term.label)}" decoding="async" /></span>`;
         } else if (resolved === 'image_label') {
-            inner = `<span class="oyiso-swatch__thumb"><img src="${escHtml(term.image)}" alt="" decoding="async" /></span><span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
+            inner = `<span class="oyiso-swatch__thumb"><img src="${escHtml(imgSrc || largeImgSrc)}" alt="" decoding="async" /></span><span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
         } else if (resolved === 'color') {
-            const bg = term.color_secondary
-                ? `linear-gradient(135deg, ${term.color} 50%, ${term.color_secondary} 50%)`
-                : term.color;
-            inner = `<span class="oyiso-swatch__color" style="background:${escHtml(bg)};"></span>`;
+            inner = `<span class="oyiso-swatch__color" style="background:${escHtml(colorBg)};"></span>`;
         } else {
             inner = `<span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
         }
@@ -1868,12 +2176,32 @@
         return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}" data-label="${escHtml(term.label)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
     }
 
-    const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-    const MINUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
-    const PLUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
-    const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>';
-    const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
-    const LINK_ARROW_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+    function renderModalGroupsHtml(p, viewMode) {
+        const attrs = Array.isArray(p && p.attributes) ? p.attributes : [];
+        const firstVisualIdx = attrs.findIndex(isVisualModalAttr);
+        const showSwitcher = firstVisualIdx !== -1;
+        const effectiveView = showSwitcher && VALID_MODAL_VIEWS.has(viewMode) ? viewMode : 'small';
+
+        return attrs.map((attr, idx) => {
+            const visualAttr = isVisualModalAttr(attr);
+            const groupView = effectiveView === 'large'
+                ? (visualAttr ? 'large' : 'small')
+                : effectiveView;
+            const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
+            const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key, groupView)).join('');
+            const switcherHtml = showSwitcher && idx === firstVisualIdx ? renderModalViewSwitcher(effectiveView) : '';
+            return `<div class="oyiso-swatch-modal__group" data-oyiso-modal-group="${escHtml(attr.key)}">
+                <div class="oyiso-swatch-modal__group-head">
+                    <div class="oyiso-swatch-modal__group-title">
+                        <span class="oyiso-swatch-modal__group-label">${escHtml(formatAttrLabel(attr.label))}</span>
+                        <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val></span>
+                    </div>
+                    ${switcherHtml}
+                </div>
+                <div class="oyiso-swatches oyiso-swatches--modal oyiso-swatches--view-${groupView}" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
+            </div>`;
+        }).join('');
+    }
 
     let modalScrollbar = null;
     let nativeBodyObserver = null;
@@ -1942,17 +2270,11 @@
 
     function mountModalProduct(dialog, p) {
         destroyModalScrollbar();
-        const groupsHtml = (p.attributes || []).map(attr => {
-            const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
-            const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key)).join('');
-            return `<div class="oyiso-swatch-modal__group" data-oyiso-modal-group="${escHtml(attr.key)}">
-                <div class="oyiso-swatch-modal__group-head">
-                    <span class="oyiso-swatch-modal__group-label">${escHtml(formatAttrLabel(attr.label))}</span>
-                    <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val></span>
-                </div>
-                <div class="oyiso-swatches oyiso-swatches--modal" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
-            </div>`;
-        }).join('');
+        const groupsHtml = renderModalGroupsHtml(p, currentModalView);
+        const root = document.getElementById('oyiso-swatch-modal');
+        if (root) {
+            root.setAttribute('data-oyiso-modal-view', currentModalView);
+        }
 
         const initImg = p.image || p.thumb || '';
         const hasPermalink = Boolean(p.permalink);
@@ -1966,6 +2288,7 @@
             ? `<a href="${escHtml(p.permalink)}" title="${escHtml(viewLabel)}">${escHtml(p.title)}<span class="oyiso-swatch-modal__title-arrow" aria-hidden="true">${LINK_ARROW_ICON_SVG}</span></a>`
             : escHtml(p.title);
         dialog.dataset.oyisoMountedProduct = String(p.product_id);
+        dialog.dataset.oyisoMountedView = currentModalView;
         dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
             <div class="oyiso-swatch-modal__header">
                 ${thumbHtml}
@@ -1982,7 +2305,7 @@
             <div class="oyiso-swatch-modal__body">
                 <div class="oyiso-swatch-modal__body-inner">
                     <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
-                    ${groupsHtml}
+                    <div class="oyiso-swatch-modal__groups" data-oyiso-modal-groups>${groupsHtml}</div>
                 </div>
             </div>
             <div class="oyiso-swatch-modal__footer">
@@ -1994,6 +2317,45 @@
                 <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit></button>
             </div>`;
         mountModalScrollbar(dialog);
+    }
+
+    function setModalView(nextView, dialog) {
+        if (!VALID_MODAL_VIEWS.has(nextView) || !modalState.product) return;
+        currentModalView = nextView;
+        writeStoredModalView(nextView);
+        hideTooltip(true);
+
+        const root = document.getElementById('oyiso-swatch-modal');
+        if (root) {
+            root.setAttribute('data-oyiso-modal-view', nextView);
+        }
+        const dlg = dialog || (root && root.querySelector('.oyiso-swatch-modal__dialog'));
+        if (!dlg) return;
+
+        const groupsHost = dlg.querySelector('[data-oyiso-modal-groups]');
+        if (groupsHost) {
+            clearTimeout(modalSizeTimer);
+            modalSizeTimer = null;
+            resetDialogSizeStyles(dlg);
+            groupsHost.innerHTML = renderModalGroupsHtml(modalState.product, nextView);
+            dlg.dataset.oyisoMountedView = nextView;
+            syncModalInPlace(dlg, { skipAnimate: true });
+            const activeBtn = dlg.querySelector(`button[data-oyiso-modal-view="${nextView}"]`);
+            if (activeBtn && typeof activeBtn.focus === 'function') {
+                suppressFocusTooltip = true;
+                try {
+                    activeBtn.focus({ preventScroll: true });
+                } finally {
+                    suppressFocusTooltip = false;
+                }
+            }
+            if (modalScrollbar) {
+                try { modalScrollbar.update(); } catch { /* ignore */ }
+            }
+        } else {
+            mountModalProduct(dlg, modalState.product);
+            syncModalInPlace(dlg, { skipAnimate: true });
+        }
     }
 
     let modalSizeTimer = null;
@@ -2077,11 +2439,11 @@
         }, 280);
     }
 
-    function syncModalInPlace(dialog) {
+    function syncModalInPlace(dialog, options) {
         const p = modalState.product;
         if (!p) return;
 
-        animateDialogSizeChange(dialog, () => {
+        const runSync = () => {
             const matched = findExactVariation(p.variations || [], p.attributes || [], modalState.selected);
 
             // Pick best preview image: matched variation -> selected primary term -> product default
@@ -2185,7 +2547,13 @@
                     submitEl.innerHTML = `<span>${escHtml(i18n.chooseOptions || 'Please select options')}</span>`;
                 }
             }
-        });
+        };
+
+        if (options && options.skipAnimate) {
+            runSync();
+        } else {
+            animateDialogSizeChange(dialog, runSync);
+        }
     }
 
     let modalOpenRafSeq = 0;
@@ -2249,7 +2617,10 @@
                 </div>
                 <div class="oyiso-swatch-modal__body"><div class="oyiso-swatch-modal__body-inner"><div class="oyiso-swatch-modal__error">${escHtml(modalState.error || i18n.loadError || 'Unable to load product options.')}</div></div></div>`;
         } else {
-            if (dialog.dataset.oyisoMountedProduct !== String(modalState.product.product_id)) {
+            if (
+                dialog.dataset.oyisoMountedProduct !== String(modalState.product.product_id)
+                || dialog.dataset.oyisoMountedView !== currentModalView
+            ) {
                 mountModalProduct(dialog, modalState.product);
             }
             syncModalInPlace(dialog);
@@ -2318,6 +2689,10 @@
     async function openModalForProduct(productId, preselect, opener) {
         const requestToken = ++modalRequestSeq;
         hideTooltip(true);
+        const modalTheme = resolveTargetTheme(opener || document.body || document.documentElement);
+        const root = getModalRoot();
+        applyThemeAttr(root, modalTheme);
+        applyThemeAttr(document.getElementById('oyiso-swatch-toast'), modalTheme);
         hydratePreloadedProducts();
         const cached = productCache.get(productId) || null;
         modalState = {
@@ -2378,6 +2753,17 @@
         if (closestEl(e.target, '[data-oyiso-modal-close]')) {
             e.preventDefault();
             closeModal();
+            return;
+        }
+
+        // Modal view switcher (Small grid / Large grid / List)
+        const viewBtn = closestEl(e.target, 'button[data-oyiso-modal-view]');
+        if (viewBtn && modalState.open && modalState.product) {
+            e.preventDefault();
+            const nextView = viewBtn.getAttribute('data-oyiso-modal-view') || '';
+            if (VALID_MODAL_VIEWS.has(nextView) && nextView !== currentModalView) {
+                setModalView(nextView, viewBtn.closest('.oyiso-swatch-modal__dialog'));
+            }
             return;
         }
 
