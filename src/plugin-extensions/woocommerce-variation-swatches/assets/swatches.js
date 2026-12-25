@@ -325,12 +325,45 @@
 
     // Scroll lock using overflow:hidden + scrollbar-gutter:stable so window.scrollY never resets
     // (prevents theme sticky headers from replaying collapse animations on modal close) and page never shifts horizontally.
+    // While open, guard modal touchmove on non-scrollable surfaces so iOS Safari cannot rubber-band scroll behind the sheet.
     let scrollLocked = false;
     let modalTopCleanupTimer = null;
+    let modalTouchGuardRoot = null;
+
+    function onModalGuardTouchMove(e) {
+        if (!modalState.open || sheetDrag) return;
+        const bodyEl = closestEl(e.target, '.oyiso-swatch-modal__body');
+        if (bodyEl) {
+            const vp = modalScrollbar && typeof modalScrollbar.elements === 'function'
+                ? modalScrollbar.elements().viewport
+                : (bodyEl.querySelector('[data-overlayscrollbars-viewport]') || bodyEl);
+            if (vp && vp.scrollHeight > vp.clientHeight + 1) {
+                return;
+            }
+        }
+        if (e.cancelable) {
+            e.preventDefault();
+        }
+    }
+
+    function bindModalTouchScrollGuard() {
+        const root = document.getElementById('oyiso-swatch-modal');
+        if (!root || modalTouchGuardRoot === root) return;
+        unbindModalTouchScrollGuard();
+        modalTouchGuardRoot = root;
+        root.addEventListener('touchmove', onModalGuardTouchMove, { passive: false });
+    }
+
+    function unbindModalTouchScrollGuard() {
+        if (!modalTouchGuardRoot) return;
+        modalTouchGuardRoot.removeEventListener('touchmove', onModalGuardTouchMove);
+        modalTouchGuardRoot = null;
+    }
 
     function lockPageScroll() {
         clearTimeout(modalTopCleanupTimer);
         modalTopCleanupTimer = null;
+        bindModalTouchScrollGuard();
         if (scrollLocked) return;
         const html = document.documentElement;
         const scrollbarW = html.clientWidth > 0
@@ -350,6 +383,7 @@
     }
 
     function unlockPageScroll() {
+        unbindModalTouchScrollGuard();
         if (!scrollLocked) return;
         const html = document.documentElement;
         scrollLocked = false;
@@ -2226,7 +2260,13 @@
     function resetBodyHeightAnim(dialog) {
         clearTimeout(modalBodyHeightTimer);
         modalBodyHeightTimer = null;
+        const wrapEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body-wrap');
         const bodyEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body');
+        if (wrapEl) {
+            wrapEl.style.height = '';
+            wrapEl.style.transition = '';
+            wrapEl.style.flex = '';
+        }
         if (bodyEl) {
             bodyEl.classList.remove('is-height-animating');
             bodyEl.style.height = '';
@@ -2255,9 +2295,12 @@
         }
     }
 
-    function bindModalScrollFade(viewport, innerEl, osInstance, onResizeExtra) {
+    function bindModalScrollFade(viewport, innerEl, fadeHost, osInstance, onResizeExtra) {
         if (!viewport) return;
-        viewport.classList.add('oyiso-swatch-scroll-fade');
+        const target = fadeHost || viewport;
+        if (fadeHost) {
+            fadeHost.classList.toggle('has-os-scrollbar', Boolean(osInstance));
+        }
 
         const syncFade = () => {
             if (!viewport.isConnected) return;
@@ -2265,10 +2308,10 @@
             const maxScroll = Math.max(0, (viewport.scrollHeight || 0) - (viewport.clientHeight || 0));
             const showTop = scrollTop > 1;
             const showBottom = (viewport.clientHeight || 0) > 0 && (maxScroll - scrollTop) > 1;
-            if (showTop) viewport.setAttribute('data-fade-top', 'true');
-            else viewport.removeAttribute('data-fade-top');
-            if (showBottom) viewport.setAttribute('data-fade-bottom', 'true');
-            else viewport.removeAttribute('data-fade-bottom');
+            if (showTop) target.setAttribute('data-fade-top', 'true');
+            else target.removeAttribute('data-fade-top');
+            if (showBottom) target.setAttribute('data-fade-bottom', 'true');
+            else target.removeAttribute('data-fade-bottom');
         };
 
         const handleResize = () => {
@@ -2304,8 +2347,9 @@
             if (typeof offOs === 'function') {
                 try { offOs(); } catch { /* ignore */ }
             }
-            viewport.removeAttribute('data-fade-top');
-            viewport.removeAttribute('data-fade-bottom');
+            target.removeAttribute('data-fade-top');
+            target.removeAttribute('data-fade-bottom');
+            if (fadeHost) fadeHost.classList.remove('has-os-scrollbar');
         };
     }
 
@@ -2315,6 +2359,7 @@
         if (!bodyEl) {
             return;
         }
+        const wrapEl = dialog.querySelector('.oyiso-swatch-modal__body-wrap') || bodyEl;
         const inner = bodyEl.querySelector('.oyiso-swatch-modal__body-inner');
         const globalOs = window.OverlayScrollbarsGlobal;
         const prefersNativeScroll = typeof window.matchMedia === 'function'
@@ -2324,7 +2369,7 @@
             const updateNativeOverflow = inner
                 ? () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight)
                 : null;
-            bindModalScrollFade(bodyEl, inner, null, updateNativeOverflow);
+            bindModalScrollFade(bodyEl, inner, wrapEl, null, updateNativeOverflow);
             return;
         }
         if (!osPluginsRegistered && globalOs.ClickScrollPlugin) {
@@ -2353,7 +2398,7 @@
         const osViewport = modalScrollbar && typeof modalScrollbar.elements === 'function'
             ? modalScrollbar.elements().viewport
             : bodyEl.querySelector('[data-overlayscrollbars-viewport]');
-        bindModalScrollFade(osViewport || bodyEl, inner, modalScrollbar, null);
+        bindModalScrollFade(osViewport || bodyEl, inner, wrapEl, modalScrollbar, null);
     }
 
     function mountModalProduct(dialog, p) {
@@ -2404,10 +2449,12 @@
                 <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
             </div>
             ${pinnedHeadHtml}
-            <div class="oyiso-swatch-modal__body${bodyModClass}">
-                <div class="oyiso-swatch-modal__body-inner">
-                    <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
-                    <div class="oyiso-swatch-modal__groups" data-oyiso-modal-groups>${groupsHtml}</div>
+            <div class="oyiso-swatch-modal__body-wrap${attrs.length > 1 ? ' has-sticky-heads' : ''}">
+                <div class="oyiso-swatch-modal__body${bodyModClass}">
+                    <div class="oyiso-swatch-modal__body-inner">
+                        <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
+                        <div class="oyiso-swatch-modal__groups" data-oyiso-modal-groups>${groupsHtml}</div>
+                    </div>
                 </div>
             </div>
             <div class="oyiso-swatch-modal__footer">
@@ -2436,7 +2483,9 @@
         const dlg = dialog || (root && root.querySelector('.oyiso-swatch-modal__dialog'));
         if (!dlg) return;
 
+        const wrapEl = dlg.querySelector('.oyiso-swatch-modal__body-wrap');
         const bodyEl = dlg.querySelector('.oyiso-swatch-modal__body');
+        const heightTarget = wrapEl || bodyEl;
         const groupsHost = dlg.querySelector('[data-oyiso-modal-groups]');
         if (!groupsHost) {
             mountModalProduct(dlg, modalState.product);
@@ -2447,8 +2496,8 @@
         const shouldAnimate = root && root.classList.contains('is-open') && dlg.isConnected
             && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-        // Capture current body height BEFORE swapping swatches so modal expands/contracts smoothly
-        const prevBodyH = bodyEl ? bodyEl.getBoundingClientRect().height : 0;
+        // Capture current body wrapper height BEFORE swapping swatches so modal expands/contracts smoothly
+        const prevBodyH = heightTarget ? heightTarget.getBoundingClientRect().height : 0;
         clearTimeout(modalSizeTimer);
         modalSizeTimer = null;
         resetDialogSizeStyles(dlg);
@@ -2499,17 +2548,17 @@
             scrollVp.scrollTop = 0;
         }
 
-        if (bodyEl && shouldAnimate && prevBodyH > 0) {
-            bodyEl.style.transition = 'none';
-            bodyEl.style.height = 'auto';
-            bodyEl.style.flex = '0 1 auto';
-            const nextBodyH = bodyEl.getBoundingClientRect().height;
+        if (heightTarget && shouldAnimate && prevBodyH > 0) {
+            heightTarget.style.transition = 'none';
+            heightTarget.style.height = 'auto';
+            heightTarget.style.flex = '0 1 auto';
+            const nextBodyH = heightTarget.getBoundingClientRect().height;
             if (nextBodyH > 0 && Math.abs(nextBodyH - prevBodyH) >= 1) {
-                bodyEl.classList.add('is-height-animating');
-                bodyEl.style.height = `${prevBodyH.toFixed(2)}px`;
-                void bodyEl.offsetHeight;
-                bodyEl.style.transition = 'height 260ms cubic-bezier(0.22, 1, 0.36, 1)';
-                bodyEl.style.height = `${nextBodyH.toFixed(2)}px`;
+                if (bodyEl) bodyEl.classList.add('is-height-animating');
+                heightTarget.style.height = `${prevBodyH.toFixed(2)}px`;
+                void heightTarget.offsetHeight;
+                heightTarget.style.transition = 'height 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+                heightTarget.style.height = `${nextBodyH.toFixed(2)}px`;
                 modalBodyHeightTimer = setTimeout(() => {
                     modalBodyHeightTimer = null;
                     resetBodyHeightAnim(dlg);

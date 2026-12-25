@@ -1996,25 +1996,26 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     assert.ok(oosRow && oosRow.classList.contains('is-unavailable') && oosRow.disabled, 'unavailable variation stays disabled in list view');
     assert.ok(oosRow.querySelector('.oyiso-swatch__row-oos'), 'list rows render OOS status label');
 
-    // Scroll fade mask toggles data-fade-top / data-fade-bottom based on scroll position
+    // Scroll fade overlays on non-scrolling body-wrap toggle data-fade-top / data-fade-bottom (Safari-safe, no masked scroll layers)
+    const wrapEl = modal.querySelector('.oyiso-swatch-modal__body-wrap');
     const bodyEl = modal.querySelector('.oyiso-swatch-modal__body');
-    assert.equal(bodyEl.classList.contains('oyiso-swatch-scroll-fade'), true, 'scroll container binds fade mask class');
+    assert.ok(wrapEl && wrapEl.contains(bodyEl), 'scroll body must be wrapped inside .oyiso-swatch-modal__body-wrap');
     Object.defineProperty(bodyEl, 'clientHeight', { value: 300, configurable: true });
     Object.defineProperty(bodyEl, 'scrollHeight', { value: 600, configurable: true });
     bodyEl.scrollTop = 0;
     bodyEl.dispatchEvent(new window.Event('scroll'));
-    assert.equal(bodyEl.getAttribute('data-fade-top'), null, 'top fade hidden at scrollTop=0');
-    assert.equal(bodyEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown when overflow exists below');
+    assert.equal(wrapEl.getAttribute('data-fade-top'), null, 'top fade hidden at scrollTop=0');
+    assert.equal(wrapEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown when overflow exists below');
 
     bodyEl.scrollTop = 120;
     bodyEl.dispatchEvent(new window.Event('scroll'));
-    assert.equal(bodyEl.getAttribute('data-fade-top'), 'true', 'top fade shown after scrolling down');
-    assert.equal(bodyEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown mid-scroll');
+    assert.equal(wrapEl.getAttribute('data-fade-top'), 'true', 'top fade shown after scrolling down');
+    assert.equal(wrapEl.getAttribute('data-fade-bottom'), 'true', 'bottom fade shown mid-scroll');
 
     bodyEl.scrollTop = 300;
     bodyEl.dispatchEvent(new window.Event('scroll'));
-    assert.equal(bodyEl.getAttribute('data-fade-top'), 'true', 'top fade stays on at bottom');
-    assert.equal(bodyEl.getAttribute('data-fade-bottom'), null, 'bottom fade clears at scroll bottom');
+    assert.equal(wrapEl.getAttribute('data-fade-top'), 'true', 'top fade stays on at bottom');
+    assert.equal(wrapEl.getAttribute('data-fade-bottom'), null, 'bottom fade clears at scroll bottom');
 
     // Pure text-only product omits visual view switcher cleanly
     document.querySelector('[data-oyiso-swatch-trigger="7702"]').click();
@@ -2026,7 +2027,10 @@ test('modal view switcher toggles between small grid (default), large grid, and 
         'utf8'
     );
     assert.match(css, /\.oyiso-swatch-modal__dialog\s*\{[^}]*max-height:\s*min\(560px,\s*84dvh\);/);
-    assert.match(css, /@property\s+--oyiso-swatch-fade-top/);
+    assert.match(css, /\.oyiso-swatch-modal__body-wrap\[data-fade-top="true"\]::before/);
+    assert.doesNotMatch(css, /@property\s+--oyiso-swatch-fade-top/, 'must use overlay fade pseudo-elements instead of @property + mask-image for Safari compatibility');
+    assert.match(css, /@supports\s*\(color:\s*color-mix\(in srgb,\s*red 50%,\s*white\)\)/, 'color-mix tokens must be guarded with @supports fallbacks for Safari < 16.2');
+    assert.match(css, /@media\s*\(max-width:\s*639px\),\s*\(hover:\s*none\)\s*and\s*\(pointer:\s*coarse\)\s*\{\s*\.oyiso-swatch-modal \.oyiso-swatch-qty__val\s*\{\s*font-size:\s*16px\s*!important;/, 'touch quantity input must use 16px font-size to prevent iOS Safari auto-zoom');
     assert.match(css, /\.oyiso-swatch-view-switch__thumb\s*\{[^}]*translate3d\(calc\(var\(--oyiso-view-idx,\s*0\)\s*\*\s*28px\)/);
 });
 
@@ -2106,4 +2110,56 @@ test('explicit themeMode dark/light overrides surface luminance detection', () =
     `, { settings: { themeMode: 'dark' } });
 
     assert.equal(document.querySelector('.oyiso-card-swatches').getAttribute('data-oyiso-theme'), 'dark');
+});
+
+test('iOS Safari touchmove guard prevents background scroll bleed on non-scrollable modal areas while allowing overflowing body scroll', () => {
+    const preloaded = {
+        '9901': {
+            product_id: 9901,
+            title: 'Safari Test Vape',
+            permalink: 'http://vape.local/p/',
+            price_html: '89,00 zł',
+            attributes: [{
+                key: 'attribute_pa_flavors',
+                label: 'Flavors',
+                style: 'label',
+                terms: [{ slug: 'mint', label: 'Mint' }],
+            }],
+            variations: [{ variation_id: 9911, attributes: { attribute_pa_flavors: 'mint' }, in_stock: true, is_purchasable: true }],
+        },
+    };
+
+    const { window, document } = bootDom(`
+        <a href="#" data-oyiso-swatch-trigger="9901" data-oyiso-swatch-mode="modal">Open</a>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    document.querySelector('[data-oyiso-swatch-trigger="9901"]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+    const bodyEl = modal.querySelector('.oyiso-swatch-modal__body');
+    const footerEl = modal.querySelector('.oyiso-swatch-modal__footer');
+
+    // Non-overflowing body blocks touchmove so iOS Safari does not scroll background page
+    Object.defineProperty(bodyEl, 'clientHeight', { value: 260, configurable: true });
+    Object.defineProperty(bodyEl, 'scrollHeight', { value: 260, configurable: true });
+    const evNonScroll = new window.Event('touchmove', { bubbles: true, cancelable: true });
+    bodyEl.dispatchEvent(evNonScroll);
+    assert.equal(evNonScroll.defaultPrevented, true, 'non-overflowing modal body must prevent touchmove bleed on iOS');
+
+    // Footer touchmove is always blocked while open
+    const evFooter = new window.Event('touchmove', { bubbles: true, cancelable: true });
+    footerEl.dispatchEvent(evFooter);
+    assert.equal(evFooter.defaultPrevented, true, 'modal footer touchmove must be prevented on iOS');
+
+    // Overflowing body allows native touch scrolling
+    Object.defineProperty(bodyEl, 'scrollHeight', { value: 600, configurable: true });
+    const evScrollable = new window.Event('touchmove', { bubbles: true, cancelable: true });
+    bodyEl.dispatchEvent(evScrollable);
+    assert.equal(evScrollable.defaultPrevented, false, 'overflowing modal body must keep native iOS touch scrolling');
+
+    // Closing modal unbinds touchmove guard cleanly
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const evAfterClose = new window.Event('touchmove', { bubbles: true, cancelable: true });
+    footerEl.dispatchEvent(evAfterClose);
+    assert.equal(evAfterClose.defaultPrevented, false, 'closing modal must unbind touchmove guard');
 });
