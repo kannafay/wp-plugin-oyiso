@@ -129,6 +129,7 @@ try {
     $check(apply_filters('auto_theme_update_send_email', true, []) === true, 'Auto-update theme email allowed by default.');
     $check(apply_filters('wp_send_new_user_notification_to_admin', true, null) === true, 'New user admin email allowed by default.');
     $check(has_action('after_password_reset', 'wp_password_change_notification') !== false, 'Password reset admin notification hook intact by default.');
+    $check(apply_filters('woocommerce_disable_password_change_notification', false) === false, 'WC password change admin notification allowed by default.');
 
     $saveHooks = Oyiso_Admin_Settings::save('save', 'wp-optimize/email-control', [
         Oyiso_Email_Control::HOOK_AUTO_UPDATE           => '1',
@@ -141,11 +142,38 @@ try {
     $check(apply_filters('auto_theme_update_send_email', true, []) === false, 'Auto-update theme email intercepted when enabled.');
     $check(apply_filters('wp_send_new_user_notification_to_admin', true, null) === false, 'New user admin email intercepted when enabled.');
     $check(has_action('after_password_reset', 'wp_password_change_notification') === false, 'Password reset admin notification removed when enabled.');
+    $check(apply_filters('woocommerce_disable_password_change_notification', false) === true, 'WC My Account password reset admin notification disabled when enabled.');
+
+    // Direct wp_password_change_notification() call fallback: short-circuits only the matching admin mail, never unrelated mail.
+    $adminEmail = (string) get_option('admin_email');
+    $blogName = 'Vape & Store';
+    $filteredAdminMail = apply_filters('wp_password_change_notification_email', [
+        'to'      => $adminEmail,
+        'subject' => '[%s] Password Changed',
+        'message' => 'Password changed for user: alice',
+        'headers' => '',
+    ], (object) ['user_login' => 'alice'], $blogName);
+    $shortCircuited = apply_filters('pre_wp_mail', null, [
+        'to'      => $filteredAdminMail['to'],
+        'subject' => wp_specialchars_decode(sprintf($filteredAdminMail['subject'], $blogName)),
+        'message' => $filteredAdminMail['message'],
+        'headers' => '',
+    ]);
+    $check($shortCircuited === false, 'Direct wp_password_change_notification() mail is short-circuited via pre_wp_mail.');
+
+    $unrelatedMail = apply_filters('pre_wp_mail', null, [
+        'to'      => 'customer@example.com',
+        'subject' => '[Vape & Store] Password Changed',
+        'message' => 'Hi customer, your password was changed.',
+        'headers' => '',
+    ]);
+    $check($unrelatedMail === null, 'Customer password change confirmation email is never intercepted.');
 
     Oyiso_Admin_Settings::save('save', 'wp-optimize/email-control', [
         Oyiso_Email_Control::HOOK_PASSWORD_CHANGE_ADMIN => '0',
     ]);
     $check(has_action('after_password_reset', 'wp_password_change_notification') !== false, 'Disabling password reset switch restores wp_password_change_notification.');
+    $check(apply_filters('woocommerce_disable_password_change_notification', false) === false, 'Disabling password reset switch restores WC password change admin notification.');
 
     // 4. Granular 1-to-1 native Single Source of Truth read/write across WP, WooCommerce, Fluent Forms & Wordfence
     update_option('comments_notify', '1');

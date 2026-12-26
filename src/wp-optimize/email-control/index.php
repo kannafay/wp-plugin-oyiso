@@ -101,7 +101,9 @@ if (!class_exists('Oyiso_Email_Control', false)) {
 
         private static bool $settingsRegistered = false;
         private static bool $hooksRegistered = false;
-        private static bool $removedPasswordResetHook = false;
+        private static int|false $removedPasswordResetPriority = false;
+        /** @var array{to: mixed, subject: string}|null */
+        private static ?array $pendingPasswordChangeMail = null;
 
         /** @return array<string, mixed> */
         public static function options(?array $options = null): array
@@ -656,25 +658,98 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 return self::isHookFlagEnabled(self::HOOK_NEW_USER_ADMIN) ? false : $send;
             }, 999);
 
+            // WooCommerce My Account password reset bypasses after_password_reset and calls wp_password_change_notification() directly.
+            add_filter('woocommerce_disable_password_change_notification', static function ($disable) {
+                return self::isHookFlagEnabled(self::HOOK_PASSWORD_CHANGE_ADMIN) ? true : $disable;
+            }, 999);
+
+            // Universal fallback when any third-party plugin invokes wp_password_change_notification() directly.
+            add_filter('wp_password_change_notification_email', [self::class, 'markPasswordChangeAdminMail'], 999, 3);
+            add_filter('pre_wp_mail', [self::class, 'interceptMarkedPasswordChangeMail'], 999, 2);
+
             self::syncPasswordResetHook();
             add_action('init', [self::class, 'syncPasswordResetHook'], 20, 0);
             add_action('update_option_oyiso', [self::class, 'handleOptionUpdated'], 20, 2);
             add_action('add_option_oyiso', [self::class, 'handleOptionAdded'], 20, 2);
         }
 
+        /**
+         * @param mixed  $email
+         * @param mixed  $user
+         * @param string $blogname
+         * @return mixed
+         */
+        public static function markPasswordChangeAdminMail(mixed $email, mixed $user = null, string $blogname = ''): mixed
+        {
+            unset($user);
+            if (!self::isHookFlagEnabled(self::HOOK_PASSWORD_CHANGE_ADMIN) || !is_array($email)) {
+                self::$pendingPasswordChangeMail = null;
+                return $email;
+            }
+            $rawSubject = is_string($email['subject'] ?? null) ? $email['subject'] : '';
+            try {
+                $formattedSubject = sprintf($rawSubject, $blogname);
+            } catch (\Throwable) {
+                $formattedSubject = $rawSubject;
+            }
+            if (function_exists('wp_specialchars_decode')) {
+                $formattedSubject = wp_specialchars_decode($formattedSubject);
+            }
+            self::$pendingPasswordChangeMail = [
+                'to'      => $email['to'] ?? '',
+                'subject' => $formattedSubject,
+            ];
+            return $email;
+        }
+
+        private static function normalizeMailRecipient(mixed $to): string
+        {
+            if (is_array($to)) {
+                return strtolower(implode(',', array_map(static fn($v): string => trim((string) $v), $to)));
+            }
+            return strtolower(trim((string) $to));
+        }
+
+        /**
+         * @param mixed $return
+         * @param mixed $atts
+         * @return mixed
+         */
+        public static function interceptMarkedPasswordChangeMail(mixed $return, mixed $atts = []): mixed
+        {
+            if (self::$pendingPasswordChangeMail === null) {
+                return $return;
+            }
+            $pending = self::$pendingPasswordChangeMail;
+            self::$pendingPasswordChangeMail = null;
+
+            if (!self::isHookFlagEnabled(self::HOOK_PASSWORD_CHANGE_ADMIN) || !is_array($atts)) {
+                return $return;
+            }
+            if (
+                self::normalizeMailRecipient($atts['to'] ?? '') === self::normalizeMailRecipient($pending['to'])
+                && (string) ($atts['subject'] ?? '') === $pending['subject']
+            ) {
+                return false;
+            }
+            return $return;
+        }
+
         public static function syncPasswordResetHook(mixed $options = null): void
         {
             $opts = is_array($options) ? $options : null;
             if (self::isHookFlagEnabled(self::HOOK_PASSWORD_CHANGE_ADMIN, $opts)) {
-                if (has_action('after_password_reset', 'wp_password_change_notification') !== false) {
-                    remove_action('after_password_reset', 'wp_password_change_notification');
-                    self::$removedPasswordResetHook = true;
+                $priority = has_action('after_password_reset', 'wp_password_change_notification');
+                if ($priority !== false) {
+                    $prioInt = is_int($priority) ? $priority : 10;
+                    remove_action('after_password_reset', 'wp_password_change_notification', $prioInt);
+                    self::$removedPasswordResetPriority = $prioInt;
                 }
-            } elseif (self::$removedPasswordResetHook) {
+            } elseif (self::$removedPasswordResetPriority !== false) {
                 if (has_action('after_password_reset', 'wp_password_change_notification') === false) {
-                    add_action('after_password_reset', 'wp_password_change_notification');
+                    add_action('after_password_reset', 'wp_password_change_notification', self::$removedPasswordResetPriority);
                 }
-                self::$removedPasswordResetHook = false;
+                self::$removedPasswordResetPriority = false;
             }
         }
 
