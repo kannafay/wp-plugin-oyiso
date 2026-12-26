@@ -72,19 +72,16 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 'email_summary_enabled' => '1',
             ],
             self::NATIVE_WF_SCAN => [
-                'alertOn_scanIssues'    => '1',
-                'alertOn_severityLevel' => '100',
+                'alertOn_scanIssues' => '1',
             ],
             self::NATIVE_WF_UPDATE => [
                 'alertOn_update' => '1',
             ],
             self::NATIVE_WF_ADMIN_LOGIN => [
-                'alertOn_adminLogin'          => '1',
-                'alertOn_firstAdminLoginOnly' => '0',
+                'alertOn_adminLogin' => '1',
             ],
             self::NATIVE_WF_NON_ADMIN_LOGIN => [
-                'alertOn_nonAdminLogin'          => '1',
-                'alertOn_firstNonAdminLoginOnly' => '0',
+                'alertOn_nonAdminLogin' => '1',
             ],
             self::NATIVE_WF_BLOCK => [
                 'alertOn_block'     => '1',
@@ -97,6 +94,18 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 'alertOn_breachLogin'    => '1',
                 'alertOn_lostPasswdForm' => '1',
             ],
+        ];
+
+        /**
+         * Legacy child preference keys that earlier versions zeroed into WF_BACKUP_OPTION.
+         * Restored automatically if still zeroed so existing sites self-heal without corrupting Wordfence sub-settings.
+         *
+         * @var array<string, list<string>>
+         */
+        private const WORDFENCE_LEGACY_CHILD_KEYS = [
+            self::NATIVE_WF_SCAN            => ['alertOn_severityLevel'],
+            self::NATIVE_WF_ADMIN_LOGIN     => ['alertOn_firstAdminLoginOnly'],
+            self::NATIVE_WF_NON_ADMIN_LOGIN => ['alertOn_firstNonAdminLoginOnly'],
         ];
 
         private static bool $settingsRegistered = false;
@@ -257,6 +266,9 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 if (!self::isWooCommerceActive()) {
                     return false;
                 }
+                if (self::readNativeWcCancelledAdminDisabled() === $disable) {
+                    return true;
+                }
                 $settings = get_option('woocommerce_cancelled_order_settings', []);
                 $settings = is_array($settings) ? $settings : [];
                 $settings['enabled'] = $disable ? 'no' : 'yes';
@@ -267,6 +279,9 @@ if (!class_exists('Oyiso_Email_Control', false)) {
             if ($key === self::NATIVE_FF_WEEKLY_SUMMARY) {
                 if (!self::isFluentFormsActive()) {
                     return false;
+                }
+                if (self::readNativeFluentFormSummaryDisabled() === $disable) {
+                    return true;
                 }
                 $defaults = [
                     'status'            => 'yes',
@@ -288,28 +303,68 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 $wfMap = self::WORDFENCE_SWITCH_MAP[$key];
                 $backup = get_option(self::WF_BACKUP_OPTION, []);
                 $backup = is_array($backup) ? $backup : [];
+                $backupChanged = false;
+                $wasDisabled = self::readWordfenceSwitchDisabled($key);
+
+                foreach (self::WORDFENCE_LEGACY_CHILD_KEYS[$key] ?? [] as $legacyKey) {
+                    if (array_key_exists($legacyKey, $backup)) {
+                        if (self::isWordfenceValueOff(wfConfig::get($legacyKey))) {
+                            wfConfig::set($legacyKey, (string) $backup[$legacyKey]);
+                        }
+                        unset($backup[$legacyKey]);
+                        $backupChanged = true;
+                    }
+                }
 
                 if ($disable) {
-                    foreach (array_keys($wfMap) as $wfKey) {
-                        if (!array_key_exists($wfKey, $backup)) {
-                            $val = wfConfig::get($wfKey);
-                            $backup[$wfKey] = is_scalar($val) ? (string) $val : '';
+                    if (!$wasDisabled) {
+                        foreach (array_keys($wfMap) as $wfKey) {
+                            if (!array_key_exists($wfKey, $backup)) {
+                                $val = wfConfig::get($wfKey);
+                                $backup[$wfKey] = is_scalar($val) ? (string) $val : '';
+                                $backupChanged = true;
+                            }
+                            wfConfig::set($wfKey, '0');
                         }
-                        wfConfig::set($wfKey, '0');
+                        if ($key === self::NATIVE_WF_SUMMARY && class_exists('wfActivityReport') && method_exists('wfActivityReport', 'disableCronJob')) {
+                            wfActivityReport::disableCronJob();
+                        }
                     }
-                    update_option(self::WF_BACKUP_OPTION, $backup, false);
-                    return true;
+                } else {
+                    if ($wasDisabled) {
+                        $restored = [];
+                        $allRestoredOff = true;
+                        foreach ($wfMap as $wfKey => $defaultVal) {
+                            $val = array_key_exists($wfKey, $backup) ? (string) $backup[$wfKey] : $defaultVal;
+                            $restored[$wfKey] = $val;
+                            if (!self::isWordfenceValueOff($val)) {
+                                $allRestoredOff = false;
+                            }
+                        }
+                        if ($allRestoredOff) {
+                            $restored = $wfMap;
+                        }
+                        foreach ($restored as $wfKey => $restoreVal) {
+                            wfConfig::set($wfKey, $restoreVal);
+                        }
+                        if ($key === self::NATIVE_WF_SUMMARY && class_exists('wfActivityReport') && method_exists('wfActivityReport', 'scheduleCronJob')) {
+                            wfActivityReport::scheduleCronJob();
+                        }
+                    }
+                    foreach (array_keys($wfMap) as $wfKey) {
+                        if (array_key_exists($wfKey, $backup)) {
+                            unset($backup[$wfKey]);
+                            $backupChanged = true;
+                        }
+                    }
                 }
 
-                foreach ($wfMap as $wfKey => $defaultVal) {
-                    $restoreVal = array_key_exists($wfKey, $backup) ? (string) $backup[$wfKey] : $defaultVal;
-                    wfConfig::set($wfKey, $restoreVal);
-                    unset($backup[$wfKey]);
-                }
-                if ($backup === []) {
-                    delete_option(self::WF_BACKUP_OPTION);
-                } else {
-                    update_option(self::WF_BACKUP_OPTION, $backup, false);
+                if ($backupChanged) {
+                    if ($backup === []) {
+                        delete_option(self::WF_BACKUP_OPTION);
+                    } else {
+                        update_option(self::WF_BACKUP_OPTION, $backup, false);
+                    }
                 }
                 return true;
             }
@@ -556,8 +611,8 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                                 [
                                     'id'         => self::NATIVE_WF_UPDATE,
                                     'type'       => 'switcher',
-                                    'title'      => '更新提醒',
-                                    'label'      => '关闭核心、插件与主题更新邮件提醒。',
+                                    'title'      => 'Wordfence 自动更新提醒',
+                                    'label'      => '关闭 Wordfence 自身自动更新完成时的邮件提醒（插件/主题过旧告警归属「扫描问题告警」）。',
                                     'attributes' => $wfAttrs,
                                     'default'    => self::class . '::readNativeWfUpdateDisabled',
                                 ],
@@ -651,6 +706,7 @@ if (!class_exists('Oyiso_Email_Control', false)) {
                 return self::isHookFlagEnabled(self::HOOK_AUTO_UPDATE) ? false : $send;
             };
             add_filter('auto_core_update_send_email', $autoUpdateFilter, 999);
+            add_filter('send_core_update_notification_email', $autoUpdateFilter, 999);
             add_filter('auto_plugin_update_send_email', $autoUpdateFilter, 999);
             add_filter('auto_theme_update_send_email', $autoUpdateFilter, 999);
 
