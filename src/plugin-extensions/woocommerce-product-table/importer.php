@@ -213,9 +213,14 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
 
                 if ($type === 'variable' && !empty($item['default_attributes']) && is_array($item['default_attributes'])) {
                     $defaults = [];
+                    $charset = get_bloginfo('charset');
+                    $charset = is_string($charset) && $charset !== '' ? $charset : 'UTF-8';
                     foreach ($item['default_attributes'] as $k => $v) {
                         $key = sanitize_title((string) $k);
-                        $val = sanitize_text_field((string) $v);
+                        $rawVal = (string) $v;
+                        $val = ($key !== '' && (taxonomy_exists($key) || taxonomy_exists(rawurldecode($key))))
+                            ? sanitize_title($rawVal)
+                            : trim(wp_strip_all_tags(html_entity_decode($rawVal, ENT_QUOTES, $charset)));
                         if ($key !== '' && $val !== '') {
                             $defaults[$key] = $val;
                         }

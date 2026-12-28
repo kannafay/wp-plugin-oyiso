@@ -566,12 +566,16 @@ final class Oyiso_General_Settings
             'oyiso_agent_providers',
             'oyiso_agent_connections',
             'oyiso_agent_secrets',
+            'oyiso_agent_files_migrated_version',
             'oyiso_agent_private_files_migrated',
             'oyiso_coupon_lottery_db_version',
             'oyiso_order_email_last_cron_run',
+            'oyiso_order_email_last_cleanup',
             'oyiso_order_email_last_cleanup_error',
             'oyiso_order_email_cleanup_lock',
+            'oyiso_order_email_render_actions_removed',
             'oyiso_order_email_legacy_actions_removed',
+            'oyiso_wc_product_table_rewrite_state',
             'oyiso_wordfence_email_backup',
         ];
         foreach ($exactOptions as $optName) {
@@ -632,9 +636,25 @@ final class Oyiso_General_Settings
             }
         }
 
-        if (function_exists('wp_clear_scheduled_hook')) {
-            foreach (['oyiso_new_order_email_cleanup', 'oyiso_agent_step'] as $hook) {
+        $cronHooks = [
+            'oyiso_cleanup_login_limits',
+            'oyiso_cleanup_reg_limits',
+            'oyiso_agent_migrate_files',
+            'oyiso_cleanup_order_email_files',
+            'oyiso_agent_run_step',
+            'oyiso_send_telegram_order_image',
+            'oyiso_send_wecom_order_image',
+        ];
+        foreach ($cronHooks as $hook) {
+            if (function_exists('wp_unschedule_hook')) {
+                wp_unschedule_hook($hook);
+            } elseif (function_exists('wp_clear_scheduled_hook')) {
                 wp_clear_scheduled_hook($hook);
+            }
+        }
+        if (function_exists('as_unschedule_all_actions')) {
+            foreach (['oyiso-agent', 'oyiso', 'oyiso-order-images'] as $group) {
+                as_unschedule_all_actions('', [], $group);
             }
         }
 

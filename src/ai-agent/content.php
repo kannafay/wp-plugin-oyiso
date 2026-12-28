@@ -141,10 +141,11 @@ final class Oyiso_Agent_Content
         try {
             $run = Oyiso_Agent_Store::get($id);
             if (is_wp_error($run)) return $run;
-            if ($run['status'] === 'cancelled' || Oyiso_Agent_Store::cancelled($id)) return new WP_Error('agent_content_state', '请新建对话后再操作。', ['status' => 409]);
             $proposal = (string) $request->get_param('proposal');
             $action = (string) $request->get_param('action');
             if (!in_array($action, ['apply', 'revert', 'editor', 'filled', 'dismiss'], true)) return new WP_Error('agent_action_invalid', '操作无效。', ['status' => 400]);
+            $isCancelledRun = $run['status'] === 'cancelled' || Oyiso_Agent_Store::cancelled($id);
+            if ($isCancelledRun && $action !== 'revert') return new WP_Error('agent_content_state', '请新建对话后再操作。', ['status' => 409]);
             $product = $request->get_param('kind') === 'product';
             $group = $product ? 'changes' : 'content_changes';
             $items = $run['content_changes'] ?? [];
@@ -205,7 +206,7 @@ final class Oyiso_Agent_Content
                 }
                 if ($product) { $original = $run['changes']; if (isset($original[$index])) $original[$index]['status'] = $items[$index]['status']; $run['changes'] = $original; }
                 else $run['content_changes'] = $items;
-                if ($workflow === null || $action !== 'filled') {
+                if (($workflow === null || $action !== 'filled') && !$isCancelledRun) {
                     $hasPendingAction = self::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run) || count(array_filter($run['changes'], static fn(array $item): bool => $item['status'] === 'pending')) > 0;
                     $run['status'] = $hasPendingAction ? 'waiting' : (Oyiso_Agent_Questions::pending($run) ? 'awaiting_input' : 'completed');
                 }

@@ -241,8 +241,20 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             if (is_string($value['card_primary_attribute'] ?? null)) {
-                $attr = sanitize_key($value['card_primary_attribute']);
-                $out['card_primary_attribute'] = $attr === '' || str_starts_with($attr, 'pa_') ? $attr : '';
+                $rawAttr = trim($value['card_primary_attribute']);
+                if ($rawAttr === '') {
+                    $out['card_primary_attribute'] = '';
+                } else {
+                    $validAttrs = array_keys(self::getAttributeSelectOptions());
+                    if (in_array($rawAttr, $validAttrs, true)) {
+                        $out['card_primary_attribute'] = $rawAttr;
+                    } else {
+                        $titled = sanitize_title($rawAttr);
+                        $out['card_primary_attribute'] = in_array($titled, $validAttrs, true)
+                            ? $titled
+                            : (str_starts_with($titled, 'pa_') && taxonomy_exists($titled) ? $titled : '');
+                    }
+                }
             }
 
             foreach (['card_update_image', 'modal_show_sku', 'single_enabled', 'single_show_selected', 'show_tooltip'] as $boolKey) {
@@ -433,7 +445,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             $productId = isset($_POST['product_id']) ? absint($_POST['product_id']) : 0;
             $variationId = isset($_POST['variation_id']) ? absint($_POST['variation_id']) : 0;
-            $quantity = isset($_POST['quantity']) ? max(1, min(999, absint($_POST['quantity']))) : 1;
+            $quantity = isset($_POST['quantity']) ? max(1, absint($_POST['quantity'])) : 1;
             $rawVariation = isset($_POST['variation']) && is_array($_POST['variation']) ? wp_unslash($_POST['variation']) : [];
 
             $variation = [];

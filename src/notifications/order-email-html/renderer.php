@@ -126,6 +126,9 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
 
             $value  = $_POST['apiKey'] ?? '';
             $apiKey = is_string($value) ? trim(wp_unslash($value)) : '';
+            if (class_exists('Oyiso_Secrets') && Oyiso_Secrets::isClearSentinel($apiKey)) {
+                wp_send_json_error(['message' => '请先填写渲染服务 Key。'], 400);
+            }
             if ('' === $apiKey) {
                 $apiKey = self::getApiKey();
             }

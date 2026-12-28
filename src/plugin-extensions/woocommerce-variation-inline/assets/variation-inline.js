@@ -109,6 +109,7 @@
         var $panel = $variation.find('.woocommerce_variable_attributes');
         var $thumb = $variation.find('.oyiso-vi-thumb');
         var $img = $thumb.find('img');
+        var prevCoverId = parseInt($panel.find('.upload_image_id').val(), 10) || parseInt($thumb.data('image-id'), 10) || 0;
 
         $img.attr('src', thumbSize);
         $thumb.addClass('oyiso-vi-thumb-has-image').removeAttr('title');
@@ -117,7 +118,7 @@
         var $uploadBtn = $panel.find('.upload_image_button');
         $uploadBtn.addClass('remove').attr('data-tip', '移除图片');
         $uploadBtn.find('img').attr('src', thumbSize);
-        syncNativeCover($panel, attachment.id, thumbSize);
+        syncNativeCover($panel, attachment.id, thumbSize, prevCoverId);
         saveVariation($variation, 'image_id', attachment.id, $thumb, null, true, onComplete);
     }
 
@@ -224,14 +225,19 @@
 
     // The empty native gallery has no single-image replace control yet.
     // Add the selected cover in place, then let WC render its hero controls.
-    function syncNativeCover($panel, imageId, thumbnailUrl) {
+    function syncNativeCover($panel, imageId, thumbnailUrl, previousCoverId) {
         var $gallery = $panel.find('.wc-variation-gallery-field');
         var $input = $gallery.find('.wc-variation-gallery-image-ids');
         if (!$input.length) return;
 
         var labels = window.wcVariationGalleryL10n || {};
         var $list = $gallery.find('.wc-variation-gallery-field__thumbs');
-        $list.find('.wc-variation-gallery-thumb').first().remove();
+        if (Number(previousCoverId) > 0) {
+            var $firstThumb = $list.find('.wc-variation-gallery-thumb').first();
+            if ($firstThumb.length && Number($firstThumb.attr('data-attachment_id')) === Number(previousCoverId)) {
+                $firstThumb.remove();
+            }
+        }
         $list.find('.wc-variation-gallery-thumb').filter(function () {
             return Number($(this).attr('data-attachment_id')) === Number(imageId);
         }).remove();
@@ -1842,7 +1848,9 @@
             var effectiveReg = regVal || String($inlineReg.val() || '').trim();
 
             if (regVal) {
-                tasks.push({ $row: $row, field: 'regular_price', value: regVal, $el: $inlineReg });
+                var existingSale = String($inlineSale.val() || '').trim();
+                var clearStaleSale = !saleVal && existingSale !== '' && parsePriceValue(existingSale) >= parsePriceValue(regVal);
+                tasks.push({ $row: $row, field: 'regular_price', value: regVal, $el: $inlineReg, clearStaleSale: clearStaleSale });
             }
             if (saleVal && effectiveReg && parsePriceValue(saleVal) < parsePriceValue(effectiveReg)) {
                 tasks.push({ $row: $row, field: 'sale_price', value: saleVal, $el: $inlineSale });
@@ -1859,7 +1867,14 @@
         runBulkWork(tasks, function (task, done) {
             task.$el.val(task.value);
             if (task.field === 'regular_price') {
-                task.$row.find('.oyiso-vi-price[data-field="sale_price"]').prop('disabled', false);
+                var $rowSale = task.$row.find('.oyiso-vi-price[data-field="sale_price"]');
+                $rowSale.prop('disabled', false);
+                if (task.clearStaleSale) {
+                    $rowSale.val('');
+                    task.$row.find('input[name^="variable_sale_price"]').val('');
+                    var vid = getRowId(task.$row);
+                    if (vid) lastSavedValues[vid + '_sale_price'] = '';
+                }
             }
             saveVariation(task.$row, task.field, task.value, task.$el, function () {
                 syncInlinePriceDirtyState(task.$row);
@@ -2430,7 +2445,11 @@
             $.each(results, function (_, item) {
                 var $row = coverVariationRow(item.variation_id);
                 if ($row.length) {
+                    var dirty = $row.hasClass('variation-needs-update');
                     $row.find('input[name^="variable_sku"]').val(item.sku || '');
+                    if (!dirty) {
+                        savedVariationStates[item.variation_id] = variationState($row);
+                    }
                 }
                 var $inline = $('.oyiso-vi-inline[data-variation="' + item.variation_id + '"]');
                 var $s = $inline.find('.oyiso-vi-sku-status');
@@ -2444,10 +2463,6 @@
                 }
             });
         }
-        try {
-            var pg = parseInt($('.variations-pagenav .page-selector').val(), 10) || 1;
-            $('.variations-pagenav .page-selector').val(pg).trigger('change');
-        } catch (e) {}
     }
 
     var skuModalBridge = {

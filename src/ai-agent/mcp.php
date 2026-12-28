@@ -809,8 +809,13 @@ final class Oyiso_Agent_MCP
         $json = is_string($input['input_json'] ?? null) ? $input['input_json'] : '{}';
         $args = json_decode($json, true);
         if (!str_starts_with(ltrim($json), '{') || !is_array($args) || json_last_error() !== JSON_ERROR_NONE) return new WP_Error('agent_mcp_input', '工具参数须为 JSON 对象。');
-        // Match MCP's empty-arguments behavior, including WoodMart's optional-input defaults.
-        $args = $args === [] && array_key_exists('default', $ability->get_input_schema()) ? $ability->normalize_input(null) : $args;
+        // Match MCP's empty-arguments behavior, including zero-schema abilities and optional-input defaults.
+        $inputSchema = $ability->get_input_schema();
+        if ($args === [] && $inputSchema === []) {
+            $args = null;
+        } elseif ($args === [] && array_key_exists('default', $inputSchema)) {
+            $args = $ability->normalize_input(null);
+        }
         if (is_wp_error($args)) return $args;
         $valid = $ability->validate_input($args);
         if (is_wp_error($valid)) return $valid;
@@ -883,7 +888,7 @@ final class Oyiso_Agent_MCP
                     $orderAction => Oyiso_Agent_Order_Update::apply($run, $id),
                     $menuAction => Oyiso_Agent_Menus::apply($run, $id),
                     $postStatusAction => Oyiso_Agent_Post_Status::apply($run, $id),
-                    default => $ability->execute($input === [] && array_key_exists('default', $ability->get_input_schema()) ? null : $input),
+                    default => $ability->execute($input === [] && ($ability->get_input_schema() === [] || array_key_exists('default', $ability->get_input_schema())) ? null : $input),
                 };
                 $result = self::result($rawResult);
             } catch (Throwable $error) {

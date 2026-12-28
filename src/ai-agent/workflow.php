@@ -131,12 +131,17 @@ final class Oyiso_Agent_Proposal_Workflow
         if (self::$writing || wp_doing_cron() || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || !in_array($post->post_type, ['post', 'page', 'product'], true) || in_array($post->post_status, ['auto-draft', 'trash'], true) || wp_is_post_revision($postId) || wp_is_post_autosave($postId)) return;
         $user = get_current_user_id();
         if (!$user || !current_user_can('manage_options') || !current_user_can('edit_post', $postId)) return;
+        $isRestSave = defined('REST_REQUEST') && REST_REQUEST;
         foreach (self::watches($postId) as $watch) {
             $saved = str_starts_with($watch, 'saved:');
             [$id, $proposal, $author] = array_pad(explode(':', $saved ? substr($watch, 6) : $watch, 3), 3, '');
             if ((int) $author !== $user) continue;
             $runId = (int) $id;
-            if (self::isWatching($runId, $postId, $proposal, $post->post_type === 'product' ? 'changes' : 'content_changes')) {
+            $watchedCard = self::watchedCard($runId, $postId, $proposal, $post->post_type === 'product' ? 'changes' : 'content_changes');
+            if ($watchedCard !== null) {
+                if ($isRestSave && self::expectsSeoFields($watchedCard)) {
+                    continue;
+                }
                 if (!$saved && update_post_meta($postId, self::WATCH, 'saved:' . $watch, $watch)) Oyiso_Agent_Runner::enqueue($runId);
             } else {
                 delete_post_meta($postId, self::WATCH, $watch);
@@ -391,16 +396,28 @@ final class Oyiso_Agent_Proposal_Workflow
         return in_array($ticket, self::watches(self::target($card)), true) ? $ticket : null;
     }
 
-    /** @param Group $group */
-    private static function isWatching(int $id, int $target, string $proposal, string $group): bool
+    /** @param Group $group
+     * @return (Change|ContentChange)|null
+     */
+    private static function watchedCard(int $id, int $target, string $proposal, string $group): ?array
     {
-        if (!Oyiso_Agent_Store::owned($id) || Oyiso_Agent_Store::cancelled($id)) return false;
+        if (!Oyiso_Agent_Store::owned($id) || Oyiso_Agent_Store::cancelled($id)) return null;
         $run = Oyiso_Agent_Store::get($id);
-        if (is_wp_error($run)) return false;
+        if (is_wp_error($run)) return null;
         foreach ($run[$group] ?? [] as $card) {
-            if ($card['id'] === $proposal && self::target($card) === $target && ($card['workflow']['phase'] ?? '') === 'awaiting_save' && in_array($card['status'], ['pending', 'filled'], true)) return true;
+            if ($card['id'] === $proposal && self::target($card) === $target && ($card['workflow']['phase'] ?? '') === 'awaiting_save' && in_array($card['status'], ['pending', 'filled'], true)) return $card;
         }
-        return false;
+        return null;
+    }
+
+    /** @param Change|ContentChange $card */
+    private static function expectsSeoFields(array $card): bool
+    {
+        if (!class_exists('Oyiso_Agent_Tools')) return false;
+        $after = is_array($card['after'] ?? null) ? $card['after'] : [];
+        $before = is_array($card['before'] ?? null) ? $card['before'] : [];
+        $expected = array_keys(array_diff_assoc($after, $before));
+        return array_intersect($expected, array_keys(Oyiso_Agent_Tools::SEO)) !== [];
     }
 
     private static function ticket(int $run, string $proposal, int $user): string

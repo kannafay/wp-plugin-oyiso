@@ -1626,7 +1626,14 @@
     history = window.oyisoAgentHistory({
         api, openRun, current: () => runId, unavailable: unavailableRun,
         closePanelHistory: () => setHistory(false),
-        updated: data => { if (data.id === runId) render(data); },
+        updated: data => {
+            if (data.status === 'cancelled') {
+                liveRuns.delete(data.id);
+                abortStreams(data.id);
+            }
+            cacheRun(data);
+            if (data.id === runId) render(data);
+        },
         canDelete: () => !sending && !changing.size,
         deleting: value => { deleting = value; controls(); },
         removed: ids => {

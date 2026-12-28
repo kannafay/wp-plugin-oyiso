@@ -2321,7 +2321,8 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             $rules = self::getCoreFieldRules();
             $address1Required = ($rules['address_1']['mode'] ?? 'default') !== 'optional';
             $groups = ['billing', 'shipping'];
-            $isCheckoutPost = $request->get_method() === 'POST' && str_ends_with($request->get_route(), '/checkout');
+            $isCheckoutPost = $request->get_method() === 'POST'
+                && preg_match('~^/wc/store(?:/v\d+)?/checkout(?:/\d+)?/?$~i', $request->get_route()) === 1;
             if ($isCheckoutPost && function_exists('WC') && WC() && WC()->cart && !WC()->cart->needs_shipping()) {
                 $groups = ['billing'];
             }

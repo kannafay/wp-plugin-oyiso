@@ -721,12 +721,12 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     if ($val_str !== '' && taxonomy_exists((string) $attr_key)) {
                         $term = get_term_by('slug', $val_str, (string) $attr_key);
                         if ($term instanceof WP_Term) {
-                            $val_str = (string) $term->name;
+                            $val_str = html_entity_decode((string) $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                         }
                     }
                     $display_val = $val_str !== '' ? $val_str : '任意';
                     $attrs[] = [
-                        'label' => trim($attr_label),
+                        'label' => trim(html_entity_decode($attr_label, ENT_QUOTES | ENT_HTML5, 'UTF-8')),
                         'value' => $display_val,
                     ];
                     $value_parts[] = $display_val;
@@ -1762,7 +1762,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     : [];
 
                 return array_values(array_filter(array_map(static function ($term): string {
-                    return trim(wp_strip_all_tags((string) $term));
+                    return trim(html_entity_decode(wp_strip_all_tags((string) $term), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                 }, is_array($terms) ? $terms : [])));
             }
 
@@ -1771,7 +1771,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 : [];
 
             return array_values(array_filter(array_map(static function ($option): string {
-                return trim(wp_strip_all_tags((string) $option));
+                return trim(html_entity_decode(wp_strip_all_tags((string) $option), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             }, $options)));
         }
 
@@ -1788,7 +1788,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
 
             $terms = array_map(static function ($term): string {
-                return trim(wp_strip_all_tags((string) $term));
+                return trim(html_entity_decode(wp_strip_all_tags((string) $term), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             }, $terms);
 
             return implode('；', array_filter($terms));

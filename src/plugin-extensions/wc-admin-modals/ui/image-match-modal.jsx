@@ -1268,6 +1268,8 @@ export function ImageMatchModal({ session, onClose }) {
             return undefined;
         }
         cancelScan();
+        setAttribute('');
+        attributeRef.current = '';
         setOverwrite(false);
         overwriteRef.current = false;
         setPickingMedia(false);

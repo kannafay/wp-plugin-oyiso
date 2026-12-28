@@ -2051,6 +2051,7 @@ export function ProductTableApp({ initialData }) {
                                                                                         e.stopPropagation();
                                                                                         if (e.shiftKey) {
                                                                                             e.preventDefault();
+                                                                                            e.preventBaseUIHandler?.();
                                                                                             toggleRowSelect(row.product_id, true);
                                                                                         }
                                                                                     }}

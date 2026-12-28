@@ -156,7 +156,9 @@ final class Oyiso_Admin_Settings
 
         // AI 助手模型配置状态
         $agentEnabled = $on('agent_enabled');
-        $providers = get_option('oyiso_agent_providers', []);
+        $providers = class_exists('Oyiso_Agent_Connections')
+            ? Oyiso_Agent_Connections::all()
+            : get_option('oyiso_agent_connections', []);
         $providerCount = is_array($providers) ? count($providers) : 0;
         if (!$agentEnabled) {
             $setBadge('ai-agent/agent-model', '未启用', 'neutral');
@@ -2467,14 +2469,15 @@ final class Oyiso_Admin_Settings
         }
         $type = $field['type'] ?? '';
         if ($type === 'fieldset' && !empty($field['fields']) && is_array($field['fields'])) {
-            return self::defaults($field['fields']);
+            $nested = self::defaults($field['fields']);
+            return isset($field['sanitize']) && is_callable($field['sanitize']) ? ($field['sanitize'])($nested) : $nested;
         }
         if ($type === 'tabbed' && !empty($field['tabs']) && is_array($field['tabs'])) {
             $nested = [];
             foreach ($field['tabs'] as $tab) {
                 $nested = array_replace($nested, self::defaults($tab['fields'] ?? []));
             }
-            return $nested;
+            return isset($field['sanitize']) && is_callable($field['sanitize']) ? ($field['sanitize'])($nested) : $nested;
         }
         if ($type === 'checkbox' || ($type === 'select' && !empty($field['multiple']))) {
             return [];
@@ -2632,7 +2635,9 @@ final class Oyiso_Admin_Settings
 
     private static function hasConfiguredOptions(array $values): bool
     {
-        $providers = get_option('oyiso_agent_providers', []);
+        $providers = class_exists('Oyiso_Agent_Connections')
+            ? Oyiso_Agent_Connections::all()
+            : get_option('oyiso_agent_connections', []);
         if (is_array($providers) && $providers !== []) {
             return true;
         }
@@ -2682,7 +2687,9 @@ final class Oyiso_Admin_Settings
             : [];
         $legacyViewShowCol = array_key_exists('oyiso_content_view_metrics_show_column', $values)
             && self::isTruthyFlag($values['oyiso_content_view_metrics_show_column']);
-        $providers = get_option('oyiso_agent_providers', []);
+        $providers = class_exists('Oyiso_Agent_Connections')
+            ? Oyiso_Agent_Connections::all()
+            : get_option('oyiso_agent_connections', []);
 
         $postEditorMode = class_exists('Oyiso_Post_Editor')
             ? Oyiso_Post_Editor::resolveModeForType('post', $values)
@@ -2832,6 +2839,9 @@ final class Oyiso_Admin_Settings
             unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
             $options['bot_token'] = '';
             $options['tg_chatids'] = '';
+            if (class_exists('Oyiso_Email_Control')) {
+                Oyiso_Email_Control::resetNativeSwitches();
+            }
         } elseif ($operation === 'reset_fields') {
             $ids = array_values(array_unique(array_filter(
                 $incoming,
@@ -2880,10 +2890,28 @@ final class Oyiso_Admin_Settings
                 $options['bot_token'] = '';
                 $options['tg_chatids'] = '';
             }
-            if (in_array('woo_notify', $ids, true) || in_array('woo_notify_selected_channels', $ids, true)) {
+            $resetNotifyEvents = in_array('woo_notify', $ids, true) || in_array('woo_notify_selected_channels', $ids, true);
+            $resetNotifyScreenshots = in_array('woo_new_order_email_html_archive', $ids, true) || in_array('woo_new_order_email_selected_channels', $ids, true);
+            if (($resetNotifyEvents || $resetNotifyScreenshots) && !array_key_exists('oyiso_notify_channels', $options) && function_exists('oyiso_resolve_unified_notify_config')) {
+                $resolvedUnified = oyiso_resolve_unified_notify_config($options);
+                $options['oyiso_notify_channels'] = $resolvedUnified['channels'];
+                if (!array_key_exists('woo_notify_selected_channels', $options)) {
+                    $options['woo_notify_selected_channels'] = $resolvedUnified['event_selected'];
+                }
+                if (!array_key_exists('woo_new_order_email_selected_channels', $options)) {
+                    $options['woo_new_order_email_selected_channels'] = $resolvedUnified['screenshot_selected'];
+                }
+                if (!array_key_exists('woo_new_order_email_tg_send_mode', $options)) {
+                    $options['woo_new_order_email_tg_send_mode'] = $resolvedUnified['tg_send_mode'];
+                }
+                $options['bot_token'] = '';
+                $options['tg_chatids'] = '';
+                unset($options['woo_notify_channels'], $options['woo_new_order_email_forward_options']);
+            }
+            if ($resetNotifyEvents) {
                 $options['woo_notify_selected_channels'] = [];
             }
-            if (in_array('woo_new_order_email_html_archive', $ids, true) || in_array('woo_new_order_email_selected_channels', $ids, true)) {
+            if ($resetNotifyScreenshots) {
                 $options['woo_new_order_email_selected_channels'] = [];
                 $options['woo_new_order_email_tg_send_mode'] = 'photo';
             }

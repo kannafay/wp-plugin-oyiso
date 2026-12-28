@@ -25,6 +25,7 @@ $check = static function (bool $condition, string $message) use (&$checks): void
 $orig = get_option('oyiso', null);
 $origVault = get_option(Oyiso_Secrets::VAULT_OPTION, null);
 $origOnboarding = get_option(Oyiso_Admin_Settings::ONBOARDING_OPTION, null);
+$origConnections = get_option('oyiso_agent_connections', null);
 $failed = null;
 
 try {
@@ -215,6 +216,7 @@ try {
 
     // 8. Upgrading from 1.x triggers 2.x Welcome Onboarding while flagging hasExistingConfig to echo existing settings
     delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
+    delete_option('oyiso_agent_connections');
     update_option('oyiso', []);
     $freshState = Oyiso_Admin_Settings::onboardingState(Oyiso_Admin_Settings::options());
     $check(
@@ -622,6 +624,11 @@ try {
 } catch (Throwable $e) {
     $failed = $e;
 } finally {
+    if ($origConnections === null || $origConnections === false) {
+        delete_option('oyiso_agent_connections');
+    } else {
+        update_option('oyiso_agent_connections', $origConnections, false);
+    }
     if ($origOnboarding === null || $origOnboarding === false) {
         delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
     } else {

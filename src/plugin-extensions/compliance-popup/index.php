@@ -632,7 +632,7 @@ final class Oyiso_Compliance_Popup
                                 <?php echo esc_html(self::interpolateAge((string) $settings['age_title'], $age)); ?>
                             </div>
                         </div>
-                        <div id="oyiso-compliance-age-message" class="oyiso-compliance-dialog__message" data-format="<?php echo esc_attr($ageMessageFormat); ?>">
+                        <div id="oyiso-compliance-age-message" class="oyiso-compliance-dialog__message" data-format="html">
                             <?php echo $ageMessageHtml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized via sanitizeMessage()/esc_html(). ?>
                         </div>
                         <div class="oyiso-compliance-dialog__actions">
@@ -656,9 +656,7 @@ final class Oyiso_Compliance_Popup
                                 <?php echo esc_html(oyiso_t('Access Restricted')); ?>
                             </div>
                         </div>
-                        <div class="oyiso-compliance-dialog__message" data-format="text">
-                            <?php echo esc_html(oyiso_t('Sorry, you do not meet the minimum age requirement to access this website.')); ?>
-                        </div>
+                        <div class="oyiso-compliance-dialog__message" data-format="text"><?php echo esc_html(oyiso_t('Sorry, you do not meet the minimum age requirement to access this website.')); ?></div>
                         <div class="oyiso-compliance-dialog__actions">
                             <button type="button" class="oyiso-compliance-dialog__secondary" data-oyiso-age-retry>
                                 <?php echo esc_html(oyiso_t('Go Back')); ?>
@@ -710,7 +708,7 @@ final class Oyiso_Compliance_Popup
                                     <?php echo esc_html((string) $settings['cookie_title']); ?>
                                 </div>
                             </div>
-                            <div id="oyiso-compliance-cookie-message" class="oyiso-compliance-dialog__message" data-format="<?php echo esc_attr($cookieMessageFormat); ?>">
+                            <div id="oyiso-compliance-cookie-message" class="oyiso-compliance-dialog__message" data-format="html">
                                 <?php echo $cookieMessageHtml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized via sanitizeMessage()/esc_html(). ?>
                                 <?php if ($privacyUrl !== '') : ?>
                                     <div class="oyiso-compliance-cookie__policy">

@@ -118,7 +118,8 @@ function RenderServiceCheckWidget() {
     function handleKeyCheck() {
         const cfgLabels = getConfig().labels || {};
         const input = document.querySelector('[name="oyiso[woo_new_order_email_render_api_key]"]');
-        const apiKey = String(input?.value || '').trim();
+        const rawKey = String(input?.value || '').trim();
+        const apiKey = rawKey === '__oyiso_secret_clear__' ? '' : rawKey;
         const hasSaved = input?.dataset?.hasSecret === '1';
         if (!apiKey && !hasSaved) {
             notify(cfgLabels.keyMissing || '请先填写渲染服务 Key。', 'error');
@@ -167,7 +168,8 @@ function WeComTestWidget({ scope }) {
             || item?.querySelector('textarea[name$="[wecom_webhook_key]"], input[name$="[wecom_webhook_key]"]');
         const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_wecom_webhook_key]')}"]`))
             || item?.querySelector('input[name$="[__secret_ref_wecom_webhook_key]"]');
-        const key = String(input?.value || '').trim();
+        const rawKey = String(input?.value || '').trim();
+        const key = rawKey === '__oyiso_secret_clear__' ? '' : rawKey;
         const secretRef = String(refInput?.value || '').trim();
         const hasSaved = input?.dataset?.hasSecret === '1' && secretRef !== '';
         if (!key && !hasSaved) {
@@ -362,7 +364,8 @@ function TelegramNotifyChannelTestWidget({ scope }) {
             || (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_ids]')}"]`))
             || item?.querySelector('input[name$="[chat_id]"], textarea[name$="[chat_ids]"]');
 
-        let token = String(tokenInput?.value || '').trim();
+        const rawToken = String(tokenInput?.value || '').trim();
+        let token = rawToken === '__oyiso_secret_clear__' ? '' : rawToken;
         let secretRef = String(refInput?.value || '').trim();
         let hasSaved = tokenInput?.dataset?.hasSecret === '1' && secretRef !== '';
 
@@ -372,7 +375,8 @@ function TelegramNotifyChannelTestWidget({ scope }) {
             for (const sib of siblingItems) {
                 const sibTokenEl = sib.querySelector('input[name$="[bot_token]"]');
                 const sibRefEl = sib.querySelector('input[name$="[__secret_ref_bot_token]"]');
-                const sibToken = String(sibTokenEl?.value || '').trim();
+                const rawSibToken = String(sibTokenEl?.value || '').trim();
+                const sibToken = rawSibToken === '__oyiso_secret_clear__' ? '' : rawSibToken;
                 const sibRef = String(sibRefEl?.value || '').trim();
                 const sibSaved = sibTokenEl?.dataset?.hasSecret === '1' && sibRef !== '';
                 if (sibToken) {
@@ -1062,7 +1066,21 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
             if (modeChecked) setAccessMode(String(modeChecked.value || 'public'));
             if (keyInput) setAccessKey(String(keyInput.value || '').trim());
         };
-        const onSaved = () => {
+        const onSaved = event => {
+            const detail = event?.detail || {};
+            const ptOpts = detail.options?.oyiso_wc_product_table_options;
+            if (ptOpts && typeof ptOpts === 'object') {
+                if (typeof ptOpts.slug === 'string') {
+                    setSavedSlug(normalizeRouteSlug(ptOpts.slug));
+                }
+                if (typeof ptOpts.access_mode === 'string') {
+                    setAccessMode(ptOpts.access_mode || 'public');
+                }
+                if (typeof ptOpts.access_key === 'string') {
+                    setAccessKey(ptOpts.access_key.trim());
+                }
+                return;
+            }
             const currentVal = inputRef.current ? inputRef.current.value : slug;
             setSavedSlug(normalizeRouteSlug(currentVal));
             syncAccessState();

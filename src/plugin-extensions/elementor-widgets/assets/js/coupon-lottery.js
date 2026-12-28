@@ -1015,7 +1015,7 @@
                 recordId: recordId
             }).then(function (response) {
                 if (!response || !response.success) {
-                    throw new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
+                    throw createServerError(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
                 }
 
                 handleClaimSuccess(claimWidget, response.data || {});
@@ -1135,7 +1135,7 @@
                 recordId: recordClaimId
             }).then(function (response) {
                 if (!response || !response.success) {
-                    throw new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
+                    throw createServerError(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
                 }
 
                 setModalError(getRecordsModal(recordWidget), '');

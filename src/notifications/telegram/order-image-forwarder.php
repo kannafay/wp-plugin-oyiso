@@ -747,7 +747,21 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
         /** @param list<string> $secrets */
         private static function redactMessage(string $message, array $secrets): string {
             $clean = array_values(array_filter($secrets, static fn(string $secret): bool => '' !== $secret));
-            return [] !== $clean ? str_replace($clean, '[已隐藏]', $message) : $message;
+            if (class_exists('Oyiso_Secrets')) {
+                return Oyiso_Secrets::redactString($message, $clean);
+            }
+            if ([] === $clean) {
+                return $message;
+            }
+            $needles = [];
+            foreach ($clean as $secret) {
+                $needles[] = $secret;
+                $encoded = rawurlencode($secret);
+                if ($encoded !== $secret) {
+                    $needles[] = $encoded;
+                }
+            }
+            return str_replace($needles, '[已隐藏]', $message);
         }
 
         private static function logInfo(string $message): void {

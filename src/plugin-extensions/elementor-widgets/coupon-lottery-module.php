@@ -49,9 +49,14 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                         if (!$coupon->is_valid_for_product($item['data'], $item)) {
                             continue;
                         }
-                        $line_total = isset($item['line_subtotal'])
-                            ? (float) $item['line_subtotal']
-                            : (float) $item['data']->get_price() * (int) ($item['quantity'] ?? 1);
+                        if (isset($item['line_subtotal'])) {
+                            $line_total = (float) $item['line_subtotal'];
+                            if (function_exists('wc_prices_include_tax') && wc_prices_include_tax() && isset($item['line_subtotal_tax'])) {
+                                $line_total += (float) $item['line_subtotal_tax'];
+                            }
+                        } else {
+                            $line_total = (float) $item['data']->get_price() * (int) ($item['quantity'] ?? 1);
+                        }
                         if ($line_total > 0) {
                             $total_uncapped += $line_total * $rate;
                         }
@@ -719,7 +724,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             return $cache[$post_id];
         }
 
-        private static function findLotteryWidgetSettings(array $elements, string $widget_id): array {
+        private static function findLotteryWidgetSettings(array $elements, string $widget_id): ?array {
             foreach ($elements as $element) {
                 if (!is_array($element)) {
                     continue;
@@ -738,13 +743,13 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 if (!empty($element['elements']) && is_array($element['elements'])) {
                     $settings = self::findLotteryWidgetSettings($element['elements'], $widget_id);
 
-                    if (!empty($settings)) {
+                    if ($settings !== null) {
                         return $settings;
                     }
                 }
             }
 
-            return [];
+            return null;
         }
 
         private static function extractWidgetIdFromWidgetKey(string $widget_key, int $post_id): string {
@@ -1428,7 +1433,9 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             $decimals = function_exists('wc_get_price_decimals') ? max(0, (int) wc_get_price_decimals()) : 2;
             $amount_text = number_format($coupon_amount, $decimals, '.', '');
-            $symbol = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '';
+            $symbol = function_exists('get_woocommerce_currency_symbol')
+                ? html_entity_decode((string) get_woocommerce_currency_symbol(), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                : '';
 
             return $symbol . $amount_text;
         }

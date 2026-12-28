@@ -912,7 +912,12 @@
             const v = variations[i];
             const attrs = v.attributes || v.attrs || {};
             const ok = (v.in_stock !== false) && (v.is_purchasable !== false) && (v.purchasable !== false);
-            if (ok && variationMatches(attrs, probe)) {
+            if (!variationMatches(attrs, probe)) continue;
+            const attrKeys = Object.keys(attrs);
+            if (attrKeys.length > 0 && attrKeys.every(k => Boolean(probe[k]))) {
+                return ok;
+            }
+            if (ok) {
                 return true;
             }
         }
@@ -3174,10 +3179,19 @@
                 const root = document.getElementById('oyiso-swatch-modal');
                 const dialog = root && root.querySelector('.oyiso-swatch-modal__dialog');
                 if (dialog) syncModalInPlace(dialog);
+            } else if (input.value !== '') {
+                input.value = '';
             }
             return;
         }
-        const parsed = Math.max(minQty, Math.min(maxQty, parseInt(digits, 10) || minQty));
+        const raw = parseInt(digits, 10) || 0;
+        if (!clampEmpty && raw < minQty) {
+            if (input.value !== digits) {
+                input.value = digits;
+            }
+            return;
+        }
+        const parsed = Math.max(minQty, Math.min(maxQty, raw || minQty));
         modalState.qty = parsed;
         if (clampEmpty || input.value !== String(parsed)) {
             input.value = String(parsed);
@@ -3482,7 +3496,20 @@
         const form = e.target;
         if (!form || !form.matches || !form.matches('form.variations_form')) return;
         if (!form.querySelector('.oyiso-swatch-field')) return;
-        if (e.submitter && e.submitter.classList && e.submitter.classList.contains('wd-buy-now-btn')) return;
+        if (e.submitter && e.submitter.classList) {
+            if (e.submitter.classList.contains('wd-buy-now-btn') || !e.submitter.classList.contains('single_add_to_cart_button')) {
+                return;
+            }
+        }
+
+        const hasCustomFormField = Array.from(form.querySelectorAll('input[name], select[name], textarea[name]')).some(el => {
+            if (el.disabled) return false;
+            const n = String(el.name || '');
+            if (!n || n === 'add-to-cart' || n === 'product_id' || n === 'variation_id' || n === 'quantity') return false;
+            if (n.startsWith('attribute_') || n.startsWith('oyiso_') || n.startsWith('_wp')) return false;
+            return true;
+        });
+        if (hasCustomFormField) return;
 
         const submitBtn = form.querySelector('.single_add_to_cart_button');
         if (submitBtn && (submitBtn.disabled || submitBtn.classList.contains('disabled') || submitBtn.classList.contains('wc-variation-selection-needed') || submitBtn.classList.contains('wc-variation-is-unavailable'))) {

@@ -243,6 +243,11 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
 
     $rawToken = $_POST['token'] ?? '';
     $token = is_string($rawToken) ? trim(wp_unslash($rawToken)) : '';
+    if (class_exists('Oyiso_Secrets') && Oyiso_Secrets::isClearSentinel($token)) {
+        wp_send_json_error([
+            'message' => '请先填写 Bot Token。',
+        ], 400);
+    }
     $secretRef = isset($_POST['secret_ref']) && is_string($_POST['secret_ref']) ? trim(wp_unslash($_POST['secret_ref'])) : '';
 
     if ($token === '' && $secretRef !== '' && class_exists('Oyiso_Secrets')) {

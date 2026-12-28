@@ -1748,6 +1748,22 @@ final class Oyiso_Registration_Captcha
             $usedPattern,
             $now
         ));
+
+        $hasRemaining = false;
+        foreach ([self::RATE_PREFIX, self::REFRESH_RATE_PREFIX, self::USED_PREFIX] as $prefix) {
+            $found = $wpdb->get_var($wpdb->prepare(
+                'SELECT 1 FROM %i WHERE option_name LIKE %s LIMIT 1',
+                $wpdb->options,
+                $wpdb->esc_like($prefix) . '%'
+            ));
+            if ($found !== null) {
+                $hasRemaining = true;
+                break;
+            }
+        }
+        if ($hasRemaining && function_exists('wp_next_scheduled') && function_exists('wp_schedule_single_event') && !wp_next_scheduled(self::CLEANUP_HOOK)) {
+            wp_schedule_single_event($now + HOUR_IN_SECONDS, self::CLEANUP_HOOK);
+        }
     }
 
     private static function readRateRecord(string $key): ?string

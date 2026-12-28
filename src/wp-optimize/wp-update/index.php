@@ -77,9 +77,23 @@ if (!function_exists('oyiso_clear_core_update_data')) {
 
 if (!function_exists('oyiso_clear_plugin_update_data')) {
     function oyiso_clear_plugin_update_data() {
+        static $checkedCache = null;
+        if ($checkedCache === null) {
+            $checkedCache = [];
+            if (!function_exists('get_plugins') && defined('ABSPATH') && is_readable(ABSPATH . 'wp-admin/includes/plugin.php')) {
+                require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            }
+            if (function_exists('get_plugins')) {
+                foreach (get_plugins() as $file => $data) {
+                    if (is_string($file) && is_array($data)) {
+                        $checkedCache[$file] = (string) ($data['Version'] ?? '');
+                    }
+                }
+            }
+        }
         $transient = (object) [
             'last_checked'    => time(),
-            'checked'         => [],
+            'checked'         => $checkedCache,
             'response'        => [],
             'translations'    => [],
             'no_update'       => [],
@@ -96,9 +110,17 @@ if (!function_exists('oyiso_clear_theme_update_data')) {
     function oyiso_clear_theme_update_data() {
         static $cache = null;
         if ($cache === null) {
+            $checked = [];
+            if (function_exists('wp_get_themes')) {
+                foreach (wp_get_themes() as $stylesheet => $theme) {
+                    if (is_string($stylesheet) && is_object($theme) && method_exists($theme, 'get')) {
+                        $checked[$stylesheet] = (string) $theme->get('Version');
+                    }
+                }
+            }
             $cache = (object) [
                 'last_checked'    => time(),
-                'checked'         => [],
+                'checked'         => $checked,
                 'response'        => [],
                 'translations'    => [],
                 'no_update'       => [],

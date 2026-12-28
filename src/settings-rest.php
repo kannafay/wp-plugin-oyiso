@@ -613,6 +613,12 @@ final class Oyiso_Settings_REST
         if ($input === []) {
             return new WP_Error('oyiso_settings_empty_patch', '请至少提供一项设置。', ['status' => 400]);
         }
+        $schema = self::schema();
+        foreach ($input as $key => $val) {
+            if (isset($schema[$key]) && in_array($schema[$key]['type'] ?? '', ['object', 'checkout_core_fields'], true) && $val === []) {
+                $input[$key] = new stdClass();
+            }
+        }
         $encoded = wp_json_encode($input);
         $decoded = is_string($encoded) ? json_decode($encoded) : null;
         if (!$decoded instanceof stdClass) {
@@ -1108,9 +1114,20 @@ final class Oyiso_Settings_REST
         $next = $stored;
         foreach ($patch as $key => $value) {
             $spec = $schema[$key] ?? null;
-            if (is_array($spec) && ($spec['type'] ?? '') === 'object' && is_array($value)) {
+            $type = is_array($spec) ? ($spec['type'] ?? '') : '';
+            if ($type === 'object' && is_array($value)) {
                 $existing = is_array($stored[$key] ?? null) ? $stored[$key] : [];
                 $next[$key] = self::mergePatch($existing, $value, $spec['properties'] ?? []);
+            } elseif ($type === 'checkout_core_fields' && is_array($value)) {
+                if ($value === []) {
+                    $next[$key] = [];
+                } else {
+                    $existing = is_array($stored[$key] ?? null) ? $stored[$key] : [];
+                    $merged = array_replace($existing, $value);
+                    $next[$key] = class_exists('Oyiso_WC_Checkout_Form')
+                        ? Oyiso_WC_Checkout_Form::sanitizeCoreFields($merged)
+                        : $merged;
+                }
             } else {
                 $next[$key] = $value;
             }
@@ -1130,6 +1147,16 @@ final class Oyiso_Settings_REST
         global $wpdb;
 
         $schema = self::schema();
+
+        foreach ([['opt-editor-post', 'opt-gutenberg-post'], ['opt-editor-page', 'opt-gutenberg-page']] as [$modeKey, $legacyKey]) {
+            $hasMode = array_key_exists($modeKey, $patch);
+            $hasLegacy = array_key_exists($legacyKey, $patch);
+            if ($hasLegacy && !$hasMode) {
+                $patch[$modeKey] = !empty($patch[$legacyKey]) ? 'classic' : 'block';
+            } elseif ($hasMode && !$hasLegacy) {
+                $patch[$legacyKey] = $patch[$modeKey] !== 'block';
+            }
+        }
 
         // Use the stored value for the merge so legacy keys survive read-time migrations.
         $raw = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION));

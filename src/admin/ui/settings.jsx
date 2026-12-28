@@ -1223,8 +1223,12 @@ function applyOptionsToFields(previous, options, accentDefaults = null, brandAcc
             const modeField = field.widget_data.modeField || 'accent_mode';
             const modeName = field.name.replace(/\[[^\]]+\]$/, `[${modeField}]`);
             const rawMode = readByName(options, modeName);
-            const nextMode = rawMode === 'custom' || rawMode === 'follow' ? rawMode : field.widget_data.mode;
             const nextBrand = resolvedBrand || syncedDefault || field.widget_data.brandColor;
+            const normNext = typeof nextValue === 'string' ? nextValue.trim().toLowerCase() : '';
+            const normTarget = typeof (syncedDefault || nextBrand) === 'string' ? (syncedDefault || nextBrand).trim().toLowerCase() : '';
+            const nextMode = rawMode === 'custom' || rawMode === 'follow'
+                ? rawMode
+                : (normNext === '' || (normTarget !== '' && normNext === normTarget) ? 'follow' : 'custom');
             nextField = {
                 ...field,
                 ...(syncedDefault ? { default: syncedDefault } : {}),
@@ -2551,7 +2555,9 @@ function Settings({ schema, config, form }) {
                 ? `已恢复「${extra.title}」默认配置`
                 : result.data.notice;
             showSaveResult(rejected.length ? '请检查标记的设置。' : successNotice, !!rejected.length);
-            document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: { ...result.data, operation } }));
+            if (rejected.length === 0) {
+                document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: { ...result.data, operation, resetIds } }));
+            }
             if (operation !== 'save' && operation !== 'reset_fields') {
                 document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
             }

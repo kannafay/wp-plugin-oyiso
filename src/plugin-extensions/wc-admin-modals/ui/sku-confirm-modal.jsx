@@ -327,7 +327,7 @@ export function SkuConfirmModal({ session, onClose }) {
         previewRows.forEach((item, index) => {
             const vid = item.variation_id;
             const existing = String(item.current_sku || '').trim();
-            const isSkipped = (!overwriteExisting && (existing !== '' || item.skipped === true));
+            const isSkipped = (!overwriteExisting && existing !== '');
             if (isSkipped) {
                 skippedCount += 1;
                 return;
@@ -539,7 +539,7 @@ export function SkuConfirmModal({ session, onClose }) {
             ? curSession.variationIds
             : null;
         const vid = Number(curSession.variationId || 0);
-        const isManualOverride = opMode !== 'clear' && vid > 0 && (manualSku !== null || isManualMode);
+        const singleSkuText = opMode !== 'clear' && vid > 0 ? String(effectiveSingleSku || '').trim() : '';
 
         let batchCustomSkus = null;
         if (opMode !== 'clear' && !vid) {
@@ -551,14 +551,16 @@ export function SkuConfirmModal({ session, onClose }) {
                     }
                 });
                 batchCustomSkus = map;
-            } else if (computedBatchPlan.manualCount > 0) {
+            } else if (computedBatchPlan.rows.length > 0) {
                 const map = {};
                 computedBatchPlan.rows.forEach(row => {
                     if (row.sku) {
                         map[row.variation_id] = row.sku;
                     }
                 });
-                batchCustomSkus = map;
+                if (Object.keys(map).length > 0) {
+                    batchCustomSkus = map;
+                }
             }
         }
 
@@ -576,7 +578,7 @@ export function SkuConfirmModal({ session, onClose }) {
                 suffix_mode: suffixMode === 'manual' ? 'full' : suffixMode,
                 use_abbr: suffixMode === 'abbr' ? '1' : '',
                 variation_id: vid,
-                ...(isManualOverride ? { custom_sku: String(effectiveSingleSku || '').trim() } : {}),
+                ...(singleSkuText !== '' ? { custom_sku: singleSkuText } : {}),
                 ...(batchCustomSkus ? { custom_skus: JSON.stringify(batchCustomSkus) } : {}),
                 ...(targetIds ? { variation_ids: JSON.stringify(targetIds) } : {}),
             },

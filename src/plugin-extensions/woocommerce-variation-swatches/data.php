@@ -331,22 +331,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 }
 
                 $specific = $valueMap[$opt] ?? null;
-                $effective = $specific;
-                if ($wildcard !== null) {
-                    if ($effective === null) {
-                        $effective = $wildcard;
-                    } elseif (!$effective['in_stock'] && $wildcard['in_stock']) {
-                        $effective = [
-                            'thumb' => $effective['thumb'] !== '' ? $effective['thumb'] : $wildcard['thumb'],
-                            'catalog' => $effective['catalog'] !== '' ? $effective['catalog'] : $wildcard['catalog'],
-                            'srcset' => $effective['srcset'] !== '' ? $effective['srcset'] : $wildcard['srcset'],
-                            'sizes' => $effective['sizes'] !== '' ? $effective['sizes'] : $wildcard['sizes'],
-                            'in_stock' => true,
-                            'price_html' => $wildcard['price_html'] !== '' ? $wildcard['price_html'] : $effective['price_html'],
-                            'variation_id' => $wildcard['variation_id'],
-                        ];
-                    }
-                }
+                $effective = $specific !== null ? $specific : $wildcard;
 
                 $thumb = $effective['thumb'] ?? '';
                 $catalog = $effective['catalog'] ?? $thumb;

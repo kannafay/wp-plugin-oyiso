@@ -396,8 +396,8 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
             } elseif ($parent_sku && !$child_sku) {
                 $attr_slugs = [];
                 foreach ($variation->get_attributes() as $attr_value) {
-                    if ($attr_value) {
-                        $attr_slugs[] = sanitize_title($attr_value);
+                    if ((string) $attr_value !== '') {
+                        $attr_slugs[] = sanitize_title((string) $attr_value);
                     }
                 }
                 $pending_sku = $parent_sku . ($attr_slugs ? '-' . implode('-', $attr_slugs) : '');
@@ -504,6 +504,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
 
             $created = [];
             $errors = [];
+            $used_skus = [];
 
             $skipped = 0;
 
@@ -530,7 +531,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                         continue;
                     }
 
-                    $result = self::createSimpleFromVariation($product, $variation, $config);
+                    $result = self::createSimpleFromVariation($product, $variation, $config, $used_skus);
                     if (is_wp_error($result)) {
                         $errors[] = '变体 #' . $variation_id . ': ' . $result->get_error_message();
                     } else {
@@ -578,7 +579,8 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
         private static function createSimpleFromVariation(
             WC_Product_Variable $parent,
             WC_Product_Variation $variation,
-            array $config
+            array $config,
+            array &$used_skus = []
         ): int|WP_Error {
             $copy_fields = $config['copy_fields'];
             $new_product = new WC_Product_Simple();
@@ -698,9 +700,9 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                     $new_attr->set_visible($parent_attr->get_visible());
                     $new_attr->set_variation(false);
 
-                    if ($parent_attr->get_variation() && isset($variation_attrs[$attr_name]) && $variation_attrs[$attr_name]) {
+                    if ($parent_attr->get_variation() && isset($variation_attrs[$attr_name]) && (string) $variation_attrs[$attr_name] !== '') {
                         // 用于变体的属性 → 只保留当前变体的值
-                        $attr_value = $variation_attrs[$attr_name];
+                        $attr_value = (string) $variation_attrs[$attr_name];
                         if ($parent_attr->get_id() > 0) {
                             // 分类法属性：slug → term ID
                             $term = get_term_by('slug', $attr_value, $parent_attr->get_name());
@@ -774,12 +776,15 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 return new WP_Error('save_failed', '保存产品失败');
             }
 
-            // 写入 SKU，冲突则追加随机后缀
-            if ($pending_sku) {
+            // 写入 SKU，冲突（含同批次内冲突）则追加随机后缀
+            if ($pending_sku !== '') {
                 $sku_to_set = $pending_sku;
-                if (wc_get_product_id_by_sku($sku_to_set)) {
-                    $sku_to_set .= '-' . strtoupper(wp_generate_password(4, false));
+                $attempts = 0;
+                while ((isset($used_skus[strtoupper($sku_to_set)]) || wc_get_product_id_by_sku($sku_to_set)) && $attempts < 20) {
+                    $sku_to_set = $pending_sku . '-' . strtoupper(wp_generate_password(4, false));
+                    $attempts++;
                 }
+                $used_skus[strtoupper($sku_to_set)] = true;
                 update_post_meta($new_id, '_sku', $sku_to_set);
             }
 
@@ -851,7 +856,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
             $attr_labels = [];
 
             foreach ($attrs as $attr_name => $attr_value) {
-                if (!$attr_value) {
+                if ((string) $attr_value === '') {
                     continue;
                 }
                 if (taxonomy_exists($attr_name)) {

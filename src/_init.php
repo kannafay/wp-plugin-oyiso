@@ -971,7 +971,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                         if (response && response.success) {
                             showAdminBarToast((response.data && response.data.message) || config.labels.clearCacheSuccess, false);
                         } else {
-                            showAdminBarToast((response && response.data && response.data.error) || config.labels.clearCacheError, true);
+                            showAdminBarToast((response && response.data && (response.data.message || response.data.error)) || config.labels.clearCacheError, true);
                         }
                     }).catch(function () {
                         showAdminBarToast(config.labels.clearCacheError, true);

@@ -255,7 +255,18 @@ export function ArchiveManagerModal({ form }) {
             setOpen(true);
             loadRecords(activeIdRef.current);
         };
-        const onSaved = () => {
+        const onSaved = event => {
+            const detail = event?.detail || {};
+            if (detail.operation === 'reset_fields') {
+                const ids = Array.isArray(detail.resetIds) ? detail.resetIds : [];
+                if (!ids.includes('woo_new_order_email_file_retention') && !ids.includes('woo_new_order_email_html_archive')) {
+                    return;
+                }
+            }
+            if (detail.options && typeof detail.options === 'object' && Object.hasOwn(detail.options, 'woo_new_order_email_file_retention')) {
+                setSavedRetention(String(detail.options.woo_new_order_email_file_retention ?? '24'));
+                return;
+            }
             const retentionField = form?.querySelector('[name="oyiso[woo_new_order_email_file_retention]"]');
             const next = String(retentionField?.value || '24');
             setSavedRetention(next);

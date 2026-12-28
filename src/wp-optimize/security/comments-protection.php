@@ -199,8 +199,10 @@ final class Oyiso_Comments_Protection
             );
         }
         // WooCommerce order notes are operational records, not public comments.
-        $clauses['where'] = ($clauses['where'] ?? '') . $wpdb->prepare(
-            " AND (%i.comment_type = %s OR NOT ($condition))",
+        $existingWhere = (string) ($clauses['where'] ?? '');
+        $prefix = trim($existingWhere) !== '' ? ' AND ' : '';
+        $clauses['where'] = $existingWhere . $wpdb->prepare(
+            "{$prefix}(%i.comment_type = %s OR NOT ($condition))",
             $wpdb->comments,
             'order_note'
         );

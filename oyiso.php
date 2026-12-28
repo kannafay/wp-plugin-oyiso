@@ -68,14 +68,21 @@ register_activation_hook(__FILE__, static function (): void {
 register_deactivation_hook(__FILE__, static function (): void {
     foreach ([
         'oyiso_cleanup_login_limits',
+        'oyiso_cleanup_reg_limits',
         'oyiso_agent_migrate_files',
         'oyiso_cleanup_order_email_files',
         'oyiso_agent_run_step',
+        'oyiso_send_telegram_order_image',
+        'oyiso_send_wecom_order_image',
     ] as $hook) {
-        wp_clear_scheduled_hook($hook);
+        if (function_exists('wp_unschedule_hook')) {
+            wp_unschedule_hook($hook);
+        } else {
+            wp_clear_scheduled_hook($hook);
+        }
     }
     if (function_exists('as_unschedule_all_actions')) {
-        foreach (['oyiso-agent', 'oyiso-notifications'] as $group) {
+        foreach (['oyiso-agent', 'oyiso', 'oyiso-order-images'] as $group) {
             as_unschedule_all_actions('', [], $group);
         }
     }

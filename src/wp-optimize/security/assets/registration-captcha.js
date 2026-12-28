@@ -272,7 +272,7 @@
         }
 
         function onPointerDown(event) {
-            if (verified || verifying) return;
+            if (verified || verifying || box.dataset.refreshing === '1') return;
             if (event.button !== undefined && event.button !== 0) return;
             measure();
             cancelScheduledFrame();
@@ -336,7 +336,7 @@
         });
 
         handle.addEventListener('keydown', function (event) {
-            if (verified || verifying) return;
+            if (verified || verifying || box.dataset.refreshing === '1') return;
             measure();
             if (event.key === 'ArrowRight') {
                 event.preventDefault();
@@ -370,18 +370,25 @@
 
         box._oyisoReset = function () {
             resetSlider();
-            refreshChallenge(field, box);
+            refreshChallenge(field, box, resetSlider);
         };
     }
 
-    function refreshChallenge(field, box) {
+    function refreshChallenge(field, box, onApplied) {
         if (!field || !cfg.ajaxUrl || !cfg.refreshAction) return;
         var scope = field.dataset.oyisoCaptchaScope || 'wp_register';
         var btn = box.querySelector('[data-oyiso-captcha-refresh]');
+        var clickBtn = box.querySelector('[data-oyiso-captcha-click]');
+        var handleEl = box.querySelector('[data-oyiso-captcha-handle]');
+        var idInput = box.querySelector('[data-oyiso-captcha-id]');
         if (btn) {
             btn.disabled = true;
             btn.dataset.loading = 'true';
         }
+        if (clickBtn) clickBtn.disabled = true;
+        if (handleEl) handleEl.setAttribute('aria-disabled', 'true');
+        if (idInput) idInput.value = '';
+        box.dataset.refreshing = '1';
 
         var body = new URLSearchParams();
         body.set('action', cfg.refreshAction);
@@ -396,7 +403,6 @@
             .then(function (payload) {
                 if (!payload || !payload.success || !payload.data) return;
                 var data = payload.data;
-                var idInput = box.querySelector('[data-oyiso-captcha-id]');
                 if (idInput && data.id) idInput.value = data.id;
                 var tsInput = field.querySelector('[data-oyiso-hp-ts]');
                 var sigInput = field.querySelector('[data-oyiso-hp-sig]');
@@ -418,9 +424,15 @@
             })
             .catch(function () { /* keep current challenge on transient failure */ })
             .finally(function () {
+                delete box.dataset.refreshing;
                 if (btn) {
                     btn.disabled = false;
                     delete btn.dataset.loading;
+                }
+                if (clickBtn) clickBtn.disabled = false;
+                if (handleEl) handleEl.removeAttribute('aria-disabled');
+                if (typeof onApplied === 'function') {
+                    onApplied();
                 }
             });
     }
@@ -505,7 +517,7 @@
 
         box._oyisoReset = function () {
             resetClick();
-            refreshChallenge(field, box);
+            refreshChallenge(field, box, resetClick);
         };
     }
 

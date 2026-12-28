@@ -111,7 +111,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 }
             }
 
-            if ('' === $key) {
+            if ('' === $key || (class_exists('Oyiso_Secrets') && Oyiso_Secrets::isClearSentinel($key))) {
                 wp_send_json_error(['message' => '请先填写 Webhook Key。'], 400);
             }
 
@@ -161,20 +161,45 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                     'msgtype' => 'text',
                     'text'    => ['content' => $testText],
                 ]);
+                $verify = defined('ABSPATH') && defined('WPINC') && is_readable(ABSPATH . WPINC . '/certificates/ca-bundle.crt')
+                    ? ABSPATH . WPINC . '/certificates/ca-bundle.crt'
+                    : true;
+                $baseOptions = [
+                    'timeout'          => 10,
+                    'connect_timeout'  => 5,
+                    'follow_redirects' => false,
+                    'verify'           => $verify,
+                    'useragent'        => 'Oyiso/WeComTest',
+                ];
+                $proxy = class_exists('WP_HTTP_Proxy') ? new WP_HTTP_Proxy() : null;
                 $requests = [];
                 foreach ($keys as $idx => $singleKey) {
+                    $url = self::WEBHOOK_URL . rawurlencode($singleKey);
+                    $reqOptions = $baseOptions;
+                    if ($proxy !== null && $proxy->is_enabled() && $proxy->send_through_proxy($url)) {
+                        $reqProxy = new \WpOrg\Requests\Proxy\Http($proxy->host() . ':' . $proxy->port());
+                        if ($proxy->use_authentication()) {
+                            $reqProxy->use_authentication = true;
+                            $reqProxy->user = $proxy->username();
+                            $reqProxy->pass = $proxy->password();
+                        }
+                        $reqOptions['proxy'] = $reqProxy;
+                    }
                     $requests[$idx] = [
-                        'url'     => self::WEBHOOK_URL . rawurlencode($singleKey),
+                        'url'     => $url,
                         'headers' => ['Content-Type' => 'application/json; charset=utf-8'],
                         'data'    => is_string($body) ? $body : '{}',
                         'type'    => 'POST',
+                        'options' => $reqOptions,
                     ];
                 }
-                $responses = \WpOrg\Requests\Requests::request_multiple($requests, [
-                    'timeout'         => 10,
-                    'connect_timeout' => 5,
-                    'useragent'       => 'Oyiso/WeComTest',
-                ]);
+                try {
+                    $responses = \WpOrg\Requests\Requests::request_multiple($requests, $baseOptions);
+                } catch (Throwable $exception) {
+                    wp_send_json_error([
+                        'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), $keys),
+                    ], 502);
+                }
                 foreach ($keys as $idx => $singleKey) {
                     $masked = class_exists('Oyiso_Secrets') ? Oyiso_Secrets::mask($singleKey) : '••••';
                     $resp = $responses[$idx] ?? null;
