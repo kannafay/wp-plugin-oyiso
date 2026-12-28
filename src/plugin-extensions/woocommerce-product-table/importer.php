@@ -186,13 +186,14 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                 }
 
                 if ($type !== 'variable') {
-                    $regular = self::normalizePrice($item['regular_price'] ?? '');
-                    $sale = self::normalizePrice($item['sale_price'] ?? '');
+                    $regular = array_key_exists('regular_price', $item) ? self::normalizePrice($item['regular_price']) : null;
+                    $sale = array_key_exists('sale_price', $item) ? self::normalizePrice($item['sale_price']) : null;
                     if ($regular !== null) {
                         $product->set_regular_price($regular);
                     }
                     if ($sale !== null) {
-                        if ($sale !== '' && $regular !== null && $regular !== '' && (float) $sale >= (float) $regular) {
+                        $effectiveRegular = $regular !== null ? $regular : (string) $product->get_regular_price('edit');
+                        if ($sale !== '' && $effectiveRegular !== '' && (float) $sale >= (float) $effectiveRegular) {
                             $warnings[] = '销售价不低于常规价，已忽略销售价';
                         } else {
                             $product->set_sale_price($sale);
@@ -962,13 +963,14 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                     }
                 }
 
-                $regular = self::normalizePrice($vdata['regular_price'] ?? '');
-                $sale = self::normalizePrice($vdata['sale_price'] ?? '');
+                $regular = array_key_exists('regular_price', $vdata) ? self::normalizePrice($vdata['regular_price']) : null;
+                $sale = array_key_exists('sale_price', $vdata) ? self::normalizePrice($vdata['sale_price']) : null;
                 if ($regular !== null) {
                     $variation->set_regular_price($regular);
                 }
                 if ($sale !== null) {
-                    if ($sale === '' || $regular === null || $regular === '' || (float) $sale < (float) $regular) {
+                    $effectiveRegular = $regular !== null ? $regular : (string) $variation->get_regular_price('edit');
+                    if ($sale === '' || $effectiveRegular === '' || (float) $sale < (float) $effectiveRegular) {
                         $variation->set_sale_price($sale);
                     }
                 }

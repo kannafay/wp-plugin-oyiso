@@ -309,7 +309,7 @@ export function ArchiveManagerModal({ form }) {
         if (filesBusy || !activeRecord) return;
         const record = activeRecord;
         const isRerender = mode === 'rerender';
-        const source = isRerender ? record.html : (record.html || activeImage);
+        const source = isRerender ? record.html : (activeImage || record.html);
         if (!source) return;
 
         const busyLabel = isRerender

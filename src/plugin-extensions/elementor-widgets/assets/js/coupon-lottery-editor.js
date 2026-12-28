@@ -84,22 +84,52 @@
         });
     }
 
-    function normalizeSettings(settings) {
-        if (!settings || typeof settings !== 'object') {
-            return settings;
+    function normalizeCollection(collection, rangeType) {
+        if (!collection || typeof collection.each !== 'function') {
+            return;
         }
 
-        var normalized = $.extend(true, {}, settings);
+        collection.each(function (rowModel) {
+            if (!rowModel || typeof rowModel.toJSON !== 'function' || typeof rowModel.set !== 'function') {
+                return;
+            }
+            var current = rowModel.toJSON();
+            var normalized = normalizeRule(current, rangeType);
+            var changed = {};
+            var hasChange = false;
 
-        if (Array.isArray(normalized.percent_rules)) {
-            normalized.percent_rules = normalizeRules(normalized.percent_rules, 'percent');
-        }
+            Object.keys(normalized).forEach(function (key) {
+                if (JSON.stringify(current[key]) !== JSON.stringify(normalized[key])) {
+                    changed[key] = normalized[key];
+                    hasChange = true;
+                }
+            });
 
-        if (Array.isArray(normalized.amount_rules)) {
-            normalized.amount_rules = normalizeRules(normalized.amount_rules, 'amount');
-        }
+            if (hasChange) {
+                rowModel.set(changed);
+            }
+        });
+    }
 
-        return normalized;
+    function normalizeSettingsModel(settingsModel) {
+        var specs = [
+            { key: 'percent_rules', type: 'percent' },
+            { key: 'amount_rules', type: 'amount' }
+        ];
+
+        specs.forEach(function (spec) {
+            var value = typeof settingsModel.get === 'function' ? settingsModel.get(spec.key) : null;
+            if (value && typeof value.each === 'function') {
+                normalizeCollection(value, spec.type);
+            } else if (Array.isArray(value)) {
+                var normalizedRules = normalizeRules(value, spec.type);
+                if (JSON.stringify(value) !== JSON.stringify(normalizedRules)) {
+                    var patch = {};
+                    patch[spec.key] = normalizedRules;
+                    settingsModel.set(patch);
+                }
+            }
+        });
     }
 
     function unbindSettingsModel() {
@@ -110,13 +140,20 @@
             currentBinding.settingsModel.off('change', currentBinding.handler);
             currentBinding.settingsModel.off('destroy', unbindSettingsModel);
         }
+        if (Array.isArray(currentBinding.collections)) {
+            currentBinding.collections.forEach(function (col) {
+                if (col && typeof col.off === 'function') {
+                    col.off('change add', currentBinding.handler);
+                }
+            });
+        }
         currentBinding = null;
     }
 
     function bindSettingsModel(model) {
         var settingsModel = model && typeof model.get === 'function' ? model.get('settings') : null;
 
-        if (!settingsModel || typeof settingsModel.toJSON !== 'function' || typeof settingsModel.set !== 'function') {
+        if (!settingsModel || typeof settingsModel.get !== 'function' || typeof settingsModel.set !== 'function') {
             return;
         }
 
@@ -135,24 +172,29 @@
 
             syncing = true;
             try {
-                var currentSettings = settingsModel.toJSON();
-                var normalizedSettings = normalizeSettings(currentSettings);
-
-                if (JSON.stringify(currentSettings) !== JSON.stringify(normalizedSettings)) {
-                    settingsModel.set(normalizedSettings);
-                }
+                normalizeSettingsModel(settingsModel);
             } finally {
                 syncing = false;
             }
         };
 
+        var collections = [];
+        ['percent_rules', 'amount_rules'].forEach(function (key) {
+            var col = settingsModel.get(key);
+            if (col && typeof col.on === 'function' && typeof col.each === 'function') {
+                col.on('change add', handler);
+                collections.push(col);
+            }
+        });
+
         currentBinding = {
             settingsModel: settingsModel,
+            collections: collections,
             handler: handler
         };
 
-        settingsModel.on('change', handler);
         if (typeof settingsModel.on === 'function') {
+            settingsModel.on('change', handler);
             settingsModel.on('destroy', unbindSettingsModel);
         }
         handler();

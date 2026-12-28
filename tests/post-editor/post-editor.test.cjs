@@ -626,3 +626,16 @@ test('sanitizeSafeUrl blocks data:text/html and data:image/svg+xml while allowin
     assert.equal(mod.sanitizeSafeUrl('https://example.com/a.png'), 'https://example.com/a.png');
     assert.equal(mod.sanitizeSafeUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
 });
+
+test('Classic Editor blank-line paragraphs stay separate paragraphs and preserve pre/code blocks', async t => {
+    const classicContent = 'First paragraph.\n\nSecond paragraph.\n\n<pre><code>&lt;div class="box"&gt;Hello&lt;/div&gt;</code></pre>\n\nThird paragraph.';
+    const dom = bootPostEditorDom(t, classicContent);
+    const { document } = dom.window;
+    await new Promise(r => setTimeout(r, 80));
+
+    const prose = document.querySelector('.oyiso-pe-canvas .ProseMirror');
+    const paragraphs = Array.from(prose.querySelectorAll('p')).map(p => p.textContent.trim());
+    assert.deepEqual(paragraphs, ['First paragraph.', 'Second paragraph.', 'Third paragraph.'], 'blank-line Classic Editor paragraphs must not collapse into a single paragraph');
+    const code = prose.querySelector('pre code');
+    assert.ok(code && code.textContent.includes('<div class="box">Hello</div>'), 'code block content stays intact inside pre/code');
+});

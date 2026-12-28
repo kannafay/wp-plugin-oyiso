@@ -1565,7 +1565,7 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     const env = createEnv(
         t,
         `<form id="post"><input id="post_ID" value="99" /><div id="product_images_container"><ul class="product_images"><li class="image" data-attachment_id="701"></li></ul></div><div id="woocommerce-product-data"><div id="variable_product_options">`
-        + `<div class="toolbar"><a class="expand_all" href="#">Expand</a><a class="close_all" href="#">Close</a></div>`
+        + `<div class="toolbar"><a class="expand_all" href="#">Expand</a><a class="close_all" href="#">Close</a><button type="button" class="button save-variation-changes" disabled>Save changes</button></div>`
         + `<div class="woocommerce_variations" data-total="3" data-page="1">`
         + rowHtml(401, 0, 'cola-ice', 0, '', 55)
         + rowHtml(402, 1, 'lemon-lime', 1, '20', 0)
@@ -1577,9 +1577,9 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
                 delete_variations_nonce: 'del-nonce',
                 variations_per_page: 15,
             };
-            window.wc_meta_boxes_product_variations_ajax = {
-                save_variations() { saveVariationsCalls += 1; },
-            };
+            window.jQuery('#variable_product_options').on('click', 'button.save-variation-changes', () => {
+                saveVariationsCalls += 1;
+            });
             window.oyisoVIConfig = {
                 ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
                 action: 'oyiso_vi_save',

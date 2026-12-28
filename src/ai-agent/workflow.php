@@ -41,6 +41,7 @@ final class Oyiso_Agent_Proposal_Workflow
                 ['pending', 'confirmed', 'executing', 'awaiting_save', 'verified', 'needs_review', 'blocked'],
                 [
                     new Transition('confirm', 'pending', 'confirmed'),
+                    new Transition('confirm', 'awaiting_save', 'confirmed'),
                     new Transition('start', 'confirmed', 'executing'),
                     new Transition('fill', 'pending', 'awaiting_save'),
                     new Transition('verify', 'executing', 'verified'),
@@ -67,11 +68,15 @@ final class Oyiso_Agent_Proposal_Workflow
         if (in_array($state['phase'], ['confirmed', 'executing', 'verified', 'needs_review', 'blocked'], true)) {
             return new WP_REST_Response(Oyiso_Agent_Store::view($run));
         }
-        if ($state['phase'] !== 'pending' || $card['status'] !== 'pending' || in_array($run['status'], ['queued', 'running'], true)) return self::conflict();
+        if (!in_array($state['phase'], ['pending', 'awaiting_save'], true) || $card['status'] !== 'pending' || in_array($run['status'], ['queued', 'running'], true)) return self::conflict();
         $allowed = self::authorized($run['id'], $card);
         if (is_wp_error($allowed)) return $allowed;
 
         $before = $run;
+        if ($state['phase'] === 'awaiting_save') {
+            self::clearWatch($run, $group, $index);
+            unset($state['editor_user']);
+        }
         self::transition($state, 'confirm');
         $state['previous_status'] = $run['status'];
         self::record($run, $group, $index, $state);
@@ -103,6 +108,22 @@ final class Oyiso_Agent_Proposal_Workflow
         $watches = self::watches($postId);
         if (in_array($ticket, $watches, true) || in_array('saved:' . $ticket, $watches, true)) return true;
         return add_post_meta($postId, self::WATCH, $ticket) !== false ? true : new WP_Error('agent_editor_watch', '无法记录编辑器保存状态，请重新填入。', ['status' => 500]);
+    }
+
+    /** Remove pending editor-save watch meta when a pending card is approved directly or dismissed.
+     * @param Run $run
+     * @param Group $group
+     */
+    public static function clearWatch(array $run, string $group, int $index): void
+    {
+        $card = $run[$group][$index] ?? null;
+        $state = $card['workflow'] ?? null;
+        if ($card === null || $state === null || !isset($state['editor_user'])) return;
+        $postId = self::target($card);
+        if ($postId <= 0) return;
+        $ticket = self::ticket($run['id'], $card['id'], (int) $state['editor_user']);
+        delete_post_meta($postId, self::WATCH, $ticket);
+        delete_post_meta($postId, self::WATCH, 'saved:' . $ticket);
     }
 
     public static function postSaved(int $postId, WP_Post $post): void
@@ -231,7 +252,10 @@ final class Oyiso_Agent_Proposal_Workflow
         if ($verified) $state['fields'] = array_keys($expected);
         $returnStatus = $state['previous_status'] ?? null;
         unset($state['started'], $state['previous_status'], $state['editor_user']);
-        self::record($run, $group, $index, $state, $editor ? 'filled' : ($verified ? 'applied' : 'failed'));
+        $nextStatus = $editor
+            ? ($verified || ($card['status'] ?? '') === 'filled' ? 'filled' : ($card['status'] ?? 'pending'))
+            : ($verified ? 'applied' : 'failed');
+        self::record($run, $group, $index, $state, $nextStatus);
         if (isset($card['url'], $run['content_changes'][$index]) && $group === 'content_changes') {
             $run['content_changes'][$index]['post_id'] = $card['post_id'];
             $run['content_changes'][$index]['url'] = $card['url'];

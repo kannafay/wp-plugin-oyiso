@@ -179,6 +179,40 @@ function ToolbarButton({ active, disabled, label, onClick, children, danger = fa
     );
 }
 
+const BLOCK_TAG_START_RE = /^<(?:p|h[1-6]|div|ul|ol|li|blockquote|pre|table|hr|figure|figcaption|section|article|aside|header|footer|nav|main|details|address|dl|form|noscript|!--)\b/i;
+
+export function prepareVisualHtml(raw) {
+    const normalized = String(raw ?? '').replace(/\r\n?/g, '\n');
+    if (!normalized.trim()) {
+        return '';
+    }
+    const preserved = [];
+    const withPlaceholders = normalized.replace(
+        /<(pre|script|style|table|ul|ol|blockquote)\b[^>]*>[\s\S]*?<\/\1>/gi,
+        match => {
+            const token = `@@OYISO_PRESERVE_BLOCK_${preserved.length}@@`;
+            preserved.push(match);
+            return `\n\n${token}\n\n`;
+        }
+    );
+    const chunks = withPlaceholders.split(/\n{2,}/);
+    const out = [];
+    for (const rawChunk of chunks) {
+        const chunk = rawChunk.trim();
+        if (!chunk) continue;
+        if (/^@@OYISO_PRESERVE_BLOCK_\d+@@$/.test(chunk) || BLOCK_TAG_START_RE.test(chunk)) {
+            out.push(chunk);
+        } else {
+            out.push(`<p>${chunk.replace(/\n/g, '<br>')}</p>`);
+        }
+    }
+    const restored = out.join('\n').replace(
+        /@@OYISO_PRESERVE_BLOCK_(\d+)@@/g,
+        (_m, idx) => preserved[Number(idx)] ?? ''
+    );
+    return encodeProductCardShortcodes(restored);
+}
+
 export function OyisoPostEditorApp({ textarea, config = {} }) {
     const initialHtml = textarea ? textarea.value : '';
     const [mode, setMode] = useState('visual'); // visual | html
@@ -265,7 +299,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 }),
             }),
         ],
-        content: encodeProductCardShortcodes(initialHtml),
+        content: prepareVisualHtml(initialHtml),
         immediatelyRender: false,
         onUpdate({ editor: ed }) {
             const html = serializeEditorHtml(ed.getHTML());
@@ -381,7 +415,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             dirtyRef.current = true;
             setHtmlSource(next);
             if (!editor.isDestroyed) {
-                editor.commands.setContent(encodeProductCardShortcodes(next), { emitUpdate: false });
+                editor.commands.setContent(prepareVisualHtml(next), { emitUpdate: false });
                 setTick(t => t + 1);
             }
         };
@@ -443,7 +477,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             setContent: html => {
                 const safe = String(html ?? '');
                 setHtmlSource(safe);
-                editor.commands.setContent(encodeProductCardShortcodes(safe), { emitUpdate: false });
+                editor.commands.setContent(prepareVisualHtml(safe), { emitUpdate: false });
                 writeToTextarea(safe, true);
             },
             insertProductCardShortcodes: entries => {
@@ -794,7 +828,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         } else {
             if (htmlEditedRef.current) {
                 if (editor && !editor.isDestroyed) {
-                    editor.commands.setContent(encodeProductCardShortcodes(htmlSource), { emitUpdate: false });
+                    editor.commands.setContent(prepareVisualHtml(htmlSource), { emitUpdate: false });
                 }
                 writeToTextarea(htmlSource, true);
                 htmlEditedRef.current = false;

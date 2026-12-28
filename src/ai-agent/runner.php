@@ -252,9 +252,17 @@ final class Oyiso_Agent_Runner
             $questionBefore = count($run['question_requests'] ?? []);
             $proposalStarts = ['changes' => count($run['changes']), 'content_changes' => count($run['content_changes'] ?? []), 'mcp_actions' => $mcpBefore, 'permission_requests' => $permBefore, 'question_requests' => $questionBefore];
             $toolsDeadline = microtime(true) + 60.0;
+            $cancelledInLoop = false;
             foreach ($calls as $call) {
-                if (Oyiso_Agent_Store::cancelled($id)) {
-                    break;
+                if (!$cancelledInLoop && Oyiso_Agent_Store::cancelled($id)) {
+                    $cancelledInLoop = true;
+                }
+                if ($cancelledInLoop) {
+                    $responses[] = new MessagePart(new FunctionResponse($call->getId(), $call->getName(), [
+                        'error' => '任务已取消，工具未执行。',
+                        'code'  => 'agent_cancelled',
+                    ]));
+                    continue;
                 }
                 $name = WP_AI_Client_Ability_Function_Resolver::function_name_to_ability_name($call->getName() ?? '');
                 $ability = in_array($name, $allowed, true) ? wp_get_ability($name) : null;
@@ -365,6 +373,8 @@ final class Oyiso_Agent_Runner
                     $this->fail($run, '模型没有返回内容，请调整指令后重试。');
                     return;
                 }
+            } elseif ($cancelledInLoop) {
+                $run['status'] = 'cancelled';
             } else {
                 $run['status'] = 'queued';
             }

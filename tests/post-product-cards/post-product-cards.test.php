@@ -199,6 +199,19 @@ if (!empty($wcProds) && $wcProds[0] instanceof WC_Product) {
             && str_contains($declOut['html'], 'attribute_'),
             'Declarative [oyiso_product_cards id=... variation=... badge=... template=... theme=... accent=...] renders live variation card without post meta.'
         );
+
+        // H18 regression: product_id & variation_id aliases work through resolveShortcodeOutput() after shortcode_atts() defaults
+        $aliasOut = Oyiso_WC_Post_Product_Cards::resolveShortcodeOutput([
+            'product_id' => (string) $varProd->get_id(),
+            'variation_id' => (string) $children[0],
+        ], 0);
+        $check(
+            $aliasOut['mode'] === 'declarative'
+            && $aliasOut['count'] === 1
+            && (int) ($aliasOut['items'][0]['variation_id'] ?? 0) === (int) $children[0]
+            && str_contains($aliasOut['html'], 'attribute_'),
+            'Declarative shortcode aliases product_id & variation_id resolve cleanly through shortcode_atts().'
+        );
     }
 }
 

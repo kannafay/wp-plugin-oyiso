@@ -126,6 +126,7 @@
         var $thumb = $variation.find('.oyiso-vi-thumb');
         var $img = $thumb.find('img');
         var $uploadId = $panel.find('.upload_image_id');
+        var prevCoverId = parseInt($uploadId.val(), 10) || parseInt($thumb.data('image-id'), 10) || 0;
         var placehold = config.placeholder_img_src || '';
 
         $img.attr('src', placehold);
@@ -135,6 +136,25 @@
         var $uploadBtn = $panel.find('.upload_image_button');
         $uploadBtn.removeClass('remove');
         $uploadBtn.find('img').attr('src', placehold);
+
+        var $gallery = $panel.find('.wc-variation-gallery-field');
+        var $galleryInput = $gallery.find('.wc-variation-gallery-image-ids');
+        if ($galleryInput.length) {
+            var $list = $gallery.find('.wc-variation-gallery-field__thumbs');
+            if (prevCoverId > 0) {
+                $list.find('.wc-variation-gallery-thumb').filter(function () {
+                    return Number($(this).attr('data-attachment_id')) === prevCoverId;
+                }).remove();
+            } else {
+                $list.find('.wc-variation-gallery-thumb').first().remove();
+            }
+            var remainingIds = $list.find('.wc-variation-gallery-thumb').map(function () {
+                return Number($(this).attr('data-attachment_id'));
+            }).get().filter(function (id) { return id > 0; });
+            $galleryInput.val(remainingIds.join(','));
+            $gallery.toggleClass('is-empty', remainingIds.length === 0);
+        }
+
         saveVariation($variation, 'image_id', '', $thumb, null, true, onComplete);
     }
 
@@ -683,7 +703,10 @@
                 '<input type="hidden" name="new_variation_menu_order_value" value="' + encodeURIComponent(nextOrder) + '" />'
             );
             $variation.addClass('variation-needs-update');
-            if (window.wc_meta_boxes_product_variations_ajax && typeof window.wc_meta_boxes_product_variations_ajax.save_variations === 'function') {
+            var $saveBtn = $('#variable_product_options button.save-variation-changes').first();
+            if ($saveBtn.length) {
+                $saveBtn.prop('disabled', false).trigger('click');
+            } else if (window.wc_meta_boxes_product_variations_ajax && typeof window.wc_meta_boxes_product_variations_ajax.save_variations === 'function') {
                 window.wc_meta_boxes_product_variations_ajax.save_variations();
             } else {
                 refreshVariationSaveButtons();
@@ -1916,13 +1939,25 @@
                         });
                     }
                     $('#woocommerce-product-data').trigger('woocommerce_variations_removed');
-                    var $pageSelector = $('#variable_product_options .variations-pagenav .page-selector');
-                    if ($pageSelector.length && window.wc_meta_boxes_product_variations_pagenav && typeof window.wc_meta_boxes_product_variations_pagenav.go_to_page === 'function') {
+                    var $pageSelectors = $('#variable_product_options .variations-pagenav .page-selector');
+                    if ($pageSelectors.length) {
                         var currentPage = parseInt($wrapper.attr('data-page'), 10) || 1;
                         var perPage = parseInt(wcVars.variations_per_page, 10) || 15;
-                        var nextTotal = parseInt($wrapper.attr('data-total'), 10) || 0;
-                        var totalPages = Math.max(1, Math.ceil(nextTotal / perPage));
-                        window.wc_meta_boxes_product_variations_pagenav.go_to_page(Math.min(currentPage, totalPages), -1);
+                        var updatedTotal = parseInt($wrapper.attr('data-total'), 10) || 0;
+                        var totalPages = Math.max(1, Math.ceil(updatedTotal / perPage));
+                        var targetPage = Math.min(currentPage, totalPages);
+                        $wrapper.attr('data-total_pages', totalPages);
+                        $('#variable_product_options .variations-pagenav .total-pages').text(String(totalPages));
+                        $pageSelectors.each(function () {
+                            var $sel = $(this);
+                            $sel.find('option').filter(function () {
+                                return parseInt($(this).val(), 10) > totalPages;
+                            }).remove();
+                            $sel.val(String(targetPage));
+                        });
+                        if (updatedTotal > 0 && ($wrapper.find('.woocommerce_variation').length === 0 || targetPage !== currentPage || totalPages > 1)) {
+                            $pageSelectors.first().trigger('change');
+                        }
                     }
                 },
                 error: function () {

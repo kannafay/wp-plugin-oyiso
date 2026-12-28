@@ -109,7 +109,10 @@ final class Oyiso_WC_Checkout_Protection
             }
         }
 
-        if (self::invalidValue($request->get_param('order_notes'), self::NOTE_MAX_BYTES)) {
+        if (
+            self::invalidValue($request->get_param('order_notes'), self::NOTE_MAX_BYTES)
+            || self::invalidValue($request->get_param('customer_note'), self::NOTE_MAX_BYTES)
+        ) {
             return self::error();
         }
 

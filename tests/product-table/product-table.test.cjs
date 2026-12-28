@@ -666,3 +666,37 @@ test('CSV import preserves thousand-separator prices and does not overwrite omit
     assert.equal(importedPayloads[2].regular_price, '1299.00');
     assert.equal(importedPayloads[2].sale_price, '69.00');
 });
+
+test('CSV import omitting price columns does not emit empty regular_price or sale_price keys', async t => {
+    const importedPayloads = [];
+    const env = mountApp(
+        t,
+        makeSamplePayload({ isAdmin: true }),
+        async (_url, params) => {
+            if (params.action === 'oyiso_wc_product_table_import_item') {
+                importedPayloads.push(JSON.parse(params.item));
+                return { ok: true, async json() { return { success: true, data: { action: 'updated', product_id: 101, name: 'Alpha Pod', warnings: [] } }; } };
+            }
+            return { ok: true, async json() { return { success: true, data: { rows: [], summary: makeSamplePayload().summary } }; } };
+        }
+    );
+    await flush();
+
+    env.doc.querySelector('[data-action="open-import"]').click();
+    await flush();
+    const modal = env.doc.querySelector('#oyiso-opt-import-modal');
+    const csv = ['产品名称,SKU,库存状态', '"Alpha Pod",ALPHA-01,有货'].join('\r\n');
+    const fileInput = modal.querySelector('input[type="file"]');
+    const csvFile = new env.window.File([csv], 'stock-only.csv', { type: 'text/csv' });
+    Object.defineProperty(fileInput, 'files', { value: [csvFile], configurable: true });
+    fileInput.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+    await flush();
+
+    modal.querySelector('.opt-modal-footer .opt-btn--primary').click();
+    await flush();
+    await flush();
+
+    assert.equal(importedPayloads.length, 1);
+    assert.equal(Object.prototype.hasOwnProperty.call(importedPayloads[0], 'regular_price'), false, 'omitted regular_price column must not be sent');
+    assert.equal(Object.prototype.hasOwnProperty.call(importedPayloads[0], 'sale_price'), false, 'omitted sale_price column must not be sent');
+});

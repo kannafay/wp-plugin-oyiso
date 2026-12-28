@@ -625,7 +625,7 @@ test('a late editor conflict offers regeneration and a failed regeneration remai
     f.$('[data-agent-regenerate]').click(); await settle();
     assert.match(f.$('[data-agent-notice]').textContent, /模型服务暂不可用/);
     assert.equal(f.$('[data-agent-regenerate]').disabled, false); assert.equal(f.$('#content').value, '<p>Late manual edit</p>');
-    assert.equal(f.calls.filter(call => call.route.includes('/content/')).length, 1);
+    assert.equal(f.calls.filter(call => call.route.includes('/content/')).length, 0);
 });
 
 test('example and keyboard submit use current prompt and CSRF-protected REST', async t => {

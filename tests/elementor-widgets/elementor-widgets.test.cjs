@@ -213,3 +213,78 @@ test('elementor-widgets supports per-widget toggle registry, scoped SVG IDs, dar
     assert.match(css, /\.oyiso-coupon-lottery__badge\s*\{[\s\S]*?text-overflow:\s*ellipsis;/);
     assert.match(css, /\.oyiso-coupon-lottery__status-pill\s*\{[\s\S]*?text-overflow:\s*ellipsis;/);
 });
+
+test('coupon-lottery-editor normalizes repeater row models in place without overwriting Backbone.Collection', t => {
+    const editorJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'assets', 'js', 'coupon-lottery-editor.js');
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+        url: 'http://vape.local/wp-admin/post.php',
+        runScripts: 'outside-only',
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+
+    const makeModel = attrs => {
+        const state = { ...attrs };
+        return {
+            get: k => state[k],
+            set: patch => Object.assign(state, patch),
+            toJSON: () => JSON.parse(JSON.stringify(state)),
+        };
+    };
+    const makeCollection = rows => {
+        const listeners = {};
+        const models = rows.map(makeModel);
+        return {
+            _isCollection: true,
+            models,
+            each: fn => models.forEach(fn),
+            on: (ev, fn) => { listeners[ev] = fn; },
+            off: () => {},
+            toJSON: () => models.map(m => m.toJSON()),
+        };
+    };
+
+    const amountCollection = makeCollection([
+        { mode: 'single', probability: { size: '120', unit: '%' }, value_amount: '15.26' },
+    ]);
+    const percentCollection = makeCollection([
+        { mode: 'range', probability: { size: '0', unit: '%' }, start_percent: { size: '150', unit: '%' }, end_percent: { size: '10', unit: '%' } },
+    ]);
+
+    let settingsSetCalls = 0;
+    const settingsAttrs = { amount_rules: amountCollection, percent_rules: percentCollection };
+    const settingsModel = {
+        get: k => settingsAttrs[k],
+        set: patch => { settingsSetCalls += 1; Object.assign(settingsAttrs, patch); },
+        on: () => {},
+        off: () => {},
+        toJSON: () => ({
+            amount_rules: settingsAttrs.amount_rules.toJSON(),
+            percent_rules: settingsAttrs.percent_rules.toJSON(),
+        }),
+    };
+    const widgetModel = {
+        get: k => (k === 'widgetType' ? 'oyiso_coupon_lottery' : (k === 'settings' ? settingsModel : null)),
+    };
+
+    let openHook = null;
+    window.elementor = {
+        hooks: { addAction: (name, fn) => { if (name === 'panel/open_editor/widget') openHook = fn; } },
+        getCurrentElement: () => null,
+    };
+    window.jQuery = fn => { if (typeof fn === 'function') fn(); };
+    window.jQuery.isPlainObject = v => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+    window.jQuery.extend = (_deep, target, src) => Object.assign(target, JSON.parse(JSON.stringify(src)));
+
+    runScript(dom, editorJsPath);
+    assert.equal(typeof openHook, 'function');
+    openHook({}, widgetModel);
+
+    assert.equal(settingsSetCalls, 0, 'must never overwrite Backbone.Collection properties via settingsModel.set()');
+    assert.equal(settingsModel.get('amount_rules'), amountCollection, 'amount_rules remains the original Backbone.Collection');
+    assert.equal(settingsModel.get('percent_rules'), percentCollection, 'percent_rules remains the original Backbone.Collection');
+    assert.equal(amountCollection.models[0].get('value_amount'), 15.3);
+    assert.equal(amountCollection.models[0].get('probability').size, 100);
+    assert.equal(percentCollection.models[0].get('probability').size, 1);
+    assert.equal(percentCollection.models[0].get('start_percent').size, 100);
+});

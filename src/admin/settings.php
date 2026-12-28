@@ -3100,9 +3100,16 @@ final class Oyiso_Admin_Settings
                     }
                 }
                 if ($syncedOptions !== []) {
+                    if (class_exists('Oyiso_Secrets')) {
+                        $syncedOptions = Oyiso_Secrets::redactOptionsForClient($syncedOptions);
+                    }
                     $payload['synced_options'] = $syncedOptions;
                 }
             }
+        }
+        if (class_exists('Oyiso_Secrets')) {
+            $payload['secret_meta'] = Oyiso_Secrets::clientSecretMeta($options);
+            $payload['secret_groups'] = Oyiso_Secrets::clientGroupSecretMeta($options);
         }
         if ($operation !== 'save') {
             $clientOptions = class_exists('Oyiso_Secrets')

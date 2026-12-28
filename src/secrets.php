@@ -386,7 +386,8 @@ final class Oyiso_Secrets
     }
 
     /**
-     * Strips `oyiso-secret-field` secrets from admin AJAX payloads returned to the browser.
+     * Strips `oyiso-secret-field` secrets from admin AJAX payloads returned to the browser,
+     * preserving opaque group secret metadata so client rows keep saved hints, refs, and test actions intact.
      *
      * @param array<string, mixed> $options
      * @return array<string, mixed>
@@ -407,15 +408,85 @@ final class Oyiso_Secrets
 
         foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
             if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                $groupPath = $parent . '.' . $group . '.' . $field;
                 foreach ($options[$parent][$group] as $idx => $row) {
-                    if (is_array($row) && array_key_exists($field, $row) && is_string($row[$field])) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $raw = isset($row[$field]) && is_scalar($row[$field]) ? trim((string) $row[$field]) : '';
+                    if (array_key_exists($field, $row) && is_string($row[$field])) {
                         $options[$parent][$group][$idx][$field] = '';
+                    }
+                    unset(
+                        $options[$parent][$group][$idx]['__has_secret_' . $field],
+                        $options[$parent][$group][$idx]['__masked_' . $field],
+                        $options[$parent][$group][$idx]['__secret_ref_' . $field]
+                    );
+                    if ($raw !== '' && !self::isReference($raw)) {
+                        $options[$parent][$group][$idx]['__has_secret_' . $field] = true;
+                        $options[$parent][$group][$idx]['__masked_' . $field] = self::mask($raw);
+                        $options[$parent][$group][$idx]['__secret_ref_' . $field] = self::slotIdFor($groupPath, $raw);
                     }
                 }
             }
         }
 
         return $options;
+    }
+
+    /**
+     * Returns per-field scalar secret status (`has_secret` / `masked_hint`) for admin Settings UI sync.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, array{has_secret: bool, masked_hint: string}>
+     */
+    public static function clientSecretMeta(array $options): array
+    {
+        $meta = [];
+        foreach (self::CLIENT_REDACTED_TOP_KEYS as $key) {
+            $raw = isset($options[$key]) && is_scalar($options[$key]) ? trim((string) $options[$key]) : '';
+            $has = $raw !== '' && !self::isReference($raw);
+            $meta[$key] = [
+                'has_secret'  => $has,
+                'masked_hint' => $has ? self::mask($raw) : '',
+            ];
+        }
+        foreach (self::CLIENT_REDACTED_NESTED_KEYS as [$parent, $child]) {
+            $raw = (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$child]) && is_scalar($options[$parent][$child]))
+                ? trim((string) $options[$parent][$child])
+                : '';
+            $has = $raw !== '' && !self::isReference($raw);
+            $meta[$parent . '.' . $child] = [
+                'has_secret'  => $has,
+                'masked_hint' => $has ? self::mask($raw) : '',
+            ];
+        }
+        return $meta;
+    }
+
+    /**
+     * Returns redacted repeater group rows with fresh `__has_secret_*`, `__masked_*`, and `__secret_ref_*` metadata.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public static function clientGroupSecretMeta(array $options): array
+    {
+        $redacted = self::redactOptionsForClient($options);
+        $groups = [];
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            unset($field);
+            if (isset($redacted[$parent]) && is_array($redacted[$parent]) && isset($redacted[$parent][$group]) && is_array($redacted[$parent][$group])) {
+                $rows = [];
+                foreach ($redacted[$parent][$group] as $row) {
+                    if (is_array($row)) {
+                        $rows[] = $row;
+                    }
+                }
+                $groups[$parent . '.' . $group] = $rows;
+            }
+        }
+        return $groups;
     }
 
     /**
@@ -589,6 +660,14 @@ final class Oyiso_Secrets
             $oldRows = (isset($existing[$parent]) && is_array($existing[$parent]) && isset($existing[$parent][$group]) && is_array($existing[$parent][$group]))
                 ? array_values($existing[$parent][$group])
                 : [];
+            $oldRowsById = [];
+            $hasRowIds = false;
+            foreach ($oldRows as $oldRow) {
+                if (is_array($oldRow) && is_string($oldRow['id'] ?? null) && trim($oldRow['id']) !== '') {
+                    $oldRowsById[trim($oldRow['id'])] = $oldRow;
+                    $hasRowIds = true;
+                }
+            }
             $refField = '__secret_ref_' . $field;
 
             foreach ($incoming[$parent][$group] as $idx => $row) {
@@ -609,8 +688,16 @@ final class Oyiso_Secrets
                 if ($trimmed === '' || self::isReference($trimmed)) {
                     $resolved = '';
                     if ($preserveEmpty) {
+                        $rowId = is_string($row['id'] ?? null) ? trim($row['id']) : '';
                         if ($submittedRef !== '') {
                             $resolved = self::resolveGroupSecretRef($existing, $parent, $group, $field, $submittedRef);
+                        } elseif ($oldRows !== [] && ($rowId !== '' || $hasRowIds)) {
+                            if ($rowId !== '' && isset($oldRowsById[$rowId]) && is_string($oldRowsById[$rowId][$field] ?? null)) {
+                                $candidate = trim($oldRowsById[$rowId][$field]);
+                                if ($candidate !== '' && !self::isReference($candidate)) {
+                                    $resolved = $candidate;
+                                }
+                            }
                         } elseif (isset($oldRows[$idx]) && is_array($oldRows[$idx]) && is_string($oldRows[$idx][$field] ?? null)) {
                             $candidate = trim($oldRows[$idx][$field]);
                             if ($candidate !== '' && !self::isReference($candidate)) {

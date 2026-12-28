@@ -376,6 +376,23 @@ final class Oyiso_WC_Variation_Image_Match
         }
     }
 
+    private static function requestAttribute(WC_Product_Variable $product): string
+    {
+        $raw = isset($_POST['attribute']) && is_string($_POST['attribute']) ? trim(wp_unslash($_POST['attribute'])) : '';
+        if ($raw === '') {
+            return '';
+        }
+        $validIds = array_column(self::attributes($product), 'id');
+        if (in_array($raw, $validIds, true)) {
+            return $raw;
+        }
+        $titled = sanitize_title($raw);
+        if (in_array($titled, $validIds, true)) {
+            return $titled;
+        }
+        return $titled;
+    }
+
     public static function ajaxPreview(): void
     {
         self::verifyNonce();
@@ -383,7 +400,7 @@ final class Oyiso_WC_Variation_Image_Match
         if (is_wp_error($product)) {
             wp_send_json_error(['message' => $product->get_error_message()], 403);
         }
-        $attribute = self::requestText('attribute');
+        $attribute = self::requestAttribute($product);
         $preview = self::preview($product, $attribute, self::requestGalleryIds(), self::requestText('multi_flavor') === '1', self::requestSeparator());
         if (is_wp_error($preview)) {
             $attributes = self::attributes($product);
@@ -416,7 +433,7 @@ final class Oyiso_WC_Variation_Image_Match
             }
             $selections[] = ['variation_id' => $selection['variation_id'], 'image_id' => $selection['image_id'], 'expected_image_id' => $selection['expected_image_id']];
         }
-        $results = self::apply($product, self::requestText('attribute'), self::requestGalleryIds(), $selections, self::requestText('overwrite') === '1', self::requestText('multi_flavor') === '1', self::requestSeparator());
+        $results = self::apply($product, self::requestAttribute($product), self::requestGalleryIds(), $selections, self::requestText('overwrite') === '1', self::requestText('multi_flavor') === '1', self::requestSeparator());
         if (is_wp_error($results)) {
             wp_send_json_error(['message' => $results->get_error_message()]);
         }

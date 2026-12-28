@@ -540,6 +540,9 @@ final class Oyiso_Registration_Captcha
                 self::renderField('lost_password', $settings);
             });
             add_action('lostpassword_post', static function (WP_Error $errors) use ($settings): void {
+                if (is_admin() && (!wp_doing_ajax() || current_user_can('edit_users'))) {
+                    return;
+                }
                 self::validateIntoError('lost_password', $errors, $settings);
             }, 20, 1);
         }

@@ -312,8 +312,10 @@ function normalizeImportItem(raw, index, sourceFormat) {
     const name = cleanImportedCell(item.name || item.title || '');
     const sku = cleanImportedCell(item.sku || '');
     const type = normalizeType(item.type, item);
-    const regularPrice = extractFirstNumber(item.regular_price);
-    const salePrice = extractFirstNumber(item.sale_price);
+    const hasRegularPrice = Object.prototype.hasOwnProperty.call(item, 'regular_price') && item.regular_price !== undefined;
+    const hasSalePrice = Object.prototype.hasOwnProperty.call(item, 'sale_price') && item.sale_price !== undefined;
+    const regularPrice = hasRegularPrice ? extractFirstNumber(item.regular_price) : '';
+    const salePrice = hasSalePrice ? extractFirstNumber(item.sale_price) : '';
     const stockStatus = normalizeStockKey(item.stock_status);
     const coverUrl = cleanImportedCell(item.cover_url || item.cover || '');
     const galleryUrls = Array.isArray(item.gallery_urls)
@@ -339,8 +341,8 @@ function normalizeImportItem(raw, index, sourceFormat) {
         type,
         status: cleanImportedCell(item.status || ''),
         sku,
-        regular_price: regularPrice,
-        sale_price: salePrice,
+        ...(hasRegularPrice ? { regular_price: regularPrice } : {}),
+        ...(hasSalePrice ? { sale_price: salePrice } : {}),
         stock_status: stockStatus,
         manage_stock: item.manage_stock ?? null,
         stock_quantity: item.stock_quantity ?? null,

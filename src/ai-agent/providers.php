@@ -300,7 +300,11 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
         $data = parent::getMessagePartToolCallData($part);
         $signature = $part->getThoughtSignature();
         if ($data !== null && $signature !== null) {
-            $data['extra_content'] = ['google' => ['thought_signature' => $signature]];
+            if (str_starts_with($signature, Oyiso_Agent_Native_Model::GEMINI_SIG)) {
+                $data['extra_content'] = ['google' => ['thought_signature' => substr($signature, strlen(Oyiso_Agent_Native_Model::GEMINI_SIG))]];
+            } elseif (!str_starts_with($signature, 'oyiso-')) {
+                $data['extra_content'] = ['google' => ['thought_signature' => $signature]];
+            }
         }
         return $data;
     }
@@ -318,6 +322,10 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
         $extra = $toolCallData['extra_content'] ?? null;
         $google = is_array($extra) ? ($extra['google'] ?? null) : null;
         $signature = is_array($google) ? ($google['thought_signature'] ?? null) : null;
-        return $part !== null && is_string($signature) && $part->getFunctionCall() !== null ? new MessagePart($part->getFunctionCall(), $part->getChannel(), $signature) : $part;
+        if ($part !== null && is_string($signature) && $part->getFunctionCall() !== null) {
+            $tagged = str_starts_with($signature, 'oyiso-') ? $signature : Oyiso_Agent_Native_Model::GEMINI_SIG . $signature;
+            return new MessagePart($part->getFunctionCall(), $part->getChannel(), $tagged);
+        }
+        return $part;
     }
 }

@@ -114,6 +114,54 @@ try {
     $cleared = Oyiso_Secrets::mergeSubmittedSecrets(['bot_token' => Oyiso_Secrets::CLEAR_SENTINEL], $resolved, true);
     $check($cleared['bot_token'] === '', 'Explicit clear sentinel wipes secret.');
 
+    // 5b. H1/H2/H3 regressions: client redaction preserves group secret metadata, exposes scalar secret meta, and ID-based rows never cross-leak secrets by index
+    $redactedClient = Oyiso_Secrets::redactOptionsForClient($resolved);
+    $check(($redactedClient['oyiso_registration_captcha_options']['turnstile_secret_key'] ?? null) === '', 'redactOptionsForClient strips turnstile_secret_key.');
+    $check(
+        !empty($redactedClient['woo_new_order_email_forward_options']['wecom_webhooks'][0]['__has_secret_wecom_webhook_key'])
+        && !empty($redactedClient['woo_new_order_email_forward_options']['wecom_webhooks'][0]['__secret_ref_wecom_webhook_key'])
+        && ($redactedClient['woo_new_order_email_forward_options']['wecom_webhooks'][0]['wecom_webhook_key'] ?? null) === '',
+        'redactOptionsForClient preserves __has_secret_* and __secret_ref_* on group rows.'
+    );
+    $secretMeta = Oyiso_Secrets::clientSecretMeta($resolved);
+    $check(
+        ($secretMeta['oyiso_registration_captcha_options.turnstile_secret_key']['has_secret'] ?? false) === true
+        && ($secretMeta['woo_new_order_email_render_api_key']['has_secret'] ?? false) === true,
+        'clientSecretMeta reports accurate has_secret status for scalar secrets.'
+    );
+    $existingIdChannels = [
+        'oyiso_notify_channels' => [
+            'wecom_webhooks' => [
+                ['id' => 'wc_finance', 'name' => '财务群', 'enabled' => true, 'wecom_webhook_key' => 'FINANCE_SECRET_KEY_1111'],
+                ['id' => 'wc_ops', 'name' => '运营群', 'enabled' => true, 'wecom_webhook_key' => ''],
+            ],
+            'telegram_channels' => [
+                ['id' => 'tg_a', 'name' => 'TG A', 'enabled' => true, 'bot_token' => '111111:TOKEN_A_SECRET'],
+                ['id' => 'tg_b', 'name' => 'TG B', 'enabled' => true, 'bot_token' => ''],
+            ],
+        ],
+    ];
+    $reorderedAndReplaced = Oyiso_Secrets::mergeSubmittedSecrets([
+        'oyiso_notify_channels' => [
+            'wecom_webhooks' => [
+                ['id' => 'wc_new_draft', 'name' => '新群', 'enabled' => true, 'wecom_webhook_key' => ''],
+            ],
+            'telegram_channels' => [
+                ['id' => 'tg_b', 'name' => 'TG B moved first', 'enabled' => true, 'bot_token' => ''],
+                ['id' => 'tg_a', 'name' => 'TG A moved second', 'enabled' => true, 'bot_token' => ''],
+            ],
+        ],
+    ], $existingIdChannels, true);
+    $check(
+        ($reorderedAndReplaced['oyiso_notify_channels']['wecom_webhooks'][0]['wecom_webhook_key'] ?? null) === '',
+        'Deleting an ID-bearing channel and inserting a new blank channel at index 0 must never inherit the deleted channel secret.'
+    );
+    $check(
+        ($reorderedAndReplaced['oyiso_notify_channels']['telegram_channels'][0]['bot_token'] ?? null) === ''
+        && ($reorderedAndReplaced['oyiso_notify_channels']['telegram_channels'][1]['bot_token'] ?? null) === '111111:TOKEN_A_SECRET',
+        'Reordering ID-bearing channels without secret_ref matches strictly by channel id and never steals index 0 secret.'
+    );
+
     // 6. Backup export redacts all secrets & vault refs by default; restore preserves existing secrets & sanitizes invalid fields
     $doc = Oyiso_Plugin_Backup::document();
     $check(is_string($doc), 'Backup document encodes cleanly.');

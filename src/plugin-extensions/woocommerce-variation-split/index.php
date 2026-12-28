@@ -543,18 +543,15 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
 
             if (!empty($created) && function_exists('wc_update_product_lookup_tables_column')) {
                 wc_update_product_lookup_tables_column('sku');
+                wc_update_product_lookup_tables_column('global_unique_id');
             }
 
-            // 仅在至少成功拆分或已存在拆分结果时处理原产品；部分拆分且仍有未拆分变体时保留原产品
+            // 仅在全部变体拆分成功且无失败项时才处理原产品；部分拆分或存在失败项时保留原产品
             $original_kept_for_partial = false;
-            if (!empty($created) || $skipped > 0) {
-                if ($is_partial_selection && $config['original_product_action'] !== 'keep') {
-                    $existing_all = self::findExistingSplitProducts($all_variations);
-                    if (count($existing_all) < count($all_variations)) {
-                        $original_kept_for_partial = true;
-                    } else {
-                        self::handleOriginalProduct($product, $config['original_product_action']);
-                    }
+            if ((!empty($created) || $skipped > 0) && $config['original_product_action'] !== 'keep') {
+                $existing_all = self::findExistingSplitProducts($all_variations);
+                if (!empty($errors) || count($existing_all) < count($all_variations)) {
+                    $original_kept_for_partial = true;
                 } else {
                     self::handleOriginalProduct($product, $config['original_product_action']);
                 }
@@ -617,26 +614,22 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 $pending_sku = self::computeVariationSku($parent, $variation);
             }
 
-            // GTIN
+            // GTIN（延迟到保存后通过 post_meta 写入，避免 WC 9.2+ 在源变体尚未移除前触发唯一性冲突异常）
             if (in_array('gtin', $copy_fields, true)) {
                 if (method_exists($variation, 'get_global_unique_id')) {
-                    $gtin = $variation->get_global_unique_id();
+                    $gtin = (string) $variation->get_global_unique_id();
                 } else {
-                    $gtin = get_post_meta($variation->get_id(), '_gtin', true);
+                    $gtin = (string) get_post_meta($variation->get_id(), '_gtin', true);
                 }
-                if ($gtin) {
-                    if (method_exists($new_product, 'set_global_unique_id')) {
-                        $new_product->set_global_unique_id($gtin);
-                    } else {
-                        // 延迟到保存后写 meta
-                        $pending_gtin = $gtin;
-                    }
+                if ($gtin !== '') {
+                    $pending_gtin = $gtin;
                 }
             }
 
-            // 库存
+            // 库存（父级统一管理库存时 get_manage_stock() 返回 'parent'，需归一化为 true 以保留库存数量）
             if (in_array('stock', $copy_fields, true)) {
-                $new_product->set_manage_stock($variation->get_manage_stock());
+                $manage_stock = $variation->get_manage_stock();
+                $new_product->set_manage_stock($manage_stock === true || $manage_stock === 'parent');
                 $new_product->set_stock_quantity($variation->get_stock_quantity());
                 $new_product->set_stock_status($variation->get_stock_status());
                 $new_product->set_backorders($variation->get_backorders());

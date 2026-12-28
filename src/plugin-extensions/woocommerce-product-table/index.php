@@ -1518,14 +1518,45 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             ];
         }
 
+        /** @return array{min: string, max: string} */
+        private static function getVariableSalePriceRange($product): array
+        {
+            if (!method_exists($product, 'get_variation_prices')) {
+                return ['min' => '', 'max' => ''];
+            }
+            $prices = $product->get_variation_prices(false);
+            $salePrices = is_array($prices['sale_price'] ?? null) ? $prices['sale_price'] : [];
+            $regularPrices = is_array($prices['regular_price'] ?? null) ? $prices['regular_price'] : [];
+            $discounted = [];
+            foreach ($salePrices as $vid => $sale) {
+                $saleStr = (string) $sale;
+                $regularStr = isset($regularPrices[$vid]) ? (string) $regularPrices[$vid] : '';
+                if ($saleStr !== '' && is_numeric($saleStr) && $regularStr !== '' && is_numeric($regularStr) && (float) $saleStr < (float) $regularStr) {
+                    $discounted[] = $saleStr;
+                }
+            }
+            if ($discounted === []) {
+                return ['min' => '', 'max' => ''];
+            }
+            usort($discounted, static fn(string $a, string $b): int => (float) $a <=> (float) $b);
+            return [
+                'min' => $discounted[0],
+                'max' => $discounted[count($discounted) - 1],
+            ];
+        }
+
         private static function getProductNumericPrice($product, string $price_type): ?float
         {
             if ($product->is_type('variable')) {
-                $val = $price_type === 'regular' && method_exists($product, 'get_variation_regular_price')
-                    ? (string) $product->get_variation_regular_price('min', false)
-                    : ($price_type === 'sale' && method_exists($product, 'get_variation_sale_price')
-                        ? (string) $product->get_variation_sale_price('min', false)
-                        : '');
+                if ($price_type === 'regular') {
+                    $val = method_exists($product, 'get_variation_regular_price')
+                        ? (string) $product->get_variation_regular_price('min', false)
+                        : '';
+                } elseif ($price_type === 'sale') {
+                    $val = self::getVariableSalePriceRange($product)['min'];
+                } else {
+                    $val = '';
+                }
                 return $val !== '' && is_numeric($val) ? (float) $val : null;
             }
             $val = $price_type === 'regular' ? (string) $product->get_regular_price() : (string) $product->get_sale_price();
@@ -1588,9 +1619,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     $max = (string) $product->get_variation_regular_price('max', false);
                 }
 
-                if ($price_type === 'sale' && method_exists($product, 'get_variation_sale_price')) {
-                    $min = (string) $product->get_variation_sale_price('min', false);
-                    $max = (string) $product->get_variation_sale_price('max', false);
+                if ($price_type === 'sale') {
+                    $saleRange = self::getVariableSalePriceRange($product);
+                    $min = $saleRange['min'];
+                    $max = $saleRange['max'];
                 }
 
                 if ($min === '' && $max === '') {

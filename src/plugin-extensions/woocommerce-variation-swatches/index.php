@@ -441,8 +441,15 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 if (!is_string($key) || !str_starts_with($key, 'attribute_') || !is_scalar($val)) {
                     continue;
                 }
-                $cleanKey = 'attribute_' . sanitize_title(substr($key, 10));
-                $variation[$cleanKey] = wc_clean((string) $val);
+                $attrSlug = sanitize_title(substr($key, 10));
+                $cleanKey = 'attribute_' . $attrSlug;
+                $rawVal = (string) $val;
+                if (taxonomy_exists($attrSlug) || taxonomy_exists(rawurldecode($attrSlug))) {
+                    $variation[$cleanKey] = sanitize_title($rawVal);
+                } else {
+                    $charset = get_bloginfo('charset');
+                    $variation[$cleanKey] = trim(wp_strip_all_tags(html_entity_decode($rawVal, ENT_QUOTES, is_string($charset) && $charset !== '' ? $charset : 'UTF-8')));
+                }
             }
 
             $product = wc_get_product($productId);

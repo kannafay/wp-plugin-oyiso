@@ -361,6 +361,19 @@ final class Oyiso_Post_Editor
             $settings['tinymce'] = false;
             $settings['quicktags'] = false;
             $settings['media_buttons'] = false;
+            // When user_can_richedit() is true, format_to_edit() skips esc_textarea() expecting TinyMCE's
+            // format_for_editor filter inside _WP_Editors::editor(). Re-apply one-shot HTML escaping so
+            // <textarea id="content"> never outputs unescaped post_content that corrupts code blocks/entities.
+            if (function_exists('user_can_richedit') && user_can_richedit() && function_exists('format_for_editor')) {
+                $escapeOnce = null;
+                $escapeOnce = static function (mixed $content) use (&$escapeOnce): string {
+                    if ($escapeOnce !== null) {
+                        remove_filter('the_editor_content', $escapeOnce, 10);
+                    }
+                    return format_for_editor(is_string($content) ? $content : '', 'html');
+                };
+                add_filter('the_editor_content', $escapeOnce, 10, 1);
+            }
             return $settings;
         }, 99, 2);
         add_filter('admin_body_class', static function (mixed $classes): string {

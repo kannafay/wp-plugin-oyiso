@@ -1351,9 +1351,25 @@
         const id = runId;
         changing.add(change.id); controls(); renderChanges(run.changes);
         try {
+            if (!window.oyisoAgentPage) throw new Error('请在对应的内容编辑页使用此操作。');
+            if (change.status === 'pending' && typeof window.oyisoAgentPage.check === 'function') {
+                const preFields = {};
+                const base = change.before && typeof change.before === 'object' ? change.before : {};
+                for (const [key, value] of Object.entries(change.after && typeof change.after === 'object' ? change.after : {})) {
+                    if (value !== base[key]) preFields[key] = value;
+                }
+                const prePayload = {
+                    post_id: change.post_id || change.product_id,
+                    expected: change.editor_before || base,
+                    fields: preFields,
+                };
+                window.oyisoAgentPage.check(prePayload);
+                if (typeof window.oyisoAgentPage.validateFields === 'function') {
+                    window.oyisoAgentPage.validateFields(prePayload);
+                }
+            }
             const payload = await api(`runs/${id}/content/${change.id}`, { method: 'POST', body: JSON.stringify({ action: 'editor', kind }) });
             if (id !== runId) return;
-            if (!window.oyisoAgentPage) throw new Error('请在对应的内容编辑页使用此操作。');
             window.oyisoAgentPage.apply(payload);
             const next = await api(`runs/${id}/content/${change.id}`, { method: 'POST', body: JSON.stringify({ action: 'filled', kind, signature: payload.signature }) });
             if (id === runId) {

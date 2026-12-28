@@ -97,6 +97,28 @@
         if (!baselines.some(fields => Object.entries(fields).every(([key, expected]) => sameField(key, current.fields[key], expected)))) throw new Error('编辑器内容已改变，旧方案已过期。请重新发送修改要求生成新方案。');
         return current;
     }
+    function validateFields(payload) {
+        const fields = payload?.fields && typeof payload.fields === 'object' ? payload.fields : {};
+        const store = blockEditor();
+        if (store) {
+            for (const [key, value] of Object.entries(fields)) {
+                if (Object.hasOwn(seo, key)) {
+                    if (!input(seo[key])) throw new Error('当前编辑器没有可用的 SEO 字段，请使用保存到站点。');
+                } else if (!['title', 'content', 'excerpt', 'description', 'short_description'].includes(key)) {
+                    throw new Error('当前区块编辑器不支持此字段。');
+                } else if (key === 'content' || key === 'description') {
+                    if (!window.wp.blocks?.parse) throw new Error('当前区块编辑器尚未就绪，请稍后重试。');
+                    const blocks = window.wp.blocks.parse(value);
+                    if (blocks.some(block => block.isValid === false)) throw new Error('生成的区块结构无效，未填入编辑器。请重新生成方案。');
+                }
+            }
+        } else {
+            const ids = { title: 'title', content: 'content', description: 'content', excerpt: 'excerpt', short_description: 'excerpt', ...seo };
+            for (const key of Object.keys(fields)) {
+                if (!input(ids[key])) throw new Error('当前编辑器没有对应字段，未填入内容。');
+            }
+        }
+    }
     function apply(payload) {
         check(payload);
         const store = blockEditor();
@@ -138,6 +160,6 @@
     const changed = () => { clearTimeout(timer); timer = setTimeout(refresh, 150); };
     document.addEventListener('input', changed); document.addEventListener('change', changed);
     window.wp?.data?.subscribe?.(changed);
-    window.oyisoAgentPage = { snapshot, apply, check, refresh, sameField };
+    window.oyisoAgentPage = { snapshot, apply, check, validateFields, refresh, sameField };
     refresh();
 })();

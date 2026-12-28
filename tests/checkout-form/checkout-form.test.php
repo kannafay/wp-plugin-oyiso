@@ -509,6 +509,11 @@ try {
     $storeResult = Oyiso_WC_Checkout_Protection::validateStoreApi(null, rest_get_server(), $storeReq);
     $check(is_wp_error($storeResult), 'Checkout protection must reject markup injection in Store API custom additional_fields.');
 
+    $storeNoteReq = new WP_REST_Request('POST', '/wc/store/v1/checkout');
+    $storeNoteReq->set_param('customer_note', '<script>alert(1)</script>');
+    $storeNoteResult = Oyiso_WC_Checkout_Protection::validateStoreApi(null, rest_get_server(), $storeNoteReq);
+    $check(is_wp_error($storeNoteResult), 'Checkout protection must reject markup injection in Store API customer_note.');
+
     // 6. Settings REST API GET & PATCH validation
     wp_set_current_user($adminId);
     update_option('oyiso', ['oyiso_rest_api_enabled' => '1']);

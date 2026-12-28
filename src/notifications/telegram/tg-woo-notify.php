@@ -462,7 +462,7 @@ if (!function_exists('oyiso_get_customer_profile')) {
         }
 
         $effectiveStatuses = oyiso_get_customer_profile_effective_statuses();
-        $effectiveWcStatuses = array_map(static fn(string $s): string => 'wc-' . ltrim($s, 'wc-'), $effectiveStatuses);
+        $effectiveWcStatuses = array_map(static fn(string $s): string => str_starts_with($s, 'wc-') ? $s : 'wc-' . $s, $effectiveStatuses);
         $historicalOrderCount = 0;
         $historicalCancelledCount = 0;
         $historicalCompletedCount = 0;

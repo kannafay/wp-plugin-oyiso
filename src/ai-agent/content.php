@@ -193,6 +193,9 @@ final class Oyiso_Agent_Content
                     $items[$index]['status'] = 'filled';
                 } elseif ($action === 'dismiss') {
                     if ($change['status'] !== 'pending') return new WP_Error('agent_content_state', '此方案已经处理，不能再取消。', ['status' => 409]);
+                    if ($workflow !== null && ($workflow['phase'] ?? '') === 'awaiting_save') {
+                        Oyiso_Agent_Proposal_Workflow::clearWatch($run, $group, $index);
+                    }
                     $items[$index]['status'] = 'dismissed';
                 }
                 elseif (!$product) {

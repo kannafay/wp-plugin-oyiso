@@ -198,7 +198,7 @@ function ProductCard({ change, index, view, commands }) {
     const status = view.proposalLabel(change) || (trash ? trashStates : savedStates)[change.status] || change.status;
     const review = trash ? null : view.editorReview(change.product_id, change);
     const canFill = !trash && view.canFillProposal(change) && review.inEditor && ['pending', 'filled'].includes(change.status);
-    const canApply = !trash && change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending') && !canFill;
+    const canApply = !trash && change.status === 'pending' && (!change.workflow || ['pending', 'awaiting_save'].includes(change.workflow.phase)) && !canFill;
     const action = change.status === 'applied' ? 'revert' : 'apply';
     const permitted = view.mayWrite(`oyiso/${action}-product-update`);
     const working = view.changing.has(change.id);
@@ -240,7 +240,7 @@ function ContentActions({ change, view, commands }) {
     const applied = change.status === 'applied';
     const fillable = ['pending', 'filled'].includes(change.status);
     const canFill = inEditor && view.canFillProposal(change) && !draft && fillable;
-    const canApply = change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending');
+    const canApply = change.status === 'pending' && (!change.workflow || ['pending', 'awaiting_save'].includes(change.workflow.phase));
     if (!canApply && !canFill && !(applied && !draft)) return null;
     const permission = draft ? 'oyiso/create-post-draft' : applied ? 'oyiso/revert-post-update' : 'oyiso/apply-post-update';
     const permitted = view.mayWrite(permission);

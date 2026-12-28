@@ -29,6 +29,8 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
 {
     private const LOCAL_CALL = 'oyiso-gemini-local-';
     private const REDACTED_THOUGHT = 'oyiso-anthropic-redacted:';
+    public const ANTHROPIC_SIG = 'oyiso-anthropic-sig:';
+    public const GEMINI_SIG = 'oyiso-gemini-sig:';
     private const RESPONSES_ITEM = 'oyiso-openai-item:';
 
     /** @param (Closure(string):void)|null $onText */
@@ -263,17 +265,35 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
             return $anthropic ? ['type' => $file->isImage() ? 'image' : 'document', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => $file->getBase64Data()]] : ['inlineData' => ['mimeType' => $mime, 'data' => $file->getBase64Data()]];
         }
         $signature = $part->getThoughtSignature();
+        $geminiSignature = null;
+        if (!$anthropic && $signature !== null) {
+            if (str_starts_with($signature, self::GEMINI_SIG)) {
+                $geminiSignature = substr($signature, strlen(self::GEMINI_SIG));
+            } elseif (!str_starts_with($signature, 'oyiso-')) {
+                $geminiSignature = $signature;
+            }
+        }
         if ($part->getType()->isText()) {
             $text = $part->getText() ?? '';
             if ($anthropic && $part->getChannel()->isThought()) {
                 if ($signature === null) {
                     return null;
                 }
-                return str_starts_with($signature, self::REDACTED_THOUGHT)
-                    ? ['type' => 'redacted_thinking', 'data' => substr($signature, strlen(self::REDACTED_THOUGHT))]
-                    : ['type' => 'thinking', 'thinking' => $text, 'signature' => $signature];
+                if (str_starts_with($signature, self::REDACTED_THOUGHT)) {
+                    return ['type' => 'redacted_thinking', 'data' => substr($signature, strlen(self::REDACTED_THOUGHT))];
+                }
+                if (str_starts_with($signature, self::ANTHROPIC_SIG)) {
+                    return ['type' => 'thinking', 'thinking' => $text, 'signature' => substr($signature, strlen(self::ANTHROPIC_SIG))];
+                }
+                if (!str_starts_with($signature, 'oyiso-')) {
+                    return ['type' => 'thinking', 'thinking' => $text, 'signature' => $signature];
+                }
+                return null;
             }
-            if ($text === '' && ($anthropic || $signature === null)) {
+            if (!$anthropic && $part->getChannel()->isThought() && $signature !== null && $geminiSignature === null) {
+                return null;
+            }
+            if ($text === '' && ($anthropic || $geminiSignature === null)) {
                 return null;
             }
             $data = $anthropic ? ['type' => 'text', 'text' => $text] : ['text' => $text];
@@ -303,8 +323,8 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         } else {
             throw new InvalidArgumentException('Oyiso 模型预设当前仅支持文本和工具调用。');
         }
-        if (!$anthropic && $signature !== null) {
-            $data['thoughtSignature'] = $signature;
+        if (!$anthropic && $geminiSignature !== null) {
+            $data['thoughtSignature'] = $geminiSignature;
         }
         return $data;
     }
@@ -353,7 +373,10 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
     /** @param array<string, mixed> $data */
     private function outputPart(array $data, bool $anthropic): MessagePart
     {
-        $signature = isset($data[$anthropic ? 'signature' : 'thoughtSignature']) ? self::text($data[$anthropic ? 'signature' : 'thoughtSignature']) : null;
+        $rawSignature = isset($data[$anthropic ? 'signature' : 'thoughtSignature']) ? self::text($data[$anthropic ? 'signature' : 'thoughtSignature']) : null;
+        $signature = $rawSignature === null
+            ? null
+            : ($anthropic ? self::ANTHROPIC_SIG . $rawSignature : self::GEMINI_SIG . $rawSignature);
         $type = $data['type'] ?? '';
         if ($anthropic && $type === 'redacted_thinking') {
             return new MessagePart('', MessagePartChannelEnum::thought(), self::REDACTED_THOUGHT . self::text($data['data'] ?? null));

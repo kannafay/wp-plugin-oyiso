@@ -1336,8 +1336,12 @@ final class Oyiso_WC_Post_Product_Cards
     public static function parseDeclarativeShortcodeItems(array $atts): array
     {
         $rawIds = is_string($atts['ids'] ?? null) ? trim($atts['ids']) : '';
-        $rawId = $atts['id'] ?? ($atts['product_id'] ?? '');
-        $rawVar = $atts['variation'] ?? ($atts['variation_id'] ?? '');
+        $idPrimary = is_scalar($atts['id'] ?? null) ? trim((string) $atts['id']) : '';
+        $idAlias = is_scalar($atts['product_id'] ?? null) ? trim((string) $atts['product_id']) : '';
+        $rawId = $idPrimary !== '' ? $idPrimary : $idAlias;
+        $varPrimary = is_scalar($atts['variation'] ?? null) ? trim((string) $atts['variation']) : '';
+        $varAlias = is_scalar($atts['variation_id'] ?? null) ? trim((string) $atts['variation_id']) : '';
+        $rawVar = $varPrimary !== '' ? $varPrimary : $varAlias;
         $badge = is_string($atts['badge'] ?? null)
             ? sanitize_text_field(mb_substr(trim($atts['badge']), 0, 24))
             : '';
@@ -1410,6 +1414,8 @@ final class Oyiso_WC_Post_Product_Cards
         $declarativeItems = self::parseDeclarativeShortcodeItems($parsed);
         $hasDeclarativeAttrs = trim((string) $parsed['id']) !== ''
             || trim((string) $parsed['product_id']) !== ''
+            || trim((string) $parsed['variation']) !== ''
+            || trim((string) $parsed['variation_id']) !== ''
             || trim((string) $parsed['ids']) !== '';
         $isDeclarative = $hasDeclarativeAttrs || $declarativeItems !== [];
         $titleOverride = is_string($parsed['title']) ? sanitize_text_field(mb_substr(trim($parsed['title']), 0, 60)) : '';

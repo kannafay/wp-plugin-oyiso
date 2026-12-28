@@ -1017,7 +1017,133 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
     );
 }
 
-function applyOptionsToFields(previous, options, accentDefaults = null, brandAccent = null) {
+function secretOptionPath(name) {
+    if (typeof name !== 'string' || !name.startsWith('oyiso[')) return '';
+    return [...name.matchAll(/\[([^\]]+)\]/g)]
+        .map(match => match[1])
+        .filter(part => part !== '' && !/^\d+$/.test(part))
+        .join('.');
+}
+
+function normalizeSavedSecretSnapshot(snapshot, secretMeta, secretGroups) {
+    if (!snapshot || typeof snapshot !== 'object') return snapshot;
+    let next = snapshot;
+    const ensureClone = () => {
+        if (next === snapshot) next = { ...snapshot };
+        return next;
+    };
+
+    if (secretMeta && typeof secretMeta === 'object') {
+        for (const path of Object.keys(secretMeta)) {
+            const parts = path.split('.');
+            if (parts.length === 1 && Object.hasOwn(next, parts[0])) {
+                ensureClone()[parts[0]] = '';
+            } else if (parts.length === 2 && next[parts[0]] && typeof next[parts[0]] === 'object' && !Array.isArray(next[parts[0]]) && Object.hasOwn(next[parts[0]], parts[1])) {
+                ensureClone()[parts[0]] = { ...next[parts[0]], [parts[1]]: '' };
+            }
+        }
+    }
+
+    if (secretGroups && typeof secretGroups === 'object') {
+        for (const [groupPath, serverRows] of Object.entries(secretGroups)) {
+            if (!Array.isArray(serverRows)) continue;
+            const [parent, group] = groupPath.split('.');
+            if (!parent || !group) continue;
+            const parentVal = next[parent];
+            if (!parentVal || typeof parentVal !== 'object' || Array.isArray(parentVal) || !Array.isArray(parentVal[group])) {
+                continue;
+            }
+            const nextRows = parentVal[group].map((row, idx) => {
+                if (!row || typeof row !== 'object') return row;
+                const srvRow = serverRows[idx] && typeof serverRows[idx] === 'object' ? serverRows[idx] : {};
+                const copy = { ...row };
+                for (const key of Object.keys(copy)) {
+                    if (copy[key] === '__oyiso_secret_clear__') {
+                        copy[key] = '';
+                    }
+                    if (key.startsWith('__secret_ref_')) {
+                        const secretKey = key.slice('__secret_ref_'.length);
+                        if (Object.hasOwn(copy, secretKey)) copy[secretKey] = '';
+                        if (typeof srvRow[key] === 'string' && srvRow[key] !== '') {
+                            copy[key] = srvRow[key];
+                        } else {
+                            delete copy[key];
+                        }
+                    }
+                }
+                for (const [srvKey, srvVal] of Object.entries(srvRow)) {
+                    if (srvKey.startsWith('__secret_ref_') && typeof srvVal === 'string' && srvVal !== '') {
+                        const secretKey = srvKey.slice('__secret_ref_'.length);
+                        if (Object.hasOwn(copy, secretKey)) copy[secretKey] = '';
+                        copy[srvKey] = srvVal;
+                    }
+                }
+                return copy;
+            });
+            ensureClone()[parent] = { ...parentVal, [group]: nextRows };
+        }
+    }
+
+    return next;
+}
+
+function collectTouchedSecretKeys(previousFields, nextFields, rawSnapshot, secretMeta, secretGroups) {
+    const keys = [];
+    if (!secretMeta && !secretGroups) return keys;
+    for (let i = 0; i < nextFields.length; i++) {
+        const prev = previousFields[i];
+        const next = nextFields[i];
+        if (!prev || !next) continue;
+        const path = secretOptionPath(next.name);
+        if (!path) continue;
+
+        if (secretMeta && Object.hasOwn(secretMeta, path)) {
+            const submitted = readByName(rawSnapshot, next.name);
+            const submittedNonEmpty = typeof submitted === 'string' && submitted !== '';
+            if (submittedNonEmpty || Boolean(prev.has_secret) !== Boolean(next.has_secret) || (prev.masked_hint || '') !== (next.masked_hint || '')) {
+                keys.push(next.key);
+            }
+            continue;
+        }
+
+        if (next.type === 'group' && secretGroups && Array.isArray(secretGroups[path])) {
+            const submittedRows = readByName(rawSnapshot, next.name);
+            const secretChildIds = (next.fields || [])
+                .filter(child => child && typeof child.class === 'string' && child.class.includes('oyiso-secret-field') && child.id)
+                .map(child => child.id);
+            let touched = false;
+            if (Array.isArray(submittedRows) && secretChildIds.length > 0) {
+                for (const row of submittedRows) {
+                    if (!row || typeof row !== 'object') continue;
+                    if (secretChildIds.some(id => typeof row[id] === 'string' && row[id] !== '')) {
+                        touched = true;
+                        break;
+                    }
+                }
+            }
+            if (!touched && secretChildIds.length > 0) {
+                const prevRows = Array.isArray(prev.value) ? prev.value : [];
+                const nextRows = Array.isArray(next.value) ? next.value : [];
+                if (prevRows.length === nextRows.length) {
+                    for (let r = 0; r < nextRows.length; r++) {
+                        const pr = prevRows[r] || {};
+                        const nr = nextRows[r] || {};
+                        if (secretChildIds.some(id => Boolean(pr['__has_secret_' + id]) !== Boolean(nr['__has_secret_' + id]) || (pr['__secret_ref_' + id] || '') !== (nr['__secret_ref_' + id] || ''))) {
+                            touched = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (touched) {
+                keys.push(next.key);
+            }
+        }
+    }
+    return keys;
+}
+
+function applyOptionsToFields(previous, options, accentDefaults = null, brandAccent = null, secretMeta = null, secretGroups = null) {
     if (!options || typeof options !== 'object') return previous;
     const savedNamespaces = new Set((Array.isArray(options.agent_mcp_namespaces) ? options.agent_mcp_namespaces : []).filter(Boolean));
     const resolvedBrand = typeof brandAccent === 'string' && isHexColor(brandAccent) ? brandAccent.trim().toLowerCase() : null;
@@ -1114,6 +1240,22 @@ function applyOptionsToFields(previous, options, accentDefaults = null, brandAcc
                 ...field,
                 default: syncedDefault,
                 ...(field.widget_data ? { widget_data: { ...field.widget_data, default: syncedDefault } } : {}),
+            };
+        }
+        const secretPath = secretOptionPath(nextField.name);
+        if (secretPath && secretMeta && Object.hasOwn(secretMeta, secretPath)) {
+            const meta = secretMeta[secretPath] || {};
+            return {
+                ...nextField,
+                value: '',
+                has_secret: Boolean(meta.has_secret),
+                masked_hint: typeof meta.masked_hint === 'string' ? meta.masked_hint : '',
+            };
+        }
+        if (nextField.type === 'group' && secretPath && secretGroups && Array.isArray(secretGroups[secretPath])) {
+            return {
+                ...nextField,
+                value: secretGroups[secretPath],
             };
         }
         if (nextValue === undefined) {
@@ -2263,11 +2405,17 @@ function Settings({ schema, config, form }) {
             const brandAccent = typeof result.data.storefront_brand_accent === 'string'
                 ? result.data.storefront_brand_accent
                 : null;
+            const secretMeta = result.data.secret_meta && typeof result.data.secret_meta === 'object'
+                ? result.data.secret_meta
+                : null;
+            const secretGroups = result.data.secret_groups && typeof result.data.secret_groups === 'object'
+                ? result.data.secret_groups
+                : null;
             if (operation === 'save' && rejected.length === 0 && snapshot) {
                 const syncedOptions = result.data.synced_options && typeof result.data.synced_options === 'object'
                     ? result.data.synced_options
                     : null;
-                const effectiveSnapshot = syncedOptions ? { ...snapshot } : snapshot;
+                let effectiveSnapshot = syncedOptions ? { ...snapshot } : snapshot;
                 if (syncedOptions) {
                     for (const [optKey, optValue] of Object.entries(syncedOptions)) {
                         if (optValue && typeof optValue === 'object' && !Array.isArray(optValue)
@@ -2278,6 +2426,7 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
+                effectiveSnapshot = normalizeSavedSecretSnapshot(effectiveSnapshot, secretMeta, secretGroups);
                 baselineSettingsRef.current = effectiveSnapshot;
                 baselineSnapshot.current = JSON.stringify(effectiveSnapshot);
                 if (window.tinymce?.editors?.length) {
@@ -2288,11 +2437,21 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
-                const nextFields = applyOptionsToFields(baselineFieldsRef.current, effectiveSnapshot, accentDefaults, brandAccent);
+                const prevFields = baselineFieldsRef.current;
+                const nextFields = applyOptionsToFields(prevFields, effectiveSnapshot, accentDefaults, brandAccent, secretMeta, secretGroups);
+                const remountSecretKeys = collectTouchedSecretKeys(prevFields, nextFields, snapshot, secretMeta, secretGroups);
                 baselineFieldsRef.current = nextFields;
                 setBaselineFields(nextFields);
                 setUndoOverrides({});
-                setFieldRevertEpochs({});
+                if (remountSecretKeys.length > 0) {
+                    setFieldRevertEpochs(prev => {
+                        const next = { ...prev };
+                        for (const key of remountSecretKeys) {
+                            next[key] = (next[key] || 0) + 1;
+                        }
+                        return next;
+                    });
+                }
             } else if (operation === 'reset_fields' && resetIds.length > 0) {
                 const syncedOptionKeys = result.data.synced_options && typeof result.data.synced_options === 'object'
                     ? Object.keys(result.data.synced_options)
@@ -2308,7 +2467,7 @@ function Settings({ schema, config, form }) {
                 const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
                 if (serverOptions) {
                     const currentFields = baselineFieldsRef.current;
-                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, accentDefaults, brandAccent);
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, accentDefaults, brandAccent, secretMeta, secretGroups);
                     const nextFields = currentFields.map((field, index) => (matchesReset(field) ? updatedAll[index] : field));
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
@@ -2355,7 +2514,7 @@ function Settings({ schema, config, form }) {
                 }
             } else if (operation !== 'save') {
                 if (result.data.options && typeof result.data.options === 'object') {
-                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options, accentDefaults, brandAccent);
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options, accentDefaults, brandAccent, secretMeta, secretGroups);
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
                 }
@@ -2581,9 +2740,11 @@ function Settings({ schema, config, form }) {
                 throw new Error(saveErrorMessage(response, result));
             }
             const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
+            const secretMeta = result.data.secret_meta && typeof result.data.secret_meta === 'object' ? result.data.secret_meta : null;
+            const secretGroups = result.data.secret_groups && typeof result.data.secret_groups === 'object' ? result.data.secret_groups : null;
             if (serverOptions && appliedKeys.length > 0) {
                 if (!dirty.current) {
-                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, serverOptions);
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, serverOptions, null, null, secretMeta, secretGroups);
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
                     setUndoOverrides({});
@@ -2597,7 +2758,7 @@ function Settings({ schema, config, form }) {
                         return Boolean(match && idSet.has(match[1]));
                     };
                     const currentFields = baselineFieldsRef.current;
-                    const updatedAll = applyOptionsToFields(currentFields, serverOptions);
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, null, null, secretMeta, secretGroups);
                     const nextFields = currentFields.map((field, index) => (matchesApplied(field) ? updatedAll[index] : field));
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
