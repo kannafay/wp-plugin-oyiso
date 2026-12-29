@@ -342,16 +342,16 @@
 }
 
 .oyiso-es-panel-link.is-primary {
-    border-color: #c5d3fa;
-    background: #f3f6ff;
-    color: #2e4de0;
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
+    background: var(--oyiso-color-primary-soft, color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 8%, #ffffff));
+    color: var(--oyiso-color-primary, #3858e9);
     box-shadow: none;
 }
 
 .oyiso-es-panel-link.is-primary:hover {
-    border-color: #9fb7f7;
-    background: #e7eeff;
-    color: #2444d6;
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 42%, transparent);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 13%, #ffffff);
+    color: var(--oyiso-color-primary-hover, #2444d6);
 }
 
 .oyiso-es-panel-link:focus,
@@ -361,7 +361,7 @@
 }
 
 .oyiso-es-panel-link:focus-visible {
-    box-shadow: 0 0 0 2px rgba(56, 88, 233, 0.22);
+    box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-es-panel-settings {
@@ -375,7 +375,7 @@
 }
 
 .oyiso-es-panel-settings:hover {
-    color: #3858e9;
+    color: var(--oyiso-color-primary, #3858e9);
 }
 
 /* Keep Publish box switch links clean on click */

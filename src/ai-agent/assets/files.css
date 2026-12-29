@@ -135,7 +135,7 @@
 
 .oyiso-agent-files button.oyiso-agent-files-thumb:hover {
     border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: 0 2px 6px rgba(56, 88, 233, 0.14);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 14%, transparent);
 }
 
 .oyiso-agent-files button.oyiso-agent-files-thumb:focus-visible {
@@ -238,7 +238,7 @@
     gap: 12px;
     margin: 0 0 12px;
     padding: 10px 14px;
-    border: 1px solid rgba(56, 88, 233, 0.2);
+    border: 1px solid color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 20%, transparent);
     border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.08));
     font-size: 13px;

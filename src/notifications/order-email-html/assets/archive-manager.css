@@ -381,7 +381,7 @@
 .oyiso-archive-record.is-active {
     background: #fff;
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 1px rgba(56, 88, 233, 0.14), 0 1px 3px rgba(56, 88, 233, 0.08);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 14%, transparent), 0 1px 3px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 8%, transparent);
 }
 
 .oyiso-archive-record-top {

@@ -422,7 +422,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-sidebar .oyiso-settings-brand-update:hover {
-    background: rgba(56, 88, 233, 0.16);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 16%, transparent);
     color: var(--oyiso-color-primary);
     text-decoration: none;
 }
@@ -1097,11 +1097,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
 }
 
 .oyiso-settings-save:hover:not(:disabled) {
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
 }
 
 .oyiso-settings-save:disabled {
@@ -1479,21 +1479,21 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.22);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 22%, transparent);
 }
 
 .oyiso-overview-action-primary:hover {
     border-color: transparent;
     background: var(--oyiso-color-primary-hover, #2d4ad4);
     color: #fff;
-    box-shadow: 0 2px 6px rgba(56, 88, 233, 0.26);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 26%, transparent);
 }
 
 .oyiso-overview-action-primary:focus:not(:focus-visible) {
     border-color: transparent;
     color: #fff;
     outline: none;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.22);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 22%, transparent);
 }
 
 /* WooCommerce Store Sales Overview Card */
@@ -1938,7 +1938,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     inline-size: 4px;
     block-size: 100%;
     border-radius: 999px;
-    background: rgba(56, 88, 233, 0.28);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     transform-origin: bottom;
     transform: scaleY(var(--bar-scale, 0.14));
     transition: background-color 140ms ease, transform 220ms var(--oyiso-settings-easing);
@@ -2147,7 +2147,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 .oyiso-chart-legend-pill[data-active="true"] {
-    border-color: rgba(56, 88, 233, 0.35);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 35%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
@@ -2158,7 +2158,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 
 .oyiso-chart-legend-pill--all {
     color: var(--oyiso-color-primary);
-    border-color: rgba(56, 88, 233, 0.25);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
     background: var(--oyiso-color-primary-soft);
     font-weight: 500;
 }
@@ -2332,17 +2332,17 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 .oyiso-views-ranking-rank[data-top="1"] {
-    background: rgba(56, 88, 233, 0.14);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 14%, transparent);
     color: var(--oyiso-color-primary);
 }
 
 .oyiso-views-ranking-rank[data-top="2"] {
-    background: rgba(56, 88, 233, 0.09);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 9%, transparent);
     color: var(--oyiso-color-primary);
 }
 
 .oyiso-views-ranking-rank[data-top="3"] {
-    background: rgba(56, 88, 233, 0.06);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, transparent);
     color: var(--oyiso-color-primary);
 }
 
@@ -2409,7 +2409,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     block-size: 4px;
     max-inline-size: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(56, 88, 233, 0.78) 0%, #3858e9 100%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--oyiso-color-primary) 78%, transparent) 0%, var(--oyiso-color-primary) 100%);
     transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2786,14 +2786,14 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
 }
 
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
 }
 
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled) {
@@ -2823,7 +2823,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
     border-color: transparent;
     color: #fff;
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
 }
 
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled):focus:not(:focus-visible) {
@@ -3869,7 +3869,7 @@ button.oyiso-copy-code .oyiso-copy-code-icon {
 }
 
 button.oyiso-copy-code:hover {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
@@ -3943,7 +3943,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 }
 
 .oyiso-var-chip:hover:not(:disabled) {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
@@ -4209,7 +4209,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 
 .oyiso-rich-editor-btn[data-active="true"] {
     background: var(--oyiso-color-primary-soft);
-    border-color: rgba(56, 88, 233, 0.22);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 22%, transparent);
     color: var(--oyiso-color-primary);
 }
 
@@ -4298,12 +4298,12 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     padding: 1px 5px;
     margin-inline: 2px;
     border-radius: 4px;
-    background: rgba(56, 88, 233, 0.09);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 9%, transparent);
     color: var(--oyiso-color-primary);
     font-family: var(--oyiso-font-mono);
     font-size: 12px;
     font-weight: 500;
-    box-shadow: inset 0 0 0 1px rgba(56, 88, 233, 0.22);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 22%, transparent);
 }
 
 .oyiso-rich-editor-prosemirror code {
@@ -7339,7 +7339,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-choice-radio[data-checked] {
     border-color: var(--oyiso-color-primary);
     background: var(--oyiso-color-primary);
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.22);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 22%, transparent);
 }
 
 .oyiso-choice-radio-indicator {
@@ -7386,8 +7386,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-radio-card[data-checked="true"] {
     border-color: var(--oyiso-color-primary);
-    background: rgba(56, 88, 233, 0.035);
-    box-shadow: 0 0 0 1px rgba(56, 88, 233, 0.12);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 3.5%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 12%, transparent);
 }
 
 .oyiso-radio-card[data-disabled="true"] {
@@ -7685,7 +7685,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-setting-group-slot[data-motion="enter"] > .oyiso-setting-group-slot-inner > .oyiso-setting-group-item {
     transform: translate3d(0, -6px, 0);
-    border-color: rgba(56, 88, 233, 0.36);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 36%, transparent);
 }
 
 .oyiso-setting-group-slot[data-motion="exit"] > .oyiso-setting-group-slot-inner > .oyiso-setting-group-item {
@@ -9623,11 +9623,11 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
 
 .oyiso-settings-dialog-confirm-primary {
     background: var(--oyiso-color-primary);
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
 }
 
 .oyiso-settings-dialog-confirm-primary:hover:not(:disabled) {
-    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
 }
 
 .oyiso-settings-dialog-cancel:focus-visible:not(:disabled),
@@ -9878,7 +9878,7 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
 }
 
 .oyiso-command-item[data-highlighted="true"] .oyiso-command-item-icon {
-    background: rgba(56, 88, 233, 0.12);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 12%, transparent);
     color: var(--oyiso-color-primary);
 }
 
@@ -9948,7 +9948,7 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
 .oyiso-command-mark {
     padding: 0 2px;
     border-radius: 3px;
-    background: rgba(56, 88, 233, 0.13);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 13%, transparent);
     color: var(--oyiso-color-primary);
     font-weight: 600;
 }
@@ -10857,7 +10857,7 @@ body.oyiso-welcome-open {
     inset: 0;
     z-index: 100000;
     background:
-        radial-gradient(960px 580px at 14% -8%, rgba(56, 88, 233, 0.065), transparent 62%),
+        radial-gradient(960px 580px at 14% -8%, color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6.5%, transparent), transparent 62%),
         var(--oyiso-sidebar);
     opacity: 0;
     transition: opacity 200ms ease;
@@ -11188,12 +11188,12 @@ body.oyiso-welcome-open {
 .oyiso-welcome-btn-primary {
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 25%, transparent);
 }
 
 .oyiso-welcome-btn-primary:hover:not(:disabled) {
     background: var(--oyiso-color-primary-hover);
-    box-shadow: 0 3px 10px rgba(56, 88, 233, 0.26);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 26%, transparent);
 }
 
 .oyiso-welcome-btn-primary:active:not(:disabled) {
@@ -11371,7 +11371,7 @@ body.oyiso-welcome-open {
 }
 
 .oyiso-welcome-preset[data-active="true"] {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
     font-weight: 600;
@@ -11920,12 +11920,12 @@ body.oyiso-welcome-open {
 }
 
 .oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:has(.oyiso-switch[data-checked]) {
-    border-color: rgba(56, 88, 233, 0.24);
-    background: linear-gradient(180deg, rgba(56, 88, 233, 0.035) 0%, var(--oyiso-bg) 62%);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 24%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 3.5%, transparent) 0%, var(--oyiso-bg) 62%);
 }
 
 .oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:has(.oyiso-switch[data-checked]):hover {
-    border-color: rgba(56, 88, 233, 0.38);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 38%, transparent);
 }
 
 .oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher > .oyiso-setting-title {

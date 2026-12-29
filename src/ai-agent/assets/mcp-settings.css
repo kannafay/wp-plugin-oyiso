@@ -95,15 +95,15 @@
 
 .oyiso-settings .oyiso-agent-write-picker.has-grants,
 .oyiso-agent-write-picker.has-grants {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.08));
     color: var(--oyiso-color-primary, #3858e9);
 }
 
 .oyiso-settings .oyiso-agent-write-picker.has-grants:hover,
 .oyiso-agent-write-picker.has-grants:hover {
-    border-color: rgba(56, 88, 233, 0.42);
-    background: rgba(56, 88, 233, 0.13);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 42%, transparent);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 13%, transparent);
     color: var(--oyiso-color-primary, #3858e9);
 }
 

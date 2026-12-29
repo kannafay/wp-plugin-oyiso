@@ -671,7 +671,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             background: var(--oyiso-upd-primary) !important;
             color: #ffffff !important;
             text-decoration: none !important;
-            box-shadow: 0 1px 2px rgba(56, 88, 233, 0.26);
+            box-shadow: 0 1px 2px color-mix(in srgb, var(--oyiso-upd-primary) 26%, transparent);
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn--primary:hover:not(:disabled),
         #oyiso-admin-update-modal a.oyiso-admin-update-btn--primary:hover:not(:disabled) {

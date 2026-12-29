@@ -5041,6 +5041,9 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     assert.match(settingsCss, /\.oyiso-captcha-preview-widget\s*\{[^}]*max-inline-size:\s*var\(--oyiso-field-width,\s*100%\);/);
     assert.match(settingsCss, /\.oyiso-ppc-template-widget\s*\{[^}]*max-width:\s*var\(--oyiso-field-width,\s*100%\);/);
     assert.match(settingsCss, /\.oyiso-ppc-preview-wrap\s*\{[^}]*max-width:\s*var\(--oyiso-field-width,\s*100%\);/);
+    assert.match(settingsCss, /\.oyiso-views-ranking-rank\[data-top="1"\]\s*\{[^}]*var\(--oyiso-color-primary/);
+    assert.match(settingsCss, /\.oyiso-views-ranking-bar-fill\s*\{[^}]*var\(--oyiso-color-primary/);
+    assert.doesNotMatch(settingsCss, /\.oyiso-views-ranking-bar-fill\s*\{[^}]*#3858e9/);
     assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
     assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*760px\)[\s\S]*?\.oyiso-dependent-disclosure-panel \.oyiso-settings-nested-panel > \.oyiso-setting/);

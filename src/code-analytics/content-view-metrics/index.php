@@ -962,7 +962,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 bottom: 2px;
                 z-index: 1;
                 width: 1px;
-                background: rgba(56, 88, 233, 0.24);
+                background: color-mix(in srgb, var(--oyiso-color-accent, #3858e9) 24%, transparent);
                 opacity: 0;
                 transform: translateX(-50%);
                 pointer-events: none;

@@ -160,7 +160,7 @@ const CHART_MARGIN = { top: 10, right: 12, left: 0, bottom: 0 };
 const CHART_DOMAIN_AUTO = [0, 'auto'];
 const REVENUE_DOMAIN_EMPTY = [0, 100];
 const VIEWS_DOMAIN_EMPTY = [0, 10];
-const CHART_TOOLTIP_CURSOR = { stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' };
+const CHART_TOOLTIP_CURSOR = { stroke: 'color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 35%, transparent)', strokeWidth: 1, strokeDasharray: '3 3' };
 const REVENUE_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' };
 const VIEWS_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-views)' };
 

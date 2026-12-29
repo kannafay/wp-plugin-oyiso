@@ -366,11 +366,11 @@
 }
 
 .oyiso-ppc-mb-result-row.is-picked {
-    background: rgba(56, 88, 233, 0.045);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 4.5%, transparent);
 }
 
 .oyiso-ppc-mb-result-row.is-picked:hover {
-    background: rgba(56, 88, 233, 0.08);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 8%, transparent);
 }
 
 .oyiso-ppc-mb-result-row.is-oos .oyiso-ppc-mb-thumb img,
@@ -510,7 +510,7 @@
 }
 
 .oyiso-ppc-mb-mini-btn.is-active {
-    border-color: rgba(56, 88, 233, 0.3);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 30%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
@@ -577,7 +577,7 @@
 }
 
 .oyiso-ppc-mb-var-row.is-picked {
-    background: rgba(56, 88, 233, 0.055);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 5.5%, transparent);
 }
 
 .oyiso-ppc-mb-var-info {
@@ -849,7 +849,7 @@
 
 .oyiso-ppc-mb-icon-btn.is-insert:hover:not(:disabled),
 .oyiso-ppc-mb-icon-btn.is-insert.is-inserted {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 28%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
@@ -900,7 +900,7 @@
     gap: 5px;
     height: 28px;
     padding: 0 10px;
-    border: 1px solid rgba(56, 88, 233, 0.24);
+    border: 1px solid color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 24%, transparent);
     border-radius: var(--oyiso-radius-sm);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
@@ -914,8 +914,8 @@
 }
 
 .oyiso-ppc-mb-insert-all-btn:hover {
-    border-color: rgba(56, 88, 233, 0.42);
-    background: rgba(56, 88, 233, 0.15);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 42%, transparent);
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 15%, transparent);
     color: var(--oyiso-color-primary-hover);
 }
 
@@ -957,7 +957,7 @@
 }
 
 .oyiso-ppc-mb-code-btn.is-copied {
-    border-color: rgba(56, 88, 233, 0.3);
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 30%, transparent);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }

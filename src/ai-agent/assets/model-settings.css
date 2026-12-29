@@ -172,7 +172,7 @@
 [data-provider-notice] {
     margin: 0 0 14px;
     padding: 10px 14px;
-    border: 1px solid rgba(56, 88, 233, 0.2);
+    border: 1px solid color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 20%, transparent);
     border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.08));
     color: var(--oyiso-color-primary, #3858e9);
