@@ -31,6 +31,7 @@ const FALLBACK_ACCENTS = [
 const previewCache = new Map();
 const inFlightPreviews = new Map();
 const hintCache = new Map();
+let pendingCollapsedMove = null;
 
 function normalizeHexColor(value, fallback = '#3858e9') {
     if (typeof value !== 'string' || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim())) {
@@ -640,7 +641,15 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
 
     const [metaVersion, setMetaVersion] = useState(0);
     const [copied, setCopied] = useState(false);
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => {
+        if (pendingCollapsedMove && pendingCollapsedMove.shortcode === shortcode && Date.now() <= pendingCollapsedMove.until) {
+            pendingCollapsedMove = null;
+            return true;
+        }
+        return false;
+    });
+    const collapsedRef = useRef(collapsed);
+    collapsedRef.current = collapsed;
     const [accentOpen, setAccentOpen] = useState(false);
     const [dragging, setDragging] = useState(false);
     const dragCleanupRef = useRef(null);
@@ -820,6 +829,9 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
 
     const handleDragPointerDown = e => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.target && typeof e.target.closest === 'function' && e.target.closest('button:not([data-oyiso-ppc-drag-handle])')) {
+            return;
+        }
         if (!editor || editor.isDestroyed || typeof getPos !== 'function') return;
         const fromPos = getPos();
         if (typeof fromPos !== 'number') return;
@@ -910,7 +922,7 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
             label.textContent = '移动产品卡片';
             const codeEl = document.createElement('code');
             codeEl.className = 'oyiso-pe-ppc-drag-ghost-code';
-            codeEl.textContent = shortcode;
+            codeEl.textContent = collapsedSummary || shortcode;
             ghostEl.appendChild(label);
             ghostEl.appendChild(codeEl);
             document.body.appendChild(ghostEl);
@@ -933,10 +945,19 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         };
 
         const onUp = () => {
+            const wasStarted = started;
             const dropTarget = started && bestTarget && !bestTarget.isNoop ? bestTarget.pos : null;
             cleanup();
             if (dropTarget !== null) {
+                if (collapsedRef.current) {
+                    pendingCollapsedMove = { shortcode, until: Date.now() + 800 };
+                }
                 moveProductCardBlock(editor, fromPos, dropTarget);
+            } else if (!wasStarted && !editor.isDestroyed) {
+                try {
+                    const tr = editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, fromPos));
+                    editor.view.dispatch(tr);
+                } catch { /* ignore */ }
             }
         };
 
@@ -966,12 +987,22 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
             data-collapsed={collapsed ? '1' : '0'}
             contentEditable={false}
             draggable={false}
-            onDragStart={e => e.preventDefault()}
+            onDragStart={e => {
+                e.preventDefault();
+                e.stopPropagation();
+            }}
         >
             <div className="oyiso-pe-ppc-bar">
                 <div
                     className="oyiso-pe-ppc-bar-left"
+                    data-oyiso-ppc-control="1"
+                    onPointerDown={handleDragPointerDown}
+                    onMouseDown={e => e.stopPropagation()}
                     onDoubleClick={handleToggleCollapse}
+                    onDragStart={e => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }}
                 >
                     <SettingsTooltip content="按住拖拽调整卡片位置">
                         <button
@@ -980,8 +1011,6 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
                             data-oyiso-ppc-drag-handle="1"
                             data-oyiso-ppc-control="1"
                             aria-label="拖拽调整卡片位置"
-                            onPointerDown={handleDragPointerDown}
-                            onMouseDown={e => e.stopPropagation()}
                             onDragStart={e => e.preventDefault()}
                         >
                             <GripVertical size={13.5} strokeWidth={2} aria-hidden="true" />
@@ -1291,6 +1320,20 @@ export const OyisoProductCardShortcode = Node.create({
             new Plugin({
                 key: new PluginKey('oyisoProductCardShortcodePaste'),
                 props: {
+                    handleDOMEvents: {
+                        dragstart(_view, event) {
+                            const target = event?.target;
+                            if (
+                                target
+                                && typeof target.closest === 'function'
+                                && target.closest('[data-oyiso-pe-ppc-node], .node-productCardShortcode')
+                            ) {
+                                event.preventDefault();
+                                return true;
+                            }
+                            return false;
+                        },
+                    },
                     handlePaste(_view, event) {
                         if (editor.isActive('codeBlock')) return false;
                         const dt = event.clipboardData;

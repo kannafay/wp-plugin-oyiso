@@ -549,10 +549,34 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
     assert.equal(collapseBtn.getAttribute('aria-expanded'), 'false');
     assert.equal(textarea.value, contentBeforeCollapse, 'collapsing preview never mutates saved shortcode content');
 
-    collapseBtn.click();
+    // Dragging directly on the collapsed bar left area (title/badge/shortcode) uses clean pointer drag and preserves collapsed state
+    const pmChildrenAfter = Array.from(document.querySelector('.oyiso-pe-canvas .ProseMirror').children);
+    pmChildrenAfter.forEach((child, idx) => {
+        const top = idx * 100;
+        child.getBoundingClientRect = () => ({ top, bottom: top + 60, left: 20, right: 620, width: 600, height: 60 });
+    });
+    const barLeft = cardNode.querySelector('.oyiso-pe-ppc-bar-left');
+    const nativeDragEv = new window.Event('dragstart', { bubbles: true, cancelable: true });
+    barLeft.dispatchEvent(nativeDragEv);
+    assert.equal(nativeDragEv.defaultPrevented, true, 'native HTML5 dragstart on product card bar is strictly prevented');
+
+    barLeft.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 140, clientY: 320 }));
+    window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, cancelable: true, button: 0, clientX: 140, clientY: 10 }));
+    assert.ok(document.querySelector('.oyiso-pe-ppc-drag-ghost'), 'dragging on bar text shows clean drag pill instead of browser screenshot ghost');
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, clientX: 140, clientY: 10 }));
+    await new Promise(r => setTimeout(r, 60));
+
+    const movedCardNode = document.querySelector('[data-oyiso-pe-ppc-node]');
+    assert.equal(movedCardNode.getAttribute('data-collapsed'), '1', 'dragging a collapsed card preserves its collapsed state after drop');
+    assert.ok(
+        textarea.value.indexOf('[oyiso_product_cards id="21912"') < textarea.value.indexOf('开篇导语段落。'),
+        'dragging collapsed bar to top moves shortcode before first paragraph cleanly'
+    );
+
+    movedCardNode.querySelector('button[data-oyiso-ppc-toggle="1"]').click();
     await new Promise(r => setTimeout(r, 30));
-    assert.equal(cardNode.classList.contains('is-collapsed'), false, 'clicking toggle again expands preview');
-    assert.equal(collapseBtn.getAttribute('aria-expanded'), 'true');
+    assert.equal(movedCardNode.classList.contains('is-collapsed'), false, 'clicking toggle again expands preview');
+    assert.equal(movedCardNode.querySelector('button[data-oyiso-ppc-toggle="1"]').getAttribute('aria-expanded'), 'true');
 });
 
 test('Oyiso post editor splits a grouped multi-product card into independent single-product cards preserving style overrides', async t => {

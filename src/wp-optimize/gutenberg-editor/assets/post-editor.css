@@ -1574,7 +1574,12 @@ body.oyiso-post-editor-fullscreen-open {
     background: var(--oyiso-bg);
     overflow: hidden;
     user-select: none;
+    -webkit-user-drag: none;
     transition: border-color 140ms ease, box-shadow 140ms ease, margin 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-pe-ppc-node * {
+    -webkit-user-drag: none;
 }
 
 .oyiso-pe-ppc-node.is-collapsed {
@@ -1697,6 +1702,12 @@ body.oyiso-pe-dragging-card * {
     gap: 7px;
     flex: 1 1 180px;
     min-width: 0;
+    cursor: grab;
+    touch-action: none;
+}
+
+.oyiso-pe-ppc-bar-left:active {
+    cursor: grabbing;
 }
 
 .oyiso-pe-ppc-controls {
