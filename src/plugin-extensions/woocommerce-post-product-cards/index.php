@@ -611,6 +611,17 @@ final class Oyiso_WC_Post_Product_Cards
                 'thumb' => $thumb,
             ];
         }
+        usort($list, static function (array $a, array $b): int {
+            $stockDiff = ($a['inStock'] ? 0 : 1) <=> ($b['inStock'] ? 0 : 1);
+            if ($stockDiff !== 0) {
+                return $stockDiff;
+            }
+            $labelDiff = strcasecmp((string) $a['label'], (string) $b['label']);
+            if ($labelDiff !== 0) {
+                return $labelDiff;
+            }
+            return ((int) $a['id']) <=> ((int) $b['id']);
+        });
         return $list;
     }
 
@@ -790,10 +801,15 @@ final class Oyiso_WC_Post_Product_Cards
         $total = is_string($countSql) ? (int) $wpdb->get_var($countSql) : 0;
         $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 0;
 
+        $stockOrderSql = "CASE
+            WHEN EXISTS (SELECT 1 FROM {$wpdb->postmeta} pms WHERE pms.post_id = p.ID AND pms.meta_key = '_stock_status' AND pms.meta_value = 'outofstock') THEN 1
+            ELSE 0
+        END ASC, ";
+
         $found = [];
         if ($total > 0 && $offset < $total) {
             $idsSql = $wpdb->prepare(
-                "SELECT p.ID FROM {$wpdb->posts} p WHERE {$whereSql} ORDER BY {$orderPrefixSql}p.post_date DESC, p.ID DESC LIMIT %d OFFSET %d",
+                "SELECT p.ID FROM {$wpdb->posts} p WHERE {$whereSql} ORDER BY {$stockOrderSql}{$orderPrefixSql}LOWER(p.post_title) ASC, p.ID ASC LIMIT %d OFFSET %d",
                 array_merge($whereParams, $orderParams, [$perPage, $offset])
             );
             $matchedIds = is_string($idsSql) ? array_map('intval', (array) $wpdb->get_col($idsSql)) : [];

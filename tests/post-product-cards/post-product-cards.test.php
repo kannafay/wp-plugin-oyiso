@@ -336,7 +336,7 @@ try {
     }
 }
 
-// 9. Paginated product search (deterministic multi-page coverage + partial SKU search)
+// 9. Paginated product search (in-stock first + A-Z sorting, non-overlapping pagination, partial SKU search)
 wp_set_current_user(1);
 $page1 = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 10);
 $check(
@@ -352,6 +352,31 @@ if ($page1['total'] > 10) {
         'Pagination across pages returns distinct non-overlapping products.'
     );
 }
+$allRes = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50);
+$seenOos = false;
+$prevInStockTitle = '';
+$prevOosTitle = '';
+$orderOk = true;
+foreach ($allRes['products'] as $row) {
+    $inStock = !empty($row['inStock']);
+    $titleLower = strtolower((string) ($row['title'] ?? ''));
+    if ($inStock) {
+        if ($seenOos || ($prevInStockTitle !== '' && strcmp($prevInStockTitle, $titleLower) > 0)) {
+            $orderOk = false;
+            break;
+        }
+        $prevInStockTitle = $titleLower;
+    } else {
+        $seenOos = true;
+        if ($prevOosTitle !== '' && strcmp($prevOosTitle, $titleLower) > 0) {
+            $orderOk = false;
+            break;
+        }
+        $prevOosTitle = $titleLower;
+    }
+}
+$check($orderOk, 'searchProducts sorts in-stock products A-Z first and out-of-stock products A-Z last.');
+
 if (!empty($page1['products'][0]['sku'])) {
     $sampleSku = (string) $page1['products'][0]['sku'];
     $partialSku = substr($sampleSku, 0, max(2, min(4, strlen($sampleSku) - 1)));
@@ -360,6 +385,11 @@ if (!empty($page1['products'][0]['sku'])) {
         $skuRes['total'] >= 1 && in_array($page1['products'][0]['id'], array_column($skuRes['products'], 'id'), true),
         'Partial SKU search matches products by SKU substring.'
     );
+} else {
+    $skuRes = Oyiso_WC_Post_Product_Cards::searchProducts('GUM-', 1, 15);
+    if ($skuRes['total'] > 0) {
+        $check(count($skuRes['products']) > 0, 'Partial SKU search matches products by SKU substring.');
+    }
 }
 
 echo "Post Product Cards PHP checks passed ({$checks} assertions).\n";

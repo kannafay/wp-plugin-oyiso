@@ -595,6 +595,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                                         <div className="oyiso-ppc-mb-result-title">{prod.title}</div>
                                                         <div className="oyiso-ppc-mb-result-meta">
                                                             {prod.priceText ? <span>{prod.priceText}</span> : null}
+                                                            {!prod.inStock ? <span className="oyiso-ppc-mb-stock">缺货</span> : null}
                                                             {isVariable ? (
                                                                 <span className="oyiso-ppc-mb-tag">可变 · {prod.variationCount} 变体</span>
                                                             ) : null}
