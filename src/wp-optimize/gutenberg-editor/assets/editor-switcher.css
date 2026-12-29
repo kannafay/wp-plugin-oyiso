@@ -9,11 +9,11 @@
     --oyiso-color-primary-soft: #f0f4ff;
     --oyiso-color-primary-soft-hover: #e5ecff;
     --oyiso-bg: #ffffff;
-    --oyiso-fg: #141926;
-    --oyiso-sidebar-fg: #4c576e;
-    --oyiso-muted: #f0f4fa;
-    --oyiso-muted-fg: #76829a;
-    --oyiso-border: #e5ebf4;
+    --oyiso-fg: #18181b;
+    --oyiso-sidebar-fg: #52525b;
+    --oyiso-muted: #f4f4f5;
+    --oyiso-muted-fg: #71717a;
+    --oyiso-border: #e4e4e7;
     --oyiso-input: #d4dde9;
     --oyiso-ring: rgba(56, 88, 233, 0.22);
     --oyiso-radius-sm: 6px;
@@ -93,7 +93,7 @@
 }
 
 .oyiso-es-split:hover {
-    border-color: #bdc9de;
+    border-color: #b4b4bc;
     box-shadow: 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
@@ -186,7 +186,7 @@
 }
 
 .oyiso-es-wrap .oyiso-es-btn--trigger:hover {
-    border-color: #bdc9de;
+    border-color: #b4b4bc;
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
     box-shadow: 0 1px 3px rgba(20, 25, 38, 0.08);
@@ -264,7 +264,7 @@
     text-decoration: none;
     outline: none;
     user-select: none;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    box-shadow: inset 0 0 0 999px rgba(244, 244, 245, 0);
     cursor: pointer;
     transition: color 120ms ease, box-shadow 120ms ease;
 }
@@ -273,13 +273,13 @@
 .oyiso-es-popover-item:visited {
     color: var(--oyiso-fg);
     outline: none;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    box-shadow: inset 0 0 0 999px rgba(244, 244, 245, 0);
 }
 
 .oyiso-es-popover-item:hover {
     color: var(--oyiso-fg);
     outline: none;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+    box-shadow: inset 0 0 0 999px rgba(244, 244, 245, 1);
 }
 
 .oyiso-es-popover-item:focus-visible {
@@ -326,7 +326,7 @@
     border: 1px solid #d4dde9;
     border-radius: 6px;
     background: #ffffff;
-    color: #141926;
+    color: #18181b;
     font-size: 12.5px;
     font-weight: 500;
     text-decoration: none;
@@ -336,9 +336,9 @@
 }
 
 .oyiso-es-panel-link:hover {
-    border-color: #bdc9de;
-    background: #f0f4fa;
-    color: #141926;
+    border-color: #b4b4bc;
+    background: #f4f4f5;
+    color: #18181b;
 }
 
 .oyiso-es-panel-link.is-primary {
@@ -369,7 +369,7 @@
     align-items: center;
     gap: 4px;
     margin-top: 2px;
-    color: #76829a;
+    color: #71717a;
     font-size: 12px;
     text-decoration: none;
 }

@@ -1,5 +1,5 @@
 .oyiso-agent-files {
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-agent-files [hidden] {
@@ -16,7 +16,7 @@
 
 .oyiso-agent-files .description {
     margin: 0;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12.5px;
     line-height: 1.55;
 }
@@ -45,7 +45,7 @@
 
 .oyiso-agent-files-filters [data-files-summary] {
     margin-inline-start: auto;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
 }
@@ -54,7 +54,7 @@
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
@@ -109,10 +109,10 @@
     padding: 0;
     margin: 0;
     overflow: hidden;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-sm, 6px);
-    background: var(--oyiso-sidebar, #f7f9fc);
-    color: var(--oyiso-muted-fg, #76829a);
+    background: var(--oyiso-sidebar, #fafafa);
+    color: var(--oyiso-muted-fg, #71717a);
     box-sizing: border-box;
 }
 
@@ -189,7 +189,7 @@
 .oyiso-agent-files-table small {
     display: block;
     margin-top: 3px;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
 }
 
 .oyiso-agent-files-footer {
@@ -205,13 +205,13 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
 }
 
 .oyiso-agent-files-footer [data-files-directory] {
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
     font-family: var(--oyiso-font-mono, ui-monospace, monospace);
     overflow-wrap: anywhere;

@@ -332,15 +332,15 @@ body {
 }
 
 :is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
-    color: #141926;
-    border-color: #d4deec;
+    color: #18181b;
+    border-color: #d4d4d8;
     background: #fff;
 }
 
 :is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    color: #141926;
-    border-color: #bdc9de;
-    background: #f7f9fc;
+    color: #18181b;
+    border-color: #b4b4bc;
+    background: #fafafa;
 }
 
 :is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {

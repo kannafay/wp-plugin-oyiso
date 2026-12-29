@@ -53,7 +53,7 @@
 
 .oyiso-plugin-update-panel {
     container-type: inline-size;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-update-overview-wrap {
@@ -199,7 +199,7 @@
     position: relative;
     z-index: 1;
     overflow: hidden;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
@@ -243,7 +243,7 @@
     align-items: center;
     gap: 8px;
     min-block-size: 20px;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
     font-weight: 500;
     line-height: 1.3;
@@ -266,13 +266,13 @@
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.025em;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-update-overview.has-update .oyiso-update-ver--current strong,
 .oyiso-update-overview[data-state="ahead"] .oyiso-update-ver--latest strong {
     font-weight: 600;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
 }
 
 .oyiso-update-overview.has-update .oyiso-update-ver--latest strong,
@@ -286,14 +286,14 @@
     font-weight: 500;
     line-height: 1.5;
     letter-spacing: 0;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
 }
 
 .oyiso-update-ver-sep {
     inline-size: 1px;
     block-size: 40px;
     margin-block-end: 2px;
-    background: var(--oyiso-border, #e5ebf4);
+    background: var(--oyiso-border, #e4e4e7);
     flex: none;
 }
 
@@ -305,7 +305,7 @@
 
 .oyiso-update-history-heading h3 {
     margin: 0;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
     font-size: 14.5px;
     font-weight: 600;
     line-height: 1.4;
@@ -317,8 +317,8 @@
     align-items: center;
     border-radius: var(--oyiso-radius-sm, 6px);
     padding: 2px 8px;
-    background: var(--oyiso-muted, #f0f4fa);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    background: var(--oyiso-muted, #f4f4f5);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 11.5px;
     font-weight: 500;
     line-height: 18px;
@@ -362,7 +362,7 @@
 }
 
 .oyiso-update-disabled-hint {
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
     line-height: 1.4;
 }
@@ -372,7 +372,7 @@
     align-items: center;
     gap: 4px;
     border-radius: var(--oyiso-radius-xs, 5px);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 12.5px;
     font-weight: 500;
     text-decoration: none;
@@ -392,7 +392,7 @@
 
 #oyiso-plugin-update-status {
     min-inline-size: 0;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12.5px;
     line-height: 1.55;
     font-variant-numeric: tabular-nums;
@@ -405,7 +405,7 @@
 
 #oyiso-plugin-update-status .oyiso-update-status-meta {
     margin-top: 2px;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
 }
 
@@ -428,7 +428,7 @@
 
 .oyiso-update-history-heading p {
     margin: 3px 0 0;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12.5px;
 }
 
@@ -437,7 +437,7 @@
     align-items: center;
     gap: 4px;
     border-radius: var(--oyiso-radius-xs, 5px);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 12.5px;
     font-weight: 500;
     text-decoration: none;
@@ -456,13 +456,13 @@
 
 #oyiso-plugin-update-history {
     overflow: hidden;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
 
 .oyiso-update-release {
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    border-top: 1px solid var(--oyiso-row-border, #f0f0f2);
 }
 
 .oyiso-update-release:first-child {
@@ -482,7 +482,7 @@
     color: inherit;
     font: inherit;
     text-align: left;
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
+    box-shadow: inset 0 0 0 999px rgba(250, 250, 250, 0);
     cursor: pointer;
     transition: box-shadow 150ms ease;
 }
@@ -491,11 +491,11 @@
     font-size: 13.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-update-release-trigger:hover {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
+    box-shadow: inset 0 0 0 999px rgba(250, 250, 250, 1);
 }
 
 .oyiso-update-release-trigger:focus-visible {
@@ -504,23 +504,23 @@
 }
 
 .oyiso-update-release-trigger:hover:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary, #3858e9), inset 0 0 0 999px rgba(247, 249, 252, 1);
+    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary, #3858e9), inset 0 0 0 999px rgba(250, 250, 250, 1);
 }
 
 .oyiso-update-release-chevron {
     flex: none;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     transition: transform 200ms var(--oyiso-settings-easing, ease);
 }
 
 .oyiso-update-release-badge--installed {
-    background: var(--oyiso-muted, #f0f4fa);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    background: var(--oyiso-muted, #f4f4f5);
+    color: var(--oyiso-sidebar-fg, #52525b);
 }
 
 .oyiso-update-release-date {
     margin-inline-start: auto;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
@@ -535,8 +535,8 @@
     overflow-wrap: anywhere;
     margin: 0 0 10px;
     padding-inline-start: 12px;
-    border-inline-start: 2px solid var(--oyiso-border, #e5ebf4);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    border-inline-start: 2px solid var(--oyiso-border, #e4e4e7);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 13px;
 }
 
@@ -566,7 +566,7 @@
 .oyiso-update-history-error {
     margin: 0;
     padding: 16px 18px;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 13px;
 }
 
@@ -582,8 +582,8 @@
     gap: 5px;
     padding: 2px 8px;
     border-radius: var(--oyiso-radius-pill, 999px);
-    background: var(--oyiso-sidebar, #f7f9fc);
-    color: var(--oyiso-muted-fg, #76829a);
+    background: var(--oyiso-sidebar, #fafafa);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 11.5px;
     font-weight: 500;
 }
@@ -612,7 +612,7 @@
     align-items: center;
     gap: 10px;
     padding: 15px 18px;
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    border-top: 1px solid var(--oyiso-row-border, #f0f0f2);
 }
 
 .oyiso-update-skeleton-row:first-child {
@@ -623,7 +623,7 @@
     display: inline-block;
     height: 14px;
     border-radius: var(--oyiso-radius-sm, 6px);
-    background: linear-gradient(90deg, #eef2f8 25%, #f7f9fc 50%, #eef2f8 75%);
+    background: linear-gradient(90deg, #f0f0f2 25%, #fafafa 50%, #f0f0f2 75%);
     background-size: 200% 100%;
     animation: oyiso-update-shimmer 1.4s ease-in-out infinite;
 }
@@ -657,22 +657,22 @@
     flex-wrap: wrap;
     gap: 8px 20px;
     padding: 11px 24px;
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    border-top: 1px solid var(--oyiso-row-border, #f0f0f2);
 }
 
 .oyiso-update-manual-note {
     margin: 0;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12px;
     line-height: 1.6;
 }
 
 .oyiso-update-manual-note code {
     padding: 1px 6px;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-xs, 5px);
-    background: var(--oyiso-sidebar, #f7f9fc);
-    color: var(--oyiso-fg, #141926);
+    background: var(--oyiso-sidebar, #fafafa);
+    color: var(--oyiso-fg, #18181b);
     font-family: var(--oyiso-font-mono, ui-monospace, monospace);
     font-size: 11.5px;
 }
@@ -691,7 +691,7 @@
     #oyiso-plugin-update-status:not(:empty) {
         flex: 1 1 240px;
         padding-inline-start: 24px;
-        border-inline-start: 1px solid var(--oyiso-border, #e5ebf4);
+        border-inline-start: 1px solid var(--oyiso-border, #e4e4e7);
     }
 }
 

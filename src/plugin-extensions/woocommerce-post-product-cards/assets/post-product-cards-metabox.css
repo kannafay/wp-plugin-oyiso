@@ -26,12 +26,12 @@
     --oyiso-color-primary-hover: #2444d6;
     --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
     --oyiso-bg: #ffffff;
-    --oyiso-fg: #141926;
-    --oyiso-sidebar: #f7f9fc;
-    --oyiso-sidebar-fg: #4c576e;
-    --oyiso-muted: #f0f4fa;
-    --oyiso-muted-fg: #76829a;
-    --oyiso-border: #e5ebf4;
+    --oyiso-fg: #18181b;
+    --oyiso-sidebar: #fafafa;
+    --oyiso-sidebar-fg: #52525b;
+    --oyiso-muted: #f4f4f5;
+    --oyiso-muted-fg: #71717a;
+    --oyiso-border: #e4e4e7;
     --oyiso-input: #d4dde9;
     --oyiso-ring: rgba(56, 88, 233, 0.22);
     --oyiso-destructive: #e11d48;
@@ -124,7 +124,7 @@
 }
 
 .oyiso-ppc-mb-picker-btn:hover {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
     background: var(--oyiso-sidebar);
     color: var(--oyiso-fg);
 }
@@ -178,7 +178,7 @@
 
 .oyiso-ppc-mb input.oyiso-ppc-mb-search-input:hover:not(:disabled, :focus),
 .oyiso-ppc-modal-popup input.oyiso-ppc-mb-search-input:hover:not(:disabled, :focus) {
-    border-color: #b7c5dd !important;
+    border-color: #b4b4bc !important;
 }
 
 .oyiso-ppc-mb input.oyiso-ppc-mb-search-input:focus,
@@ -268,7 +268,7 @@
 }
 
 .oyiso-ppc-mb-retry-btn:hover {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
     background: var(--oyiso-muted);
 }
 
@@ -504,7 +504,7 @@
 }
 
 .oyiso-ppc-mb-mini-btn:hover:not(:disabled) {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
 }
@@ -746,7 +746,7 @@
 
 .oyiso-ppc-mb .oyiso-settings-select:hover:not(:disabled, :focus-visible, [data-popup-open]),
 .oyiso-ppc-modal-popup .oyiso-settings-select:hover:not(:disabled, :focus-visible, [data-popup-open]) {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
 }
 
 .oyiso-ppc-mb .oyiso-settings-select:is(:focus-visible, [data-popup-open]):not(:disabled),
@@ -994,7 +994,7 @@
     max-inline-size: min(260px, calc(100vw - 24px));
     padding: 5px 9px;
     border-radius: var(--oyiso-radius-sm);
-    background: #141926;
+    background: #18181b;
     color: #ffffff;
     font-size: 12px;
     font-weight: 500;
@@ -1016,7 +1016,7 @@
     inline-size: 8px;
     block-size: 8px;
     border-radius: 1.5px;
-    background: #141926;
+    background: #18181b;
     transform: rotate(45deg);
     pointer-events: none;
 }
@@ -1332,7 +1332,7 @@
 }
 
 .oyiso-ppc-modal-reset-btn:hover {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
 }

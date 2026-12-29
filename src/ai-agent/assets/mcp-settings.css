@@ -21,7 +21,7 @@
 .oyiso-agent-permission-settings .oyiso-agent-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
@@ -56,7 +56,7 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
     font-size: 13px;
     white-space: nowrap;
     cursor: pointer;
@@ -117,15 +117,15 @@
     min-block-size: 44px;
     padding: 0 20px;
     box-sizing: border-box;
-    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
-    background: var(--oyiso-sidebar, #f7f9fc);
+    border-bottom: 1px solid var(--oyiso-border, #e4e4e7);
+    background: var(--oyiso-sidebar, #fafafa);
 }
 
 .oyiso-agent-write-select-all {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
@@ -135,7 +135,7 @@
 .oyiso-settings-dialog .oyiso-agent-write-clear,
 .oyiso-agent-write-clear {
     flex: none;
-    color: var(--oyiso-muted-fg, #5c677d);
+    color: var(--oyiso-muted-fg, #63636b);
 }
 
 .oyiso-settings-dialog .oyiso-agent-write-clear:hover,
@@ -157,7 +157,7 @@
 
 .oyiso-agent-write-list li {
     margin: 0;
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    border-top: 1px solid var(--oyiso-row-border, #f0f0f2);
 }
 
 .oyiso-agent-write-list li:first-child {
@@ -175,11 +175,11 @@
 }
 
 .oyiso-agent-write-item:hover {
-    background: var(--oyiso-sidebar, #f7f9fc);
+    background: var(--oyiso-sidebar, #fafafa);
 }
 
 .oyiso-agent-write-item-label {
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
     font-size: 13px;
     font-weight: 400;
     line-height: 1.45;
@@ -204,7 +204,7 @@
     flex-direction: column;
     gap: 12px;
     padding: 16px 20px;
-    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+    border-bottom: 1px solid var(--oyiso-border, #e4e4e7);
 }
 
 .oyiso-agent-tools-dialog-header-top {
@@ -226,7 +226,7 @@
 }
 
 .oyiso-agent-tools-dialog-count {
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -242,15 +242,15 @@
     border: 0;
     border-radius: var(--oyiso-radius-sm, 6px);
     background: transparent;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     cursor: pointer;
     outline: none;
     transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-agent-tools-dialog-close:hover {
-    background: var(--oyiso-muted, #f0f4fa);
-    color: var(--oyiso-fg, #141926);
+    background: var(--oyiso-muted, #f4f4f5);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-agent-tools-dialog-close:focus-visible {
@@ -270,12 +270,12 @@
     margin-inline-start: 3px;
     font-size: inherit;
     font-weight: 400;
-    color: var(--oyiso-muted-fg, #76829a);
+    color: var(--oyiso-muted-fg, #71717a);
     font-variant-numeric: tabular-nums;
 }
 
 .oyiso-segmented-item[aria-selected="true"] .oyiso-agent-tools-tab-count {
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    color: var(--oyiso-sidebar-fg, #52525b);
 }
 
 .oyiso-agent-tools-dialog-panels {
@@ -309,7 +309,7 @@
     gap: 16px;
     margin: 0;
     padding: 10px 0;
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    border-top: 1px solid var(--oyiso-row-border, #f0f0f2);
     font-size: 13px;
     overflow-wrap: anywhere;
 }
@@ -319,15 +319,15 @@
 }
 
 .oyiso-agent-permission-tool-name {
-    color: var(--oyiso-fg, #141926);
+    color: var(--oyiso-fg, #18181b);
 }
 
 .oyiso-agent-permission-tool-kind {
     flex: none;
     padding: 2px 7px;
     border-radius: var(--oyiso-radius-xs, 5px);
-    background: var(--oyiso-muted, #f0f4fa);
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    background: var(--oyiso-muted, #f4f4f5);
+    color: var(--oyiso-sidebar-fg, #52525b);
     font-size: 11.5px;
     font-weight: 500;
     line-height: 1.4;
@@ -371,7 +371,7 @@
 }
 
 .oyiso-agent-pending-muted {
-    color: var(--oyiso-muted-fg, #5c677d);
+    color: var(--oyiso-muted-fg, #63636b);
     font-size: 12.5px;
     white-space: nowrap;
 }

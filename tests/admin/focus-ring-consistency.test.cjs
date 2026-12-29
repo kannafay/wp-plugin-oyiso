@@ -11,7 +11,7 @@ test('settings.css keeps focused input border blue when hovered and scopes token
 
     assert.match(
         css,
-        /\.oyiso-setting-body\s+:is\([^)]+\):hover:not\(:disabled,\s*:focus\)\s*\{\s*border-color:\s*#b7c5dd;\s*\}/,
+        /\.oyiso-setting-body\s+:is\([^)]+\):hover:not\(:disabled,\s*:focus\)\s*\{\s*border-color:\s*#b4b4bc;\s*\}/,
         'settings input hover rule must exclude :focus so hover never overrides the primary blue focus border'
     );
     assert.doesNotMatch(

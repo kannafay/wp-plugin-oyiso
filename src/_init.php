@@ -300,8 +300,8 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
             max-width: min(380px, calc(100vw - 32px));
             padding: 10px 14px;
             border-radius: 10px;
-            background: #141926;
-            color: #f8fafc;
+            background: #18181b;
+            color: #fafafa;
             font-size: 13px;
             line-height: 1.45;
             box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
@@ -383,10 +383,10 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             display: flex;
             flex-direction: column;
             background: #ffffff;
-            border: 1px solid #e5ebf4;
+            border: 1px solid #e4e4e7;
             border-radius: var(--oyiso-radius-xl, 12px);
             box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
-            color: #141926;
+            color: #18181b;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
             font-size: 13.5px;
             line-height: 1.5;
@@ -416,7 +416,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             justify-content: space-between;
             gap: 12px;
             padding: 15px 20px;
-            border-bottom: 1px solid #e5ebf4;
+            border-bottom: 1px solid #e4e4e7;
             flex: none;
         }
         .oyiso-admin-update-modal__title {
@@ -425,7 +425,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             font-size: 15.5px !important;
             line-height: 1.35 !important;
             font-weight: 600 !important;
-            color: #141926 !important;
+            color: #18181b !important;
             letter-spacing: -0.01em;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-modal__close {
@@ -440,19 +440,19 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             border: 0 !important;
             border-radius: 7px;
             background: transparent !important;
-            color: #76829a !important;
+            color: #71717a !important;
             box-shadow: none;
             cursor: pointer;
             outline: none;
             transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-modal__close:hover:not(:disabled) {
-            background: #f0f4fa !important;
-            color: #141926 !important;
+            background: #f4f4f5 !important;
+            color: #18181b !important;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-modal__close:focus-visible {
             box-shadow: 0 0 0 3px var(--oyiso-upd-ring);
-            color: #141926 !important;
+            color: #18181b !important;
         }
         .oyiso-admin-update-modal__body {
             padding: 18px 20px;
@@ -465,7 +465,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             justify-content: center;
             gap: 10px;
             padding: 18px 4px;
-            color: #4c576e;
+            color: #52525b;
             font-size: 13px;
             font-weight: 500;
             line-height: 1.5;
@@ -480,7 +480,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             width: 17px;
             height: 17px;
             flex: none;
-            border: 2px solid #d4deec;
+            border: 2px solid #d4d4d8;
             border-top-color: var(--oyiso-upd-primary);
             border-radius: 50%;
             animation: oyiso-admin-update-spin 0.75s linear infinite;
@@ -516,7 +516,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         .oyiso-admin-update-modal__card-label {
             font-size: 14.5px;
             font-weight: 600;
-            color: #141926;
+            color: #18181b;
             line-height: 1.35;
         }
         .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__card-label {
@@ -535,20 +535,20 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             flex-direction: column;
             gap: 3px;
             padding: 10px 12px;
-            border: 1px solid #e5ebf4;
+            border: 1px solid #e4e4e7;
             border-radius: 8px;
-            background: #f8fafc;
+            background: #fafafa;
         }
         .oyiso-admin-update-modal__ver-k {
             font-size: 11.5px;
-            color: #76829a;
+            color: #71717a;
             line-height: 1.3;
         }
         .oyiso-admin-update-modal__ver-v {
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 13.5px;
             font-weight: 600;
-            color: #141926;
+            color: #18181b;
             font-variant-numeric: tabular-nums;
             line-height: 1.35;
         }
@@ -566,13 +566,13 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         }
         .oyiso-admin-update-modal__card-desc {
             margin: 0 !important;
-            color: #4c576e;
+            color: #52525b;
             font-size: 12.5px !important;
             line-height: 1.55 !important;
         }
         .oyiso-admin-update-modal__card-meta {
             margin: 0 !important;
-            color: #76829a;
+            color: #71717a;
             font-size: 12px !important;
             line-height: 1.5 !important;
             font-variant-numeric: tabular-nums;
@@ -582,7 +582,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         }
         .oyiso-admin-update-modal__status > p {
             margin: 0 !important;
-            color: #4c576e;
+            color: #52525b;
             font-size: 13px !important;
             line-height: 1.6 !important;
         }
@@ -592,8 +592,8 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             justify-content: space-between;
             gap: 10px;
             padding: 12px 20px;
-            border-top: 1px solid #e5ebf4;
-            background: #fafbfd;
+            border-top: 1px solid #e4e4e7;
+            background: #fafafa;
             flex: none;
         }
         .oyiso-admin-update-modal__footer-actions {
@@ -613,10 +613,10 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             height: 34px;
             margin: 0;
             padding: 0 14px;
-            border: 1px solid #d4deec !important;
+            border: 1px solid #d4d4d8 !important;
             border-radius: 8px;
             background: #ffffff !important;
-            color: #141926 !important;
+            color: #18181b !important;
             font-family: inherit;
             font-size: 13px;
             font-weight: 500;
@@ -630,9 +630,9 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn:hover:not(:disabled),
         #oyiso-admin-update-modal a.oyiso-admin-update-btn:hover:not(:disabled) {
-            border-color: #b7c5dd !important;
-            background: #f7f9fc !important;
-            color: #141926 !important;
+            border-color: #b4b4bc !important;
+            background: #fafafa !important;
+            color: #18181b !important;
             text-decoration: none !important;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn:focus-visible:not(:disabled) {
@@ -647,13 +647,13 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             padding: 0 10px;
             border-color: transparent !important;
             background: transparent !important;
-            color: #4c576e !important;
+            color: #52525b !important;
             box-shadow: none;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn--ghost:hover:not(:disabled) {
             border-color: transparent !important;
-            background: #edf2fa !important;
-            color: #141926 !important;
+            background: #f0f0f2 !important;
+            color: #18181b !important;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn--ghost svg {
             width: 14px;

@@ -856,9 +856,9 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     place-items: center;
     block-size: 68px;
     padding: 10px;
-    border: 1.5px solid var(--oyiso-border, #e5ebf4);
+    border: 1.5px solid var(--oyiso-border, #e4e4e7);
     border-radius: 10px;
-    background: #f3f5f8;
+    background: #f4f4f5;
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 180ms ease;
 }
 
@@ -874,7 +874,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 .oyiso-maintenance-template-card:hover:not([data-selected="true"], :focus-visible) .oyiso-maintenance-template-stage {
-    border-color: #b7c5dd;
+    border-color: #b4b4bc;
 }
 
 .oyiso-maintenance-template-card[data-selected="true"] {
@@ -1077,10 +1077,10 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     display: grid;
     place-items: center;
     padding: 28px 20px;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border: 1px solid var(--oyiso-border, #e4e4e7);
     border-radius: var(--oyiso-radius-lg, 10px);
-    background-color: #eef2f7;
-    background-image: radial-gradient(rgb(15 23 42 / 7%) 1px, transparent 1px);
+    background-color: #f4f4f5;
+    background-image: radial-gradient(rgb(24 24 27 / 7%) 1px, transparent 1px);
     background-size: 16px 16px;
     transition: background-color 220ms ease, border-color 220ms ease;
 }
