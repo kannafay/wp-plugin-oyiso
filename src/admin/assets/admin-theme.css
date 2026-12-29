@@ -19,9 +19,9 @@ body {
     --oyiso-radius-xl: 12px;
     --oyiso-radius-pill: 999px;
     --oyiso-modal-backdrop: rgba(0, 0, 0, 0.36);
-    --oyiso-scrollbar-thumb: rgba(100, 116, 139, 0.34);
-    --oyiso-scrollbar-thumb-hover: rgba(100, 116, 139, 0.56);
-    --oyiso-scrollbar-thumb-active: rgba(71, 85, 105, 0.72);
+    --oyiso-scrollbar-thumb: rgba(113, 113, 122, 0.34);
+    --oyiso-scrollbar-thumb-hover: rgba(113, 113, 122, 0.56);
+    --oyiso-scrollbar-thumb-active: rgba(82, 82, 91, 0.72);
 }
 
 /* Unified OverlayScrollbars theme across all admin pages & portals (3px + 6px thumb + 3px = 12px) */
@@ -31,9 +31,9 @@ body {
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
-    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
-    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(113, 113, 122, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(113, 113, 122, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(82, 82, 91, 0.72));
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;
@@ -213,7 +213,7 @@ body {
 )::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 999px;
-    background: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    background: var(--oyiso-scrollbar-thumb, rgba(113, 113, 122, 0.34));
     background-clip: content-box;
     min-height: 36px;
 }
@@ -248,7 +248,7 @@ body {
     .oyiso-agent-table-wrap,
     .oyiso-rest-api-group-body
 )::-webkit-scrollbar-thumb:hover {
-    background: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    background: var(--oyiso-scrollbar-thumb-hover, rgba(113, 113, 122, 0.56));
     background-clip: content-box;
 }
 
@@ -282,7 +282,7 @@ body {
     .oyiso-agent-table-wrap,
     .oyiso-rest-api-group-body
 )::-webkit-scrollbar-thumb:active {
-    background: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    background: var(--oyiso-scrollbar-thumb-active, rgba(82, 82, 91, 0.72));
     background-clip: content-box;
 }
 
@@ -318,7 +318,7 @@ body {
         .oyiso-rest-api-group-body
     ) {
         scrollbar-width: thin;
-        scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
+        scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(113, 113, 122, 0.34)) transparent;
     }
 }
 }
@@ -420,7 +420,7 @@ body:not(.oyiso-agent-open):has(:is(.oyiso-settings-dialog-backdrop, .oyiso-wc-m
         inline-size: 36px;
         block-size: 4px;
         border-radius: 999px;
-        background: #cbd5e1;
+        background: #d4d4d8;
         transition: background-color 150ms ease, inline-size 150ms ease;
     }
 
@@ -432,7 +432,7 @@ body:not(.oyiso-agent-open):has(:is(.oyiso-settings-dialog-backdrop, .oyiso-wc-m
     .oyiso-mobile-sheet-handle:active::before,
     .is-sheet-dragging > .oyiso-mobile-sheet-handle::before {
         inline-size: 44px;
-        background: #94a3b8;
+        background: #a1a1aa;
     }
 
     :is(

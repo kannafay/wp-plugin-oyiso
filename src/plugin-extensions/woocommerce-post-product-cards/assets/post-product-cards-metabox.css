@@ -22,9 +22,9 @@
 .oyiso-settings-popup,
 .oyiso-settings-options,
 .oyiso-settings-tooltip {
-    --oyiso-color-primary: #3858e9;
-    --oyiso-color-primary-hover: #2444d6;
-    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-color-primary: var(--oyiso-custom-primary, #3858e9);
+    --oyiso-color-primary-hover: var(--oyiso-custom-primary-hover, #2444d6);
+    --oyiso-color-primary-soft: var(--oyiso-custom-primary-soft, rgba(56, 88, 233, 0.1));
     --oyiso-bg: #ffffff;
     --oyiso-fg: #18181b;
     --oyiso-sidebar: #fafafa;
@@ -32,8 +32,8 @@
     --oyiso-muted: #f4f4f5;
     --oyiso-muted-fg: #71717a;
     --oyiso-border: #e4e4e7;
-    --oyiso-input: #d4dde9;
-    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-input: #d4d4d8;
+    --oyiso-ring: var(--oyiso-custom-ring, rgba(56, 88, 233, 0.22));
     --oyiso-destructive: #e11d48;
     --oyiso-radius-sm: 6px;
     --oyiso-radius-md: 8px;
@@ -79,9 +79,9 @@
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: rgba(100, 116, 139, 0.34);
-    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
-    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-bg: rgba(113, 113, 122, 0.34);
+    --os-handle-bg-hover: rgba(113, 113, 122, 0.56);
+    --os-handle-bg-active: rgba(82, 82, 91, 0.72);
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;
@@ -235,7 +235,7 @@
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
-    box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 14px 36px -10px rgba(24, 24, 27, 0.18), 0 2px 6px rgba(24, 24, 27, 0.05);
     overflow: hidden;
 }
 
@@ -999,7 +999,7 @@
     font-size: 12px;
     font-weight: 500;
     line-height: 1.4;
-    box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
+    box-shadow: 0 8px 20px -4px rgba(24, 24, 27, 0.24), 0 2px 6px rgba(24, 24, 27, 0.12);
     pointer-events: none;
     transform-origin: var(--transform-origin);
     transition: opacity 130ms ease-out, transform 130ms var(--oyiso-settings-easing);
@@ -1033,7 +1033,7 @@
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.15), 0 2px 8px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 12px 30px -8px rgba(24, 24, 27, 0.15), 0 2px 8px rgba(24, 24, 27, 0.05);
     outline: none;
     overflow: hidden;
     transform-origin: var(--transform-origin, top left);
@@ -1116,7 +1116,7 @@
     position: fixed;
     inset: 0;
     z-index: 100080;
-    background: rgba(15, 23, 42, 0.42);
+    background: rgba(24, 24, 27, 0.42);
     backdrop-filter: blur(2px);
     opacity: 1;
     transition: opacity 180ms ease;
@@ -1141,7 +1141,7 @@
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     font-size: 13px;
-    box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.28), 0 4px 14px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 24px 60px -12px rgba(24, 24, 27, 0.28), 0 4px 14px rgba(24, 24, 27, 0.08);
     overflow: hidden;
     outline: none;
     transform: translate(-50%, -50%) scale(1);
@@ -1291,7 +1291,7 @@
 .oyiso-ppc-modal-seg-btn[data-active="true"] {
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
 }
 
 .oyiso-ppc-modal-popup .oyiso-ppc-modal-filter-select {

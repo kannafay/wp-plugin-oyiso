@@ -826,7 +826,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 max-width: 100%;
                 margin: 0;
                 padding: 0;
-                color: #4c576e;
+                color: #52525b;
                 font-size: 12px;
                 line-height: 1;
                 box-sizing: border-box;
@@ -854,7 +854,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 stroke-width: 1.5;
             }
             .oyiso-view-metrics.is-empty .oyiso-view-sparkline__line {
-                stroke: #cbd5e1;
+                stroke: #d4d4d8;
                 stroke-width: 1.25;
             }
             .oyiso-view-total {
@@ -866,10 +866,10 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 max-width: 100%;
                 height: 18px;
                 padding: 0 7px;
-                border: 1px solid var(--oyiso-border, #e5ebf4);
+                border: 1px solid var(--oyiso-border, #e4e4e7);
                 border-radius: var(--oyiso-radius-pill, 999px);
-                background: var(--oyiso-sidebar, #f7f9fc);
-                color: #141926;
+                background: var(--oyiso-sidebar, #fafafa);
+                color: #18181b;
                 white-space: nowrap;
                 font-variant-numeric: tabular-nums;
                 box-sizing: border-box;
@@ -883,10 +883,10 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 font-size: 11px;
                 font-weight: 600;
                 line-height: 1;
-                color: #141926;
+                color: #18181b;
             }
             .oyiso-view-total span {
-                color: #76829a;
+                color: #71717a;
                 font-size: 10px;
                 font-weight: 500;
                 line-height: 1;
@@ -910,7 +910,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 border: 0;
                 border-radius: 5px;
                 background: transparent;
-                color: #94a3b8;
+                color: #a1a1aa;
                 cursor: pointer;
                 opacity: 0;
                 pointer-events: none;
@@ -972,7 +972,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 will-change: left, opacity;
             }
             .oyiso-view-metrics.is-empty .oyiso-view-cursor {
-                background: rgba(148, 163, 184, 0.35);
+                background: rgba(161, 161, 170, 0.35);
             }
             .oyiso-view-dot {
                 position: absolute;
@@ -985,7 +985,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 border: 1.5px solid #fff;
                 border-radius: 999px;
                 background: var(--oyiso-color-accent, #3858e9);
-                box-shadow: 0 0 0 2.5px var(--oyiso-ring, rgba(56, 88, 233, 0.22)), 0 1px 3px rgba(15, 23, 42, 0.16);
+                box-shadow: 0 0 0 2.5px var(--oyiso-ring, rgba(56, 88, 233, 0.22)), 0 1px 3px rgba(24, 24, 27, 0.16);
                 opacity: 0;
                 transform: translate(-50%, -50%) scale(0.7);
                 pointer-events: none;
@@ -997,8 +997,8 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 will-change: left, top, opacity, transform;
             }
             .oyiso-view-metrics.is-empty .oyiso-view-dot {
-                background: #94a3b8;
-                box-shadow: 0 0 0 2.5px rgba(148, 163, 184, 0.22);
+                background: #a1a1aa;
+                box-shadow: 0 0 0 2.5px rgba(161, 161, 170, 0.22);
             }
             .oyiso-view-chart.is-instant .oyiso-view-cursor,
             .oyiso-view-chart.is-instant .oyiso-view-dot {
@@ -1039,7 +1039,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 z-index: 170020;
                 padding: 0;
                 border-radius: var(--oyiso-radius-sm, 6px);
-                background: #141926;
+                background: #18181b;
                 color: #fff;
                 font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
                 font-size: 11px;
@@ -1048,7 +1048,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 white-space: nowrap;
                 font-variant-numeric: tabular-nums;
                 overflow: hidden;
-                box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
+                box-shadow: 0 8px 20px -4px rgba(24, 24, 27, 0.24), 0 2px 6px rgba(24, 24, 27, 0.12);
                 pointer-events: none;
                 visibility: hidden;
                 opacity: 0;
@@ -1111,7 +1111,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 background: #60a5fa;
             }
             .oyiso-view-tooltip__dot.is-empty {
-                background: #94a3b8;
+                background: #a1a1aa;
             }
             .oyiso-view-tooltip__date {
                 color: rgba(255, 255, 255, 0.72);

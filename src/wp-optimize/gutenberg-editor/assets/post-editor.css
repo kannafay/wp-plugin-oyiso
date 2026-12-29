@@ -21,9 +21,9 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-settings-popup,
 .oyiso-settings-options,
 .oyiso-settings-tooltip {
-    --oyiso-color-primary: #3858e9;
-    --oyiso-color-primary-hover: #2444d6;
-    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-color-primary: var(--oyiso-custom-primary, #3858e9);
+    --oyiso-color-primary-hover: var(--oyiso-custom-primary-hover, #2444d6);
+    --oyiso-color-primary-soft: var(--oyiso-custom-primary-soft, rgba(56, 88, 233, 0.1));
     --oyiso-bg: #ffffff;
     --oyiso-fg: #18181b;
     --oyiso-sidebar: #fafafa;
@@ -31,8 +31,8 @@ body.oyiso-post-editor-fullscreen-open {
     --oyiso-muted: #f4f4f5;
     --oyiso-muted-fg: #71717a;
     --oyiso-border: #e4e4e7;
-    --oyiso-input: #d4dde9;
-    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-input: #d4d4d8;
+    --oyiso-ring: var(--oyiso-custom-ring, rgba(56, 88, 233, 0.22));
     --oyiso-destructive: #e11d48;
     --oyiso-radius-sm: 6px;
     --oyiso-radius-md: 8px;
@@ -308,7 +308,7 @@ body.oyiso-post-editor-fullscreen-open {
     z-index: 0;
     border-radius: 5px;
     background: var(--oyiso-bg);
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.08);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
     pointer-events: none;
     will-change: transform, width;
     transition:
@@ -456,7 +456,7 @@ body.oyiso-post-editor-fullscreen-open {
     font-size: 12px;
     font-weight: 500;
     line-height: 1.4;
-    box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
+    box-shadow: 0 8px 20px -4px rgba(24, 24, 27, 0.24), 0 2px 6px rgba(24, 24, 27, 0.12);
     pointer-events: none;
     transform-origin: var(--transform-origin);
     will-change: opacity, transform;
@@ -486,7 +486,7 @@ body.oyiso-post-editor-fullscreen-open {
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.15), 0 2px 8px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 12px 30px -8px rgba(24, 24, 27, 0.15), 0 2px 8px rgba(24, 24, 27, 0.05);
     outline: none;
     transform-origin: var(--transform-origin, top left);
     will-change: opacity, transform;
@@ -520,9 +520,9 @@ body.oyiso-post-editor-fullscreen-open {
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
-    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
-    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(113, 113, 122, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(113, 113, 122, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(82, 82, 91, 0.72));
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;
@@ -585,7 +585,7 @@ body.oyiso-post-editor-fullscreen-open {
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 12px 32px rgba(24, 24, 27, 0.14), 0 2px 8px rgba(24, 24, 27, 0.06);
     outline: none;
     transform-origin: var(--transform-origin);
     transition: opacity 140ms ease, transform 160ms var(--oyiso-settings-easing);
@@ -762,7 +762,7 @@ body.oyiso-post-editor-fullscreen-open {
     width: 22px;
     height: 22px;
     padding: 0;
-    border: 1px solid rgba(20, 25, 38, 0.14);
+    border: 1px solid rgba(24, 24, 27, 0.14);
     border-radius: 999px;
     background: var(--oyiso-bg);
     color: var(--oyiso-muted-fg);
@@ -945,7 +945,7 @@ body.oyiso-post-editor-fullscreen-open {
     font: inherit;
     font-size: 12px;
     font-weight: 500;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
     cursor: pointer;
     outline: none;
     transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
@@ -1107,7 +1107,7 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-canvas .ProseMirror pre {
     margin: 14px 0;
     padding: 14px 16px;
-    border: 1px solid #1e293b;
+    border: 1px solid #27272a;
     border-radius: var(--oyiso-radius-md);
     background: #18181b;
     color: #e4e4e7;
@@ -1160,7 +1160,7 @@ body.oyiso-post-editor-fullscreen-open {
     margin: 16px 0;
     overflow-x: auto;
     scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+    scrollbar-color: rgba(113, 113, 122, 0.34) transparent;
 }
 
 .oyiso-pe-canvas .ProseMirror .tableWrapper::-webkit-scrollbar {
@@ -1174,7 +1174,7 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-canvas .ProseMirror .tableWrapper::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: rgba(100, 116, 139, 0.34);
+    background: rgba(113, 113, 122, 0.34);
     background-clip: padding-box;
 }
 
@@ -1300,7 +1300,7 @@ body.oyiso-post-editor-fullscreen-open {
     content: attr(data-placeholder);
     float: left;
     height: 0;
-    color: #94a3b8;
+    color: #a1a1aa;
     pointer-events: none;
 }
 
@@ -1340,7 +1340,7 @@ body.oyiso-post-editor-fullscreen-open {
     padding: 4px;
     border-radius: var(--oyiso-radius-md);
     background: #18181b;
-    box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.42);
+    box-shadow: 0 10px 26px -8px rgba(24, 24, 27, 0.42);
     animation: oyiso-pe-pop-in 130ms var(--oyiso-settings-easing);
 }
 
@@ -1380,7 +1380,7 @@ body.oyiso-post-editor-fullscreen-open {
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
-    box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 14px 36px -10px rgba(24, 24, 27, 0.18), 0 2px 6px rgba(24, 24, 27, 0.05);
     animation: oyiso-pe-pop-in 130ms var(--oyiso-settings-easing);
 }
 
@@ -1411,7 +1411,7 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-html-source,
 .oyiso-pe-canvas .ProseMirror pre {
     scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+    scrollbar-color: rgba(113, 113, 122, 0.34) transparent;
 }
 
 .oyiso-pe-canvas-wrap::-webkit-scrollbar,
@@ -1432,14 +1432,14 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: rgba(100, 116, 139, 0.34);
+    background: rgba(113, 113, 122, 0.34);
     background-clip: padding-box;
 }
 
 .oyiso-pe-canvas-wrap::-webkit-scrollbar-thumb:hover,
 .oyiso-pe-html-source::-webkit-scrollbar-thumb:hover,
 .oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.56);
+    background: rgba(113, 113, 122, 0.56);
     background-clip: padding-box;
 }
 
@@ -1621,7 +1621,7 @@ body.oyiso-pe-dragging-card * {
     color: #18181b;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
     font-size: 12px;
-    box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 14px 32px -8px rgba(24, 24, 27, 0.24), 0 2px 6px rgba(24, 24, 27, 0.08);
     pointer-events: none;
     will-change: transform;
 }
@@ -1770,7 +1770,7 @@ body.oyiso-pe-dragging-card * {
 .oyiso-pe-ppc-theme-btn[data-active="true"] {
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
 }
 
 .oyiso-pe-ppc-accent-btn {
@@ -1801,19 +1801,19 @@ body.oyiso-pe-dragging-card * {
     width: 13px;
     height: 13px;
     border-radius: 999px;
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.14);
 }
 
 /* Custom Oyiso HSV Color Picker Popover (Portaled, matches Settings Design System) */
 .oyiso-color-popover {
-    --oyiso-color-primary: #3858e9;
+    --oyiso-color-primary: var(--oyiso-custom-primary, #3858e9);
     --oyiso-bg: #ffffff;
     --oyiso-fg: #18181b;
     --oyiso-sidebar-fg: #52525b;
     --oyiso-muted: #f4f4f5;
     --oyiso-border: #e4e4e7;
-    --oyiso-input: #d4dde9;
-    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-input: #d4d4d8;
+    --oyiso-ring: var(--oyiso-custom-ring, rgba(56, 88, 233, 0.22));
     --oyiso-radius-sm: 6px;
     --oyiso-radius-md: 8px;
     --oyiso-radius-xl: 12px;
@@ -1824,7 +1824,7 @@ body.oyiso-pe-dragging-card * {
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-xl);
     background: var(--oyiso-bg);
-    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 16px 38px rgba(24, 24, 27, 0.14), 0 4px 12px rgba(24, 24, 27, 0.06);
     outline: none;
     transform-origin: var(--transform-origin);
     transition: opacity 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1849,7 +1849,7 @@ body.oyiso-pe-dragging-card * {
     background-image:
         linear-gradient(to top, #000, transparent),
         linear-gradient(to right, #fff, transparent);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.1);
     cursor: crosshair;
     touch-action: none;
     user-select: none;
@@ -1914,7 +1914,7 @@ body.oyiso-pe-dragging-card * {
     block-size: 12px;
     border-radius: 999px;
     background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.1);
     cursor: pointer;
     touch-action: none;
     user-select: none;
@@ -1949,7 +1949,7 @@ body.oyiso-pe-dragging-card * {
     inline-size: 28px;
     block-size: 28px;
     border-radius: var(--oyiso-radius-sm);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.12);
 }
 
 .oyiso-color-popover input.oyiso-color-popover-hex {
@@ -2000,7 +2000,7 @@ body.oyiso-pe-dragging-card * {
     border-radius: 999px;
     background: var(--oyiso-preset-color);
     color: var(--oyiso-preset-check, #ffffff);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.14);
     cursor: pointer;
     outline: none;
     transition: transform 140ms ease, box-shadow 140ms ease;
@@ -2011,11 +2011,11 @@ body.oyiso-pe-dragging-card * {
 }
 
 .oyiso-color-preset-dot[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14), 0 0 0 2px #ffffff, 0 0 0 3.5px var(--oyiso-preset-ring, var(--oyiso-preset-color));
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.14), 0 0 0 2px #ffffff, 0 0 0 3.5px var(--oyiso-preset-ring, var(--oyiso-preset-color));
 }
 
 .oyiso-color-preset-dot:focus-visible {
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14), 0 0 0 2px #ffffff, 0 0 0 4px var(--oyiso-color-primary, #3858e9);
+    box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.14), 0 0 0 2px #ffffff, 0 0 0 4px var(--oyiso-color-primary, #3858e9);
 }
 
 .oyiso-pe-ppc-sep {

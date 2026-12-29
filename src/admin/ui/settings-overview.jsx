@@ -426,7 +426,7 @@ function SalesChartsPanel({ store, rangeKey }) {
                                     <stop offset="100%" stopColor="var(--color-revenue)" stopOpacity={0.01} />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #f0f0f2)" />
                             <XAxis
                                 dataKey="label"
                                 tickLine={false}
@@ -766,7 +766,7 @@ function ContentViewsAnalyticsPanel({
                                     <stop offset="100%" stopColor="var(--color-views)" stopOpacity={0.01} />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #f0f0f2)" />
                             <XAxis
                                 dataKey="label"
                                 tickLine={false}

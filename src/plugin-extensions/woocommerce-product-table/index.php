@@ -215,6 +215,12 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     $style_deps,
                     (string) filemtime($admin_theme_css_path)
                 );
+                if (class_exists('Oyiso_General_Settings')) {
+                    $accent_css = Oyiso_General_Settings::buildAdminAccentCss();
+                    if ($accent_css !== '') {
+                        wp_add_inline_style('oyiso-admin-theme', $accent_css);
+                    }
+                }
                 $style_deps[] = 'oyiso-admin-theme';
             }
 

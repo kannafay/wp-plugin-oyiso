@@ -789,7 +789,7 @@ test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scr
     const themeCss = fs.readFileSync(path.join(repo, 'src/admin/assets/admin-theme.css'), 'utf8');
     const modalCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css'), 'utf8');
     const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
-    assert.match(themeCss, /--oyiso-scrollbar-thumb:\s*rgba\(100,\s*116,\s*139,\s*0\.34\)/);
+    assert.match(themeCss, /--oyiso-scrollbar-thumb:\s*rgba\(113,\s*113,\s*122,\s*0\.34\)/);
     assert.match(themeCss, /\.os-theme-oyiso\s*\{[\s\S]*--os-size:\s*12px;[\s\S]*--os-padding-perpendicular:\s*3px;/);
     assert.match(themeCss, /@media\s*\(min-width:\s*783px\)\s*and\s*\(pointer:\s*fine\)/);
     assert.match(modalCss, /\.oyiso-qa-btn\s*\{\s*margin-top:\s*6px !important;/);

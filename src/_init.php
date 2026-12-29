@@ -304,7 +304,7 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
             color: #fafafa;
             font-size: 13px;
             line-height: 1.45;
-            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+            box-shadow: 0 12px 28px rgba(24, 24, 27, 0.28);
             opacity: 0;
             transform: translateY(8px);
             transition: opacity 180ms ease, transform 180ms ease;
@@ -385,7 +385,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             background: #ffffff;
             border: 1px solid #e4e4e7;
             border-radius: var(--oyiso-radius-xl, 12px);
-            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+            box-shadow: 0 20px 50px rgba(24, 24, 27, 0.16), 0 4px 12px rgba(24, 24, 27, 0.06);
             color: #18181b;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
             font-size: 13.5px;
@@ -407,7 +407,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             height: 4px;
             margin: 9px auto 0;
             border-radius: 999px;
-            background: #cbd5e1;
+            background: #d4d4d8;
             flex: none;
         }
         .oyiso-admin-update-modal__header {
@@ -625,7 +625,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             white-space: nowrap;
             cursor: pointer;
             outline: none;
-            box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
+            box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
             transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
         }
         #oyiso-admin-update-modal .oyiso-admin-update-btn:hover:not(:disabled),
@@ -699,7 +699,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 border-inline: 0;
                 border-bottom: 0;
                 border-radius: 12px 12px 0 0;
-                box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.14);
+                box-shadow: 0 -10px 32px rgba(24, 24, 27, 0.14);
                 opacity: 1;
                 transform: translate3d(0, 100%, 0);
                 transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);

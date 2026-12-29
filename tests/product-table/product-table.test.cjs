@@ -227,8 +227,8 @@ function mountApp(t, payload, fetchHandler) {
 test('product-table.css uses Oyiso Settings design tokens, neutral backdrop, floating dock, 12px mobile sheet, and zero external Google Fonts', () => {
     assert.doesNotMatch(cssCode, /fonts\.googleapis\.com/i, 'must not import external Google Fonts');
     assert.doesNotMatch(cssCode, /--opt-accent-strong/, 'must not reference undefined --opt-accent-strong variable');
-    assert.match(cssCode, /--oyiso-color-primary:\s*#3858e9;/);
-    assert.match(cssCode, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(cssCode, /--oyiso-color-primary:\s*var\(--oyiso-custom-primary,\s*#3858e9\);/);
+    assert.match(cssCode, /--oyiso-ring:\s*var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\);/);
     assert.match(cssCode, /\.opt-modal-backdrop\s*\{[\s\S]*background:\s*var\(--oyiso-modal-backdrop,\s*rgba\(0,\s*0,\s*0,\s*0\.36\)\);/);
     assert.doesNotMatch(cssCode, /\.opt-modal-backdrop\s*\{[^}]*backdrop-filter/i);
     assert.match(cssCode, /\.opt-selection-dock\s*\{[\s\S]*position:\s*fixed;/, 'selection dock must be position: fixed for zero layout shift');
