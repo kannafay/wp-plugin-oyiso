@@ -2682,6 +2682,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
    ========================================================================== */
 
 .oyiso-settings-section {
+    --oyiso-field-width: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
@@ -2702,6 +2703,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     [data-section-id="oyiso-backup"],
     [data-section-id="oyiso-update"]
 ) {
+    --oyiso-field-width: 840px;
     max-inline-size: none;
 }
 
@@ -11653,7 +11655,7 @@ body.oyiso-welcome-open {
     flex-direction: column;
     gap: 10px;
     inline-size: 100%;
-    max-inline-size: 460px;
+    max-inline-size: var(--oyiso-field-width, 100%);
 }
 
 .oyiso-captcha-preview-stage {
@@ -11888,7 +11890,7 @@ body.oyiso-welcome-open {
 
 .oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
     gap: 12px;
     padding: 2px 0 0;
     border: 0;
@@ -11985,7 +11987,7 @@ body.oyiso-welcome-open {
     flex-direction: column;
     gap: 12px;
     width: 100%;
-    max-width: 660px;
+    max-width: var(--oyiso-field-width, 100%);
 }
 
 .oyiso-ppc-template-grid {
@@ -12284,7 +12286,7 @@ body.oyiso-welcome-open {
     flex-direction: column;
     gap: 10px;
     width: 100%;
-    max-width: 660px;
+    max-width: var(--oyiso-field-width, 100%);
 }
 
 .oyiso-ppc-preview-bar {

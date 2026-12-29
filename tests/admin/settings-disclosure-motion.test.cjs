@@ -5035,9 +5035,12 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     const restApiCss = fs.readFileSync(path.join(repo, 'src/admin/assets/rest-api-docs.css'), 'utf8');
 
     assert.match(settingsCss, /--oyiso-form-content-max:\s*1200px;/);
-    assert.match(settingsCss, /\.oyiso-settings-section\s*\{[^}]*max-inline-size:\s*var\(--oyiso-form-content-max\);[^}]*margin-inline:\s*auto;/);
+    assert.match(settingsCss, /\.oyiso-settings-section\s*\{[^}]*--oyiso-field-width:\s*100%;[^}]*max-inline-size:\s*var\(--oyiso-form-content-max\);[^}]*margin-inline:\s*auto;/);
     assert.doesNotMatch(settingsCss, /\.oyiso-settings-section\s*\{[^}]*inline-size:\s*100%;/);
-    assert.match(settingsCss, /\.oyiso-settings-section:is\([\s\S]*?\[data-section-id="overview"\][\s\S]*?\[data-section-id="code-analytics\/custom-code"\][\s\S]*?\[data-section-id="ai-agent\/agent-model"\][\s\S]*?\[data-section-id="rest-api"\][\s\S]*?\[data-section-id="mcp-server"\][\s\S]*?\)\s*\{\s*max-inline-size:\s*none;\s*\}/);
+    assert.match(settingsCss, /\.oyiso-settings-section:is\([\s\S]*?\[data-section-id="overview"\][\s\S]*?\[data-section-id="code-analytics\/custom-code"\][\s\S]*?\[data-section-id="ai-agent\/agent-model"\][\s\S]*?\[data-section-id="rest-api"\][\s\S]*?\[data-section-id="mcp-server"\][\s\S]*?\)\s*\{[^}]*--oyiso-field-width:\s*840px;[^}]*max-inline-size:\s*none;\s*\}/);
+    assert.match(settingsCss, /\.oyiso-captcha-preview-widget\s*\{[^}]*max-inline-size:\s*var\(--oyiso-field-width,\s*100%\);/);
+    assert.match(settingsCss, /\.oyiso-ppc-template-widget\s*\{[^}]*max-width:\s*var\(--oyiso-field-width,\s*100%\);/);
+    assert.match(settingsCss, /\.oyiso-ppc-preview-wrap\s*\{[^}]*max-width:\s*var\(--oyiso-field-width,\s*100%\);/);
     assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
     assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*760px\)[\s\S]*?\.oyiso-dependent-disclosure-panel \.oyiso-settings-nested-panel > \.oyiso-setting/);
