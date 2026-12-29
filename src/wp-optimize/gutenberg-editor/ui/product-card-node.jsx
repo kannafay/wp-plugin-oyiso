@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { Popover } from '@base-ui/react/popover';
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { Check, Copy, GripVertical, LoaderCircle, Moon, Package, Pipette, RefreshCw, RotateCcw, Sun, Trash2, Ungroup } from 'lucide-react';
+import { Check, ChevronDown, Copy, GripVertical, LoaderCircle, Moon, Package, Pipette, RefreshCw, RotateCcw, Sun, Trash2, Ungroup } from 'lucide-react';
 import { SettingsInput, SettingsSelect, SettingsTooltip } from '../../../admin/ui/form-controls';
 
 export const PRODUCT_CARD_SHORTCODE_STANDALONE_RE = /^\[oyiso_product_cards(?:\s+[^\]]*)?\]$/;
@@ -640,6 +640,7 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
 
     const [metaVersion, setMetaVersion] = useState(0);
     const [copied, setCopied] = useState(false);
+    const [collapsed, setCollapsed] = useState(false);
     const [accentOpen, setAccentOpen] = useState(false);
     const [dragging, setDragging] = useState(false);
     const dragCleanupRef = useRef(null);
@@ -779,6 +780,20 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         e.stopPropagation();
         deleteNode();
     };
+
+    const handleToggleCollapse = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        setCollapsed(prev => !prev);
+    };
+
+    const summarySource = state.items.length > 0 ? state.items : (Array.isArray(hintItems) ? hintItems : []);
+    const collapsedSummary = useMemo(() => {
+        if (!Array.isArray(summarySource) || summarySource.length === 0) return '';
+        const firstTitle = String(summarySource[0]?.title || '').trim();
+        if (!firstTitle) return '';
+        return summarySource.length > 1 ? `${firstTitle} 等 ${summarySource.length} 件` : firstTitle;
+    }, [summarySource]);
 
     const handleSplitToIndividual = e => {
         e.preventDefault();
@@ -945,15 +960,19 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
 
     return (
         <NodeViewWrapper
-            className={`oyiso-pe-ppc-node ${selected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''}`}
+            className={`oyiso-pe-ppc-node ${selected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''} ${collapsed ? 'is-collapsed' : ''}`}
             data-oyiso-pe-ppc-node=""
             data-shortcode={shortcode}
+            data-collapsed={collapsed ? '1' : '0'}
             contentEditable={false}
             draggable={false}
             onDragStart={e => e.preventDefault()}
         >
             <div className="oyiso-pe-ppc-bar">
-                <div className="oyiso-pe-ppc-bar-left">
+                <div
+                    className="oyiso-pe-ppc-bar-left"
+                    onDoubleClick={handleToggleCollapse}
+                >
                     <SettingsTooltip content="按住拖拽调整卡片位置">
                         <button
                             type="button"
@@ -968,11 +987,29 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
                             <GripVertical size={13.5} strokeWidth={2} aria-hidden="true" />
                         </button>
                     </SettingsTooltip>
+                    <SettingsTooltip content={collapsed ? '展开预览' : '折叠预览'}>
+                        <button
+                            type="button"
+                            className="oyiso-pe-ppc-toggle"
+                            data-oyiso-ppc-toggle="1"
+                            data-oyiso-ppc-control="1"
+                            aria-expanded={collapsed ? 'false' : 'true'}
+                            aria-label={collapsed ? '展开产品卡片预览' : '折叠产品卡片预览'}
+                            onMouseDown={e => e.stopPropagation()}
+                            onClick={handleToggleCollapse}
+                        >
+                            <ChevronDown size={13.5} strokeWidth={2.2} aria-hidden="true" />
+                        </button>
+                    </SettingsTooltip>
                     <span className="oyiso-pe-ppc-badge">
                         <Package size={12.5} strokeWidth={2} aria-hidden="true" />
                         <span>产品卡片</span>
                     </span>
-                    <code className="oyiso-pe-ppc-code" title={shortcode}>{shortcode}</code>
+                    {collapsed && collapsedSummary ? (
+                        <span className="oyiso-pe-ppc-summary" title={`${collapsedSummary} · ${shortcode}`}>{collapsedSummary}</span>
+                    ) : (
+                        <code className="oyiso-pe-ppc-code" title={shortcode}>{shortcode}</code>
+                    )}
                 </div>
 
                 <div
@@ -1087,43 +1124,47 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
                 </div>
             </div>
 
-            {state.html ? (
-                <div
-                    className={`oyiso-pe-ppc-preview ${state.loading ? 'is-updating' : ''}`}
-                    dangerouslySetInnerHTML={{ __html: state.html }}
-                />
-            ) : state.loading ? (
-                <div className="oyiso-pe-ppc-placeholder">
-                    {hintItems && hintItems.length > 0 ? (
-                        <div className="oyiso-pe-ppc-hint-list">
-                            {hintItems.slice(0, 3).map((it, idx) => (
-                                <div key={`${it.product_id || 0}-${it.variation_id || 0}-${idx}`} className="oyiso-pe-ppc-hint-item">
-                                    {it.thumb ? <img src={it.thumb} alt="" className="oyiso-pe-ppc-hint-thumb" /> : <Package size={15} aria-hidden="true" />}
-                                    <span className="oyiso-pe-ppc-hint-title">{it.title || summarizeShortcode(shortcode)}</span>
-                                    {it.variationLabel ? <span className="oyiso-pe-ppc-hint-meta">{it.variationLabel}</span> : null}
-                                    {it.priceText ? <span className="oyiso-pe-ppc-hint-price">{it.priceText}</span> : null}
+            <div className="oyiso-pe-ppc-body" aria-hidden={collapsed ? 'true' : undefined}>
+                <div className="oyiso-pe-ppc-body-inner">
+                    {state.html ? (
+                        <div
+                            className={`oyiso-pe-ppc-preview ${state.loading ? 'is-updating' : ''}`}
+                            dangerouslySetInnerHTML={{ __html: state.html }}
+                        />
+                    ) : state.loading ? (
+                        <div className="oyiso-pe-ppc-placeholder">
+                            {hintItems && hintItems.length > 0 ? (
+                                <div className="oyiso-pe-ppc-hint-list">
+                                    {hintItems.slice(0, 3).map((it, idx) => (
+                                        <div key={`${it.product_id || 0}-${it.variation_id || 0}-${idx}`} className="oyiso-pe-ppc-hint-item">
+                                            {it.thumb ? <img src={it.thumb} alt="" className="oyiso-pe-ppc-hint-thumb" /> : <Package size={15} aria-hidden="true" />}
+                                            <span className="oyiso-pe-ppc-hint-title">{it.title || summarizeShortcode(shortcode)}</span>
+                                            {it.variationLabel ? <span className="oyiso-pe-ppc-hint-meta">{it.variationLabel}</span> : null}
+                                            {it.priceText ? <span className="oyiso-pe-ppc-hint-price">{it.priceText}</span> : null}
+                                        </div>
+                                    ))}
                                 </div>
-                            ))}
+                            ) : (
+                                <span className="oyiso-pe-ppc-status">
+                                    <LoaderCircle size={14} className="oyiso-pe-spin" aria-hidden="true" />
+                                    <span>正在加载产品卡片实时预览…</span>
+                                </span>
+                            )}
                         </div>
                     ) : (
-                        <span className="oyiso-pe-ppc-status">
-                            <LoaderCircle size={14} className="oyiso-pe-spin" aria-hidden="true" />
-                            <span>正在加载产品卡片实时预览…</span>
-                        </span>
+                        <div className="oyiso-pe-ppc-placeholder">
+                            <Package size={15} strokeWidth={1.8} aria-hidden="true" />
+                            <span>
+                                {state.error
+                                    ? state.error
+                                    : canLivePreview
+                                        ? (declarative ? `未找到匹配商品（${summarizeShortcode(shortcode)}）` : '尚未在「文章产品卡片」面板添加商品，添加后此处将自动显示实时预览。')
+                                        : `${summarizeShortcode(shortcode)}（前台动态渲染实时价格与模板）`}
+                            </span>
+                        </div>
                     )}
                 </div>
-            ) : (
-                <div className="oyiso-pe-ppc-placeholder">
-                    <Package size={15} strokeWidth={1.8} aria-hidden="true" />
-                    <span>
-                        {state.error
-                            ? state.error
-                            : canLivePreview
-                                ? (declarative ? `未找到匹配商品（${summarizeShortcode(shortcode)}）` : '尚未在「文章产品卡片」面板添加商品，添加后此处将自动显示实时预览。')
-                                : `${summarizeShortcode(shortcode)}（前台动态渲染实时价格与模板）`}
-                    </span>
-                </div>
-            )}
+            </div>
         </NodeViewWrapper>
     );
 }

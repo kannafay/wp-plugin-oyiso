@@ -533,6 +533,26 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
         textarea.value.indexOf('结尾总结段落。') < textarea.value.indexOf('[oyiso_product_cards id="21912"'),
         'dropping card after last paragraph moves shortcode cleanly to end of post without splitting text'
     );
+
+    // Collapse & expand preview without mutating underlying shortcode or #content
+    const contentBeforeCollapse = textarea.value;
+    const cardNode = document.querySelector('[data-oyiso-pe-ppc-node]');
+    const collapseBtn = cardNode.querySelector('button[data-oyiso-ppc-toggle="1"]');
+    assert.ok(collapseBtn, 'product card bar renders collapse toggle button');
+    assert.equal(collapseBtn.getAttribute('aria-expanded'), 'true');
+    assert.equal(cardNode.classList.contains('is-collapsed'), false);
+
+    collapseBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(cardNode.classList.contains('is-collapsed'), true, 'clicking toggle collapses product card preview');
+    assert.equal(cardNode.getAttribute('data-collapsed'), '1');
+    assert.equal(collapseBtn.getAttribute('aria-expanded'), 'false');
+    assert.equal(textarea.value, contentBeforeCollapse, 'collapsing preview never mutates saved shortcode content');
+
+    collapseBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(cardNode.classList.contains('is-collapsed'), false, 'clicking toggle again expands preview');
+    assert.equal(collapseBtn.getAttribute('aria-expanded'), 'true');
 });
 
 test('Oyiso post editor splits a grouped multi-product card into independent single-product cards preserving style overrides', async t => {
