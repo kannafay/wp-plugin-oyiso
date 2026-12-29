@@ -188,6 +188,10 @@
 }
 
 .oyiso-ppc-mb-dropdown-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     padding: 20px 14px;
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;
@@ -198,12 +202,32 @@
     color: var(--oyiso-destructive);
 }
 
+.oyiso-ppc-mb-retry-btn {
+    padding: 2px 8px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.oyiso-ppc-mb-retry-btn:hover {
+    border-color: #b7c5dd;
+    background: var(--oyiso-muted);
+}
+
 .oyiso-ppc-mb-results-scroll {
     max-block-size: 320px;
 }
 
-.oyiso-ppc-mb-results-viewport {
+.oyiso-ppc-mb-results-viewport,
+.oyiso-ppc-mb-results-scroll [data-overlayscrollbars-viewport] {
     max-block-size: inherit;
+    overscroll-behavior-y: contain;
 }
 
 .oyiso-ppc-mb-results-content {
@@ -211,6 +235,59 @@
     flex-direction: column;
     gap: 2px;
     padding: 6px;
+    transition: opacity 140ms ease;
+}
+
+.oyiso-ppc-mb-results-scroll.is-reloading .oyiso-ppc-mb-results-content {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.oyiso-ppc-mb-results-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 4px 2px;
+    margin-top: 2px;
+    border-top: 1px solid var(--oyiso-border);
+}
+
+.oyiso-ppc-mb-results-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 6px;
+    color: var(--oyiso-muted-fg);
+    font-size: 11.5px;
+}
+
+.oyiso-ppc-mb-results-status.is-error {
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-ppc-mb-load-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-sidebar-fg);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-ppc-mb-load-more:hover {
+    border-color: var(--oyiso-input);
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
 }
 
 .oyiso-ppc-mb-results-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-ppc-mb-results-content {
@@ -966,15 +1043,20 @@
 
     .oyiso-ppc-mb-result-row {
         display: grid;
-        grid-template-columns: 36px minmax(0, 1fr);
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px 8px;
+        padding: 7px 6px;
+    }
+
+    .oyiso-ppc-mb-result-row.has-variations {
+        grid-template-columns: 34px minmax(0, 1fr);
         align-items: start;
-        gap: 8px 9px;
-        padding: 8px;
     }
 
     .oyiso-ppc-mb-result-row .oyiso-ppc-mb-thumb {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
     }
 
     .oyiso-ppc-mb-result-title {
@@ -982,17 +1064,28 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         white-space: normal;
+        font-size: 12.5px;
     }
 
     .oyiso-ppc-mb-result-meta {
-        gap: 4px 6px;
+        gap: 3px 6px;
     }
 
     .oyiso-ppc-mb-sku {
-        display: none;
+        font-size: 10.5px;
     }
 
-    .oyiso-ppc-mb-result-actions {
+    .oyiso-ppc-mb-result-row:not(.has-variations) .oyiso-ppc-mb-result-actions {
+        align-self: center;
+    }
+
+    .oyiso-ppc-mb-result-row:not(.has-variations) .oyiso-ppc-mb-result-actions .oyiso-ppc-mb-mini-btn {
+        height: 26px;
+        padding: 0 8px;
+        font-size: 11.5px;
+    }
+
+    .oyiso-ppc-mb-result-row.has-variations .oyiso-ppc-mb-result-actions {
         grid-column: 1 / -1;
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -1000,9 +1093,9 @@
         width: 100%;
     }
 
-    .oyiso-ppc-mb-result-actions .oyiso-ppc-mb-mini-btn {
+    .oyiso-ppc-mb-result-row.has-variations .oyiso-ppc-mb-result-actions .oyiso-ppc-mb-mini-btn {
         width: 100%;
-        height: 28px;
+        height: 27px;
     }
 
     .oyiso-ppc-mb-var-list {

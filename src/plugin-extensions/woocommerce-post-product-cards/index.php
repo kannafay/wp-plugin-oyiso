@@ -699,71 +699,126 @@ final class Oyiso_WC_Post_Product_Cards
         return $hydrated;
     }
 
-    public static function ajaxSearchProducts(): void
+    /**
+     * Search & paginate WooCommerce products by title, content, SKU (including partial & variation SKU), or ID.
+     *
+     * @return array{
+     *   products: list<array<string, mixed>>,
+     *   page: int,
+     *   perPage: int,
+     *   total: int,
+     *   totalPages: int,
+     *   hasMore: bool
+     * }
+     */
+    public static function searchProducts(string $query = '', int $page = 1, int $perPage = 15): array
     {
-        check_ajax_referer(self::AJAX_SEARCH_NONCE, 'nonce');
+        global $wpdb;
 
-        if (!current_user_can('edit_posts')) {
-            wp_send_json_error(['message' => '无权搜索商品。'], 403);
-        }
-        if (!function_exists('wc_get_products')) {
-            wp_send_json_error(['message' => 'WooCommerce 未启用。'], 400);
-        }
-
-        $query = isset($_REQUEST['q']) && is_string($_REQUEST['q']) ? trim(wp_unslash($_REQUEST['q'])) : '';
+        $query = trim($query);
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $offset = ($page - 1) * $perPage;
         $searchStatuses = current_user_can('read_private_products') ? ['publish', 'private'] : ['publish'];
-        $args = [
-            'status' => $searchStatuses,
-            'limit' => 15,
-            'orderby' => 'date',
-            'order' => 'DESC',
-            'return' => 'objects',
-        ];
+
+        $whereParts = ["p.post_type = 'product'"];
+        $whereParams = [];
+
+        $statusPlaceholders = implode(', ', array_fill(0, count($searchStatuses), '%s'));
+        $whereParts[] = "p.post_status IN ({$statusPlaceholders})";
+        foreach ($searchStatuses as $status) {
+            $whereParams[] = $status;
+        }
+
+        if (!current_user_can('edit_others_products') && !current_user_can('manage_woocommerce')) {
+            $whereParts[] = "(p.post_password = '' OR p.post_author = %d)";
+            $whereParams[] = get_current_user_id();
+        }
+
+        $orderPrefixSql = '';
+        $orderParams = [];
+
         if ($query !== '') {
-            $args['s'] = $query;
-        }
+            $tokens = preg_split('/\s+/u', $query, -1, PREG_SPLIT_NO_EMPTY);
+            $tokens = is_array($tokens) ? array_slice($tokens, 0, 6) : [$query];
 
-        $found = wc_get_products($args);
-        if (!is_array($found)) {
-            $found = [];
-        }
+            $orBranches = [];
+            $orParams = [];
 
-        // Also match by SKU when query is present
-        if ($query !== '' && function_exists('wc_get_product_id_by_sku')) {
-            $skuId = (int) wc_get_product_id_by_sku($query);
-            if ($skuId > 0) {
-                $skuProd = wc_get_product($skuId);
-                if ($skuProd instanceof WC_Product_Variation) {
-                    $skuProd = wc_get_product((int) $skuProd->get_parent_id());
+            if ($tokens !== []) {
+                $tokenAndParts = [];
+                foreach ($tokens as $token) {
+                    $tokenLike = '%' . $wpdb->esc_like($token) . '%';
+                    $tokenAndParts[] = '(p.post_title LIKE %s OR p.post_excerpt LIKE %s OR p.post_content LIKE %s)';
+                    $orParams[] = $tokenLike;
+                    $orParams[] = $tokenLike;
+                    $orParams[] = $tokenLike;
                 }
-                if ($skuProd instanceof WC_Product && self::canCurrentUserInspectProduct($skuProd)) {
-                    $exists = false;
-                    foreach ($found as $item) {
-                        if ((int) $item->get_id() === (int) $skuProd->get_id()) {
-                            $exists = true;
-                            break;
-                        }
-                    }
-                    if (!$exists) {
-                        array_unshift($found, $skuProd);
+                $orBranches[] = '(' . implode(' AND ', $tokenAndParts) . ')';
+            }
+
+            $fullLike = '%' . $wpdb->esc_like($query) . '%';
+            $orBranches[] = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm WHERE pm.post_id = p.ID AND pm.meta_key = '_sku' AND pm.meta_value LIKE %s)";
+            $orParams[] = $fullLike;
+
+            $orBranches[] = "EXISTS (SELECT 1 FROM {$wpdb->posts} v INNER JOIN {$wpdb->postmeta} vm ON vm.post_id = v.ID AND vm.meta_key = '_sku' WHERE v.post_parent = p.ID AND v.post_type = 'product_variation' AND v.post_status = 'publish' AND vm.meta_value LIKE %s)";
+            $orParams[] = $fullLike;
+
+            if (ctype_digit($query)) {
+                $orBranches[] = 'p.ID = %d';
+                $orParams[] = (int) $query;
+            }
+
+            $whereParts[] = '(' . implode(' OR ', $orBranches) . ')';
+            $whereParams = array_merge($whereParams, $orParams);
+
+            $orderPrefixSql = "CASE
+                WHEN EXISTS (SELECT 1 FROM {$wpdb->postmeta} pme WHERE pme.post_id = p.ID AND pme.meta_key = '_sku' AND pme.meta_value = %s) THEN 0
+                WHEN p.post_title LIKE %s THEN 1
+                ELSE 2
+            END ASC, ";
+            $orderParams[] = $query;
+            $orderParams[] = $wpdb->esc_like($query) . '%';
+        }
+
+        $whereSql = implode(' AND ', $whereParts);
+
+        $countSql = $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$whereSql}",
+            $whereParams
+        );
+        $total = is_string($countSql) ? (int) $wpdb->get_var($countSql) : 0;
+        $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 0;
+
+        $found = [];
+        if ($total > 0 && $offset < $total) {
+            $idsSql = $wpdb->prepare(
+                "SELECT p.ID FROM {$wpdb->posts} p WHERE {$whereSql} ORDER BY {$orderPrefixSql}p.post_date DESC, p.ID DESC LIMIT %d OFFSET %d",
+                array_merge($whereParams, $orderParams, [$perPage, $offset])
+            );
+            $matchedIds = is_string($idsSql) ? array_map('intval', (array) $wpdb->get_col($idsSql)) : [];
+            if ($matchedIds !== []) {
+                if (function_exists('_prime_post_caches')) {
+                    _prime_post_caches($matchedIds, false, true);
+                }
+                foreach ($matchedIds as $pid) {
+                    $prod = wc_get_product($pid);
+                    if ($prod instanceof WC_Product && self::canCurrentUserInspectProduct($prod)) {
+                        $found[] = $prod;
                     }
                 }
             }
         }
 
-        // Prime post + meta caches in batch for found products and their variations to avoid N+1 lookups.
+        // Prime post + meta caches in batch for thumbnails and variations to avoid N+1 lookups.
         $primeIds = [];
         foreach ($found as $product) {
-            if (!$product instanceof WC_Product) {
-                continue;
-            }
-            $primeIds[] = (int) $product->get_id();
             $imgId = (int) $product->get_image_id();
             if ($imgId > 0) {
                 $primeIds[] = $imgId;
             }
             if ($product->is_type('variable') && method_exists($product, 'get_children')) {
-                foreach (array_slice((array) $product->get_children(), 0, 40) as $childId) {
+                foreach (array_slice((array) $product->get_children(), 0, 60) as $childId) {
                     $primeIds[] = (int) $childId;
                 }
             }
@@ -774,9 +829,6 @@ final class Oyiso_WC_Post_Product_Cards
 
         $results = [];
         foreach ($found as $product) {
-            if (!$product instanceof WC_Product || !self::canCurrentUserInspectProduct($product)) {
-                continue;
-            }
             $imgId = (int) $product->get_image_id();
             $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
             if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
@@ -798,7 +850,32 @@ final class Oyiso_WC_Post_Product_Cards
             ];
         }
 
-        wp_send_json_success(['products' => $results]);
+        return [
+            'products' => $results,
+            'page' => $page,
+            'perPage' => $perPage,
+            'total' => $total,
+            'totalPages' => $totalPages,
+            'hasMore' => $page < $totalPages,
+        ];
+    }
+
+    public static function ajaxSearchProducts(): void
+    {
+        check_ajax_referer(self::AJAX_SEARCH_NONCE, 'nonce');
+
+        if (!current_user_can('edit_posts')) {
+            wp_send_json_error(['message' => '无权搜索商品。'], 403);
+        }
+        if (!function_exists('wc_get_product')) {
+            wp_send_json_error(['message' => 'WooCommerce 未启用。'], 400);
+        }
+
+        $query = isset($_REQUEST['q']) && is_string($_REQUEST['q']) ? trim(wp_unslash($_REQUEST['q'])) : '';
+        $page = isset($_REQUEST['page']) && is_numeric($_REQUEST['page']) ? (int) $_REQUEST['page'] : 1;
+        $perPage = isset($_REQUEST['per_page']) && is_numeric($_REQUEST['per_page']) ? (int) $_REQUEST['per_page'] : 15;
+
+        wp_send_json_success(self::searchProducts($query, $page, $perPage));
     }
 
     /**

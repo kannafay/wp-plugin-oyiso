@@ -180,17 +180,27 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     const [query, setQuery] = useState('');
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [searchError, setSearchError] = useState('');
+    const [loadMoreError, setLoadMoreError] = useState('');
     const [results, setResults] = useState([]);
+    const [page, setPage] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadedQuery, setLoadedQuery] = useState(null);
     const [expandedProductIds, setExpandedProductIds] = useState(() => new Set());
     const [copiedCode, setCopiedCode] = useState(false);
     const [insertedKey, setInsertedKey] = useState('');
 
     const searchWrapRef = useRef(null);
+    const resultsViewportRef = useRef(null);
     const requestSeqRef = useRef(0);
+    const abortRef = useRef(null);
+    const inFlightQueryRef = useRef(null);
+    const errorQueryRef = useRef(null);
     const debounceRef = useRef(0);
     const insertFlashRef = useRef(0);
-    const fetchedOnceRef = useRef(false);
+    const loadingMoreRef = useRef(false);
 
     const placementSelectItems = useMemo(() => [
         { value: 'default', label: `跟随全局（${config.globalPlacementLabel || '智能穿插'}）` },
@@ -219,49 +229,151 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
 
     useEffect(() => () => {
         if (insertFlashRef.current) window.clearTimeout(insertFlashRef.current);
+        if (debounceRef.current) window.clearTimeout(debounceRef.current);
+        abortRef.current?.abort?.();
     }, []);
 
-    const fetchProducts = useCallback(async term => {
+    const fetchProducts = useCallback(async (term, targetPage = 1, { append = false } = {}) => {
         if (!config.ajaxUrl || !config.searchAction || !config.searchNonce) return;
+        const normalizedTerm = String(term || '').trim();
+        const nextPage = Math.max(1, Number(targetPage) || 1);
+
+        if (append && loadingMoreRef.current) return;
+
+        if (!append) {
+            abortRef.current?.abort?.();
+            inFlightQueryRef.current = normalizedTerm;
+            errorQueryRef.current = null;
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+            setLoadMoreError('');
+            setLoading(true);
+            setSearchError('');
+        } else {
+            loadingMoreRef.current = true;
+            setLoadingMore(true);
+            setLoadMoreError('');
+        }
+
         const seq = ++requestSeqRef.current;
-        setLoading(true);
-        setSearchError('');
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        if (!append) {
+            abortRef.current = controller;
+        }
+
         try {
             const url = new URL(config.ajaxUrl, window.location.origin);
             url.searchParams.set('action', config.searchAction);
             url.searchParams.set('nonce', config.searchNonce);
-            if (term.trim()) url.searchParams.set('q', term.trim());
-            const res = await fetch(url.toString(), { credentials: 'same-origin', cache: 'no-store' });
+            url.searchParams.set('page', String(nextPage));
+            url.searchParams.set('per_page', '15');
+            if (normalizedTerm) url.searchParams.set('q', normalizedTerm);
+
+            const fetchOpts = { credentials: 'same-origin', cache: 'no-store' };
+            if (controller) fetchOpts.signal = controller.signal;
+            const res = await fetch(url.toString(), fetchOpts);
             const json = await res.json().catch(() => null);
             if (seq !== requestSeqRef.current) return;
+
             if (res.ok && json?.success && Array.isArray(json.data?.products)) {
-                setResults(json.data.products);
-                fetchedOnceRef.current = true;
+                const incoming = json.data.products;
+                const serverPage = Number(json.data.page) || nextPage;
+                const serverHasMore = Boolean(json.data.hasMore);
+                const serverTotal = typeof json.data.total === 'number' ? json.data.total : null;
+
+                if (append) {
+                    setResults(prev => {
+                        const seen = new Set(prev.map(p => Number(p.id)));
+                        const merged = prev.slice();
+                        incoming.forEach(p => {
+                            const id = Number(p.id);
+                            if (!seen.has(id)) {
+                                seen.add(id);
+                                merged.push(p);
+                            }
+                        });
+                        if (serverTotal === null) setTotalCount(merged.length);
+                        return merged;
+                    });
+                } else {
+                    setResults(incoming);
+                    if (serverTotal === null) setTotalCount(incoming.length);
+                    if (resultsViewportRef.current) {
+                        resultsViewportRef.current.scrollTop = 0;
+                    }
+                }
+
+                setPage(serverPage);
+                setHasMore(serverHasMore);
+                if (serverTotal !== null) setTotalCount(serverTotal);
+                setLoadedQuery(normalizedTerm);
+            } else if (append) {
+                setLoadMoreError(json?.data?.message || '加载更多失败，请重试。');
             } else {
+                errorQueryRef.current = normalizedTerm;
                 setSearchError(json?.data?.message || '商品搜索失败，请重试。');
             }
-        } catch {
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
             if (seq === requestSeqRef.current) {
-                setSearchError('网络异常，商品搜索失败。');
+                if (append) {
+                    setLoadMoreError('网络异常，加载更多失败。');
+                } else {
+                    errorQueryRef.current = normalizedTerm;
+                    setSearchError('网络异常，商品搜索失败。');
+                }
             }
         } finally {
             if (seq === requestSeqRef.current) {
-                setLoading(false);
+                if (append) {
+                    loadingMoreRef.current = false;
+                    setLoadingMore(false);
+                } else {
+                    inFlightQueryRef.current = null;
+                    setLoading(false);
+                }
             }
         }
     }, [config.ajaxUrl, config.searchAction, config.searchNonce]);
 
+    const normalizedQuery = query.trim();
+
     useEffect(() => {
-        if (!dropdownOpen) return undefined;
+        if (!dropdownOpen) {
+            errorQueryRef.current = null;
+            return undefined;
+        }
+        if (loadedQuery === normalizedQuery || inFlightQueryRef.current === normalizedQuery) return undefined;
+        if (searchError && errorQueryRef.current === normalizedQuery) return undefined;
         if (debounceRef.current) window.clearTimeout(debounceRef.current);
-        const delay = !fetchedOnceRef.current && query === '' ? 0 : 220;
+        const delay = loadedQuery === null && normalizedQuery === '' ? 0 : 220;
         debounceRef.current = window.setTimeout(() => {
-            fetchProducts(query);
+            fetchProducts(normalizedQuery, 1, { append: false });
         }, delay);
         return () => {
             if (debounceRef.current) window.clearTimeout(debounceRef.current);
         };
-    }, [dropdownOpen, query, fetchProducts]);
+    }, [dropdownOpen, normalizedQuery, loadedQuery, searchError, fetchProducts]);
+
+    const handleLoadMore = useCallback(() => {
+        if (!hasMore || loading || loadingMoreRef.current) return;
+        fetchProducts(normalizedQuery, page + 1, { append: true });
+    }, [hasMore, loading, normalizedQuery, page, fetchProducts]);
+
+    useEffect(() => {
+        const vp = resultsViewportRef.current;
+        if (!dropdownOpen || !vp || !hasMore || loading || loadingMore || loadMoreError) return undefined;
+        const onScroll = () => {
+            if (!hasMore || loadingMoreRef.current) return;
+            if (vp.clientHeight <= 0 || vp.scrollHeight <= vp.clientHeight) return;
+            const remaining = vp.scrollHeight - vp.scrollTop - vp.clientHeight;
+            if (remaining <= 72) {
+                handleLoadMore();
+            }
+        };
+        vp.addEventListener('scroll', onScroll, { passive: true });
+        return () => vp.removeEventListener('scroll', onScroll);
+    }, [dropdownOpen, hasMore, loading, loadingMore, loadMoreError, results.length, handleLoadMore]);
 
     useEffect(() => {
         const onOutsideDown = event => {
@@ -402,6 +514,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     }
 
     const reachedLimit = items.length >= maxItems;
+    const isQueryPending = dropdownOpen && (loading || (loadedQuery !== normalizedQuery && !(searchError && errorQueryRef.current === normalizedQuery)));
 
     return (
         <SettingsTooltipProvider delay={260}>
@@ -418,6 +531,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                             disabled={reachedLimit}
                             aria-label="搜索商品"
                             onFocus={() => setDropdownOpen(true)}
+                            onClick={() => setDropdownOpen(true)}
                             onChange={e => {
                                 setQuery(e.target.value);
                                 setDropdownOpen(true);
@@ -443,16 +557,29 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                     {dropdownOpen && !reachedLimit ? (
                         <div className="oyiso-ppc-mb-dropdown" role="region" aria-label="商品搜索结果">
                             {searchError ? (
-                                <div className="oyiso-ppc-mb-dropdown-empty is-error">{searchError}</div>
-                            ) : loading && results.length === 0 ? (
-                                <div className="oyiso-ppc-mb-dropdown-empty">正在搜索商品…</div>
+                                <div className="oyiso-ppc-mb-dropdown-empty is-error">
+                                    <span>{searchError}</span>
+                                    <button
+                                        type="button"
+                                        className="oyiso-ppc-mb-retry-btn"
+                                        onClick={() => fetchProducts(normalizedQuery, 1, { append: false })}
+                                    >
+                                        重试
+                                    </button>
+                                </div>
+                            ) : isQueryPending && results.length === 0 ? (
+                                <div className="oyiso-ppc-mb-dropdown-empty">
+                                    <LoaderCircle size={14} className="oyiso-ppc-mb-spin" aria-hidden="true" />
+                                    <span>正在搜索商品…</span>
+                                </div>
                             ) : results.length === 0 ? (
                                 <div className="oyiso-ppc-mb-dropdown-empty">未找到匹配的商品</div>
                             ) : (
                                 <OverlayScrollBox
-                                    className="oyiso-ppc-mb-results-scroll"
+                                    className={`oyiso-ppc-mb-results-scroll${isQueryPending ? ' is-reloading' : ''}`}
                                     viewportClassName="oyiso-ppc-mb-results-viewport"
                                     contentClassName="oyiso-ppc-mb-results-content"
+                                    viewportRef={resultsViewportRef}
                                 >
                                     {results.map(prod => {
                                         const isVariable = prod.type === 'variable' && Array.isArray(prod.variations) && prod.variations.length > 0;
@@ -460,7 +587,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                         const isExpanded = expandedProductIds.has(prod.id);
                                         return (
                                             <div key={prod.id} className="oyiso-ppc-mb-result-group">
-                                                <div className="oyiso-ppc-mb-result-row">
+                                                <div className={`oyiso-ppc-mb-result-row${isVariable ? ' has-variations' : ''}`}>
                                                     <div className="oyiso-ppc-mb-thumb">
                                                         {prod.thumb ? <img src={prod.thumb} alt="" /> : <Package size={16} aria-hidden="true" />}
                                                     </div>
@@ -528,6 +655,36 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                             </div>
                                         );
                                     })}
+
+                                    {(loadingMore || loadMoreError || hasMore || totalCount > results.length || (totalCount > 0 && page > 1)) ? (
+                                        <div className="oyiso-ppc-mb-results-footer">
+                                            {loadingMore ? (
+                                                <span className="oyiso-ppc-mb-results-status">
+                                                    <LoaderCircle size={13} className="oyiso-ppc-mb-spin" aria-hidden="true" />
+                                                    正在加载更多…
+                                                </span>
+                                            ) : loadMoreError ? (
+                                                <span className="oyiso-ppc-mb-results-status is-error">
+                                                    <span>{loadMoreError}</span>
+                                                    <button type="button" className="oyiso-ppc-mb-retry-btn" onClick={handleLoadMore}>
+                                                        重试
+                                                    </button>
+                                                </span>
+                                            ) : hasMore ? (
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-ppc-mb-load-more"
+                                                    onClick={handleLoadMore}
+                                                >
+                                                    加载更多（{results.length} / {totalCount > 0 ? totalCount : `${results.length}+`}）
+                                                </button>
+                                            ) : (
+                                                <span className="oyiso-ppc-mb-results-status">
+                                                    已显示全部 {totalCount || results.length} 个商品
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : null}
                                 </OverlayScrollBox>
                             )}
                         </div>

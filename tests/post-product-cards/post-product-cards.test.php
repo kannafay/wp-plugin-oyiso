@@ -336,4 +336,30 @@ try {
     }
 }
 
+// 9. Paginated product search (deterministic multi-page coverage + partial SKU search)
+wp_set_current_user(1);
+$page1 = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 10);
+$check(
+    is_array($page1['products']) && isset($page1['total'], $page1['hasMore'], $page1['page']),
+    'searchProducts returns structured pagination metadata.'
+);
+if ($page1['total'] > 10) {
+    $page2 = Oyiso_WC_Post_Product_Cards::searchProducts('', 2, 10);
+    $ids1 = array_column($page1['products'], 'id');
+    $ids2 = array_column($page2['products'], 'id');
+    $check(
+        $page1['hasMore'] === true && count($ids2) > 0 && array_intersect($ids1, $ids2) === [],
+        'Pagination across pages returns distinct non-overlapping products.'
+    );
+}
+if (!empty($page1['products'][0]['sku'])) {
+    $sampleSku = (string) $page1['products'][0]['sku'];
+    $partialSku = substr($sampleSku, 0, max(2, min(4, strlen($sampleSku) - 1)));
+    $skuRes = Oyiso_WC_Post_Product_Cards::searchProducts($partialSku, 1, 15);
+    $check(
+        $skuRes['total'] >= 1 && in_array($page1['products'][0]['id'], array_column($skuRes['products'], 'id'), true),
+        'Partial SKU search matches products by SKU substring.'
+    );
+}
+
 echo "Post Product Cards PHP checks passed ({$checks} assertions).\n";

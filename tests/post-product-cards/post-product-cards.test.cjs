@@ -204,3 +204,131 @@ test('Post Product Cards metabox searches products, selects specific variations,
     }
     assert.match(frontendCss, /data-theme="dark"/);
 });
+
+test('Post Product Cards metabox paginates via scroll and load-more button, caches reopened query, and avoids empty-state flash', async t => {
+    const dom = new JSDOM(`<!doctype html><html><body>
+        <form id="post">
+            <input type="hidden" id="oyiso-ppc-payload" name="oyiso_post_product_cards_payload" value="{}" />
+            <div id="oyiso-post-product-cards-root"></div>
+        </form>
+    </body></html>`, {
+        url: 'http://vape.local/wp-admin/post.php?post=12&action=edit',
+        pretendToBeVisual: true,
+        runScripts: 'outside-only',
+    });
+    t.after(() => dom.window.close());
+
+    const { window } = dom;
+    const { document, Event } = window;
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+
+    const fetchRequests = [];
+    let releaseFirstFetch = null;
+    window.fetch = async url => {
+        const parsed = new URL(String(url));
+        const page = Number(parsed.searchParams.get('page') || '1');
+        const q = parsed.searchParams.get('q') || '';
+        fetchRequests.push({ page, q });
+        if (fetchRequests.length === 1) {
+            await new Promise(resolve => { releaseFirstFetch = resolve; });
+        }
+        if (q === '' && page === 1) {
+            return {
+                ok: true,
+                async json() {
+                    return {
+                        success: true,
+                        data: {
+                            page: 1,
+                            perPage: 2,
+                            total: 3,
+                            totalPages: 2,
+                            hasMore: true,
+                            products: [
+                                { id: 101, type: 'simple', title: 'Gum Alpha', sku: 'GUM-A', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
+                                { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
+                            ],
+                        },
+                    };
+                },
+            };
+        }
+        return {
+            ok: true,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        page: 2,
+                        perPage: 2,
+                        total: 3,
+                        totalPages: 2,
+                        hasMore: false,
+                        products: [
+                            // Intentional overlap id 102 must deduplicate cleanly
+                            { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
+                            { id: 103, type: 'variable', title: 'Airmez Lux 60K', sku: 'AIR-60', priceText: '89,00 zł', inStock: true, thumb: '', permalink: '', variationCount: 1, variations: [{ id: 1031, label: 'Mint', sku: 'AIR-60-M', priceText: '89,00 zł', inStock: true, thumb: '' }] },
+                        ],
+                    },
+                };
+            },
+        };
+    };
+
+    window.oyisoPostProductCards = {
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        searchAction: 'oyiso_post_product_cards_search',
+        searchNonce: 'nonce-456',
+        maxItems: 12,
+        placement: 'default',
+        sectionTitle: '',
+        globalPlacement: 'smart_inline',
+        globalPlacementLabel: '智能穿插',
+        items: [],
+        shortcode: '[oyiso_product_cards]',
+        settingsUrl: '',
+    };
+
+    for (const src of reactScripts) window.eval(src);
+    window.eval(metaboxBundle);
+    await new Promise(r => setTimeout(r, 40));
+
+    // Focus search box: immediately shows loading state (never flashes 未找到匹配的商品 before response)
+    const searchInput = document.querySelector('input[aria-label="搜索商品"]');
+    searchInput.focus();
+    searchInput.dispatchEvent(new Event('focus', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 10));
+    const emptyBox = document.querySelector('.oyiso-ppc-mb-dropdown-empty');
+    assert.ok(emptyBox && emptyBox.textContent.includes('正在搜索商品'), 'shows loading text immediately on first open without flashing empty state');
+
+    // Release page 1 fetch
+    releaseFirstFetch();
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(document.querySelectorAll('.oyiso-ppc-mb-result-row').length, 2, 'renders page 1 results');
+    const loadMoreBtn = document.querySelector('.oyiso-ppc-mb-load-more');
+    assert.ok(loadMoreBtn && loadMoreBtn.textContent.includes('2 / 3'), 'displays load-more button with progress count');
+
+    // Scroll to bottom -> automatically loads page 2 and deduplicates overlapping IDs
+    const viewport = document.querySelector('.oyiso-ppc-mb-results-viewport');
+    Object.defineProperty(viewport, 'clientHeight', { value: 320, configurable: true });
+    Object.defineProperty(viewport, 'scrollHeight', { value: 600, configurable: true });
+    viewport.scrollTop = 260;
+    viewport.dispatchEvent(new Event('scroll'));
+    await new Promise(r => setTimeout(r, 60));
+
+    assert.equal(fetchRequests.length, 2, 'scroll near bottom triggers page 2 request');
+    assert.equal(fetchRequests[1].page, 2);
+    const titles = Array.from(document.querySelectorAll('.oyiso-ppc-mb-result-title')).map(el => el.textContent);
+    assert.deepEqual(titles, ['Gum Alpha', 'Gum Beta', 'Airmez Lux 60K'], 'appends page 2 and deduplicates overlapping items');
+    assert.equal(document.querySelector('.oyiso-ppc-mb-load-more'), null, 'removes load-more button after last page');
+    assert.ok(document.querySelector('.oyiso-ppc-mb-results-status')?.textContent.includes('已显示全部 3 个商品'), 'shows total end-of-list status');
+
+    // Closing with Escape and clicking the still-focused input reopens dropdown without redundant fetch
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(document.querySelector('.oyiso-ppc-mb-dropdown'), null);
+    searchInput.click();
+    await new Promise(r => setTimeout(r, 260));
+    assert.equal(fetchRequests.length, 2, 'reopening dropdown for same query does not reset or re-fetch list');
+    assert.equal(document.querySelectorAll('.oyiso-ppc-mb-result-row').length, 3, 'reopened dropdown preserves all loaded pages');
+});
