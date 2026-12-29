@@ -266,8 +266,8 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
                         hasMore: false,
                         products: [
                             // Intentional overlap id 102 must deduplicate cleanly
-                            { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
-                            { id: 103, type: 'variable', title: 'Airmez Lux 60K', sku: 'AIR-60', priceText: '89,00 zł', inStock: true, thumb: '', permalink: '', variationCount: 1, variations: [{ id: 1031, label: 'Mint', sku: 'AIR-60-M', priceText: '89,00 zł', inStock: true, thumb: '' }] },
+                            { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', thumb: '', permalink: '', variationCount: 0, variations: [] },
+                            { id: 103, type: 'variable', title: 'Airmez Lux 60K', sku: 'AIR-60', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', thumb: '', permalink: '', variationCount: 1, variations: [{ id: 1031, label: 'Mint', sku: 'AIR-60-M', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', thumb: '' }] },
                         ],
                     },
                 };
@@ -320,6 +320,16 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
     assert.equal(fetchRequests[1].page, 2);
     const titles = Array.from(document.querySelectorAll('.oyiso-ppc-mb-result-title')).map(el => el.textContent);
     assert.deepEqual(titles, ['Gum Alpha', 'Gum Beta', 'Airmez Lux 60K'], 'appends page 2 and deduplicates overlapping items');
+    const stockBadges = Array.from(document.querySelectorAll('.oyiso-ppc-mb-result-row .oyiso-ppc-mb-stock')).map(el => ({
+        text: el.textContent,
+        inStock: el.classList.contains('is-in'),
+        outOfStock: el.classList.contains('is-out'),
+    }));
+    assert.deepEqual(stockBadges, [
+        { text: '有货', inStock: true, outOfStock: false },
+        { text: '有货', inStock: true, outOfStock: false },
+        { text: '缺货', inStock: false, outOfStock: true },
+    ], 'renders stock status badges for both in-stock and out-of-stock products');
     assert.equal(document.querySelector('.oyiso-ppc-mb-load-more'), null, 'removes load-more button after last page');
     assert.ok(document.querySelector('.oyiso-ppc-mb-results-status')?.textContent.includes('已显示全部 3 个商品'), 'shows total end-of-list status');
 

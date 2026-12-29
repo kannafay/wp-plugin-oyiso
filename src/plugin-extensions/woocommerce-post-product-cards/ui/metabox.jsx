@@ -172,6 +172,23 @@ async function copyToClipboard(text) {
     return ok;
 }
 
+function StockStatusBadge({ inStock, stockStatus, compact = false }) {
+    const status = stockStatus === 'onbackorder'
+        ? 'onbackorder'
+        : (inStock ? 'instock' : 'outofstock');
+    const cls = status === 'instock'
+        ? 'is-in'
+        : (status === 'onbackorder' ? 'is-backorder' : 'is-out');
+    const label = status === 'instock'
+        ? '有货'
+        : (status === 'onbackorder' ? '可预订' : '缺货');
+    return (
+        <span className={`oyiso-ppc-mb-stock ${cls}${compact ? ' is-sm' : ''}`}>
+            {label}
+        </span>
+    );
+}
+
 export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     const maxItems = Number(config.maxItems) || 12;
     const [items, setItems] = useState(() => (Array.isArray(config.items) ? config.items : []));
@@ -410,10 +427,12 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
             sku: (variation && variation.sku) ? variation.sku : (product.sku || ''),
             priceText: variation ? (variation.priceText || product.priceText || '') : (product.priceText || ''),
             inStock: variation ? Boolean(variation.inStock) : Boolean(product.inStock),
+            stockStatus: variation ? (variation.stockStatus || (variation.inStock ? 'instock' : 'outofstock')) : (product.stockStatus || (product.inStock ? 'instock' : 'outofstock')),
             thumb: (variation && variation.thumb) ? variation.thumb : (product.thumb || ''),
             parentSku: product.sku || '',
             parentPriceText: product.priceText || '',
             parentInStock: Boolean(product.inStock),
+            parentStockStatus: product.stockStatus || (product.inStock ? 'instock' : 'outofstock'),
             parentThumb: product.thumb || '',
             permalink: product.permalink || '',
             variations: Array.isArray(product.variations) ? product.variations : [],
@@ -459,6 +478,9 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                     priceText: matchedVar ? matchedVar.priceText : (it.parentPriceText ?? it.priceText),
                     thumb: matchedVar && matchedVar.thumb ? matchedVar.thumb : (it.parentThumb || it.thumb),
                     inStock: matchedVar ? Boolean(matchedVar.inStock) : (it.parentInStock !== undefined ? Boolean(it.parentInStock) : it.inStock),
+                    stockStatus: matchedVar
+                        ? (matchedVar.stockStatus || (matchedVar.inStock ? 'instock' : 'outofstock'))
+                        : (it.parentStockStatus || (it.parentInStock !== undefined ? (it.parentInStock ? 'instock' : 'outofstock') : it.stockStatus)),
                     sku: matchedVar && matchedVar.sku ? matchedVar.sku : (it.parentSku ?? it.sku),
                 };
             });
@@ -587,7 +609,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                         const isExpanded = expandedProductIds.has(prod.id);
                                         return (
                                             <div key={prod.id} className="oyiso-ppc-mb-result-group">
-                                                <div className={`oyiso-ppc-mb-result-row${isVariable ? ' has-variations' : ''}`}>
+                                                <div className={`oyiso-ppc-mb-result-row${isVariable ? ' has-variations' : ''}${!prod.inStock ? ' is-oos' : ''}`}>
                                                     <div className="oyiso-ppc-mb-thumb">
                                                         {prod.thumb ? <img src={prod.thumb} alt="" /> : <Package size={16} aria-hidden="true" />}
                                                     </div>
@@ -595,7 +617,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                                         <div className="oyiso-ppc-mb-result-title">{prod.title}</div>
                                                         <div className="oyiso-ppc-mb-result-meta">
                                                             {prod.priceText ? <span>{prod.priceText}</span> : null}
-                                                            {!prod.inStock ? <span className="oyiso-ppc-mb-stock">缺货</span> : null}
+                                                            <StockStatusBadge inStock={prod.inStock} stockStatus={prod.stockStatus} compact />
                                                             {isVariable ? (
                                                                 <span className="oyiso-ppc-mb-tag">可变 · {prod.variationCount} 变体</span>
                                                             ) : null}
@@ -636,8 +658,8 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                                                     <div className="oyiso-ppc-mb-var-info">
                                                                         <span className="oyiso-ppc-mb-var-label">{v.label}</span>
                                                                         <span className="oyiso-ppc-mb-var-meta">
-                                                                            {v.priceText || ''}
-                                                                            {!v.inStock ? ' · 缺货' : ''}
+                                                                            {v.priceText ? <span>{v.priceText}</span> : null}
+                                                                            <StockStatusBadge inStock={v.inStock} stockStatus={v.stockStatus} compact />
                                                                         </span>
                                                                     </div>
                                                                     <button
@@ -707,7 +729,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                     { value: '0', label: '整个可变商品（默认）' },
                                     ...item.variations.map(v => ({
                                         value: String(v.id),
-                                        label: v.priceText ? `${v.label} · ${v.priceText}` : v.label,
+                                        label: [v.label, v.priceText, !v.inStock ? '缺货' : (v.stockStatus === 'onbackorder' ? '可预订' : '')].filter(Boolean).join(' · '),
                                     })),
                                 ]
                                 : [];
@@ -722,7 +744,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                         <div className="oyiso-ppc-mb-item-head">
                                             <span className="oyiso-ppc-mb-item-title">{item.title}</span>
                                             {item.priceText ? <span className="oyiso-ppc-mb-item-price">{item.priceText}</span> : null}
-                                            {!item.inStock ? <span className="oyiso-ppc-mb-stock">缺货</span> : null}
+                                            <StockStatusBadge inStock={item.inStock} stockStatus={item.stockStatus} />
                                         </div>
                                         <div className="oyiso-ppc-mb-item-controls">
                                             {hasVariations ? (

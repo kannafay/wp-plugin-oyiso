@@ -608,6 +608,7 @@ final class Oyiso_WC_Post_Product_Cards
                 'sku' => (string) $variation->get_sku(),
                 'priceText' => html_entity_decode(wp_strip_all_tags($variation->get_price_html()), ENT_QUOTES, 'UTF-8'),
                 'inStock' => $variation->is_in_stock(),
+                'stockStatus' => (string) $variation->get_stock_status(),
                 'thumb' => $thumb,
             ];
         }
@@ -698,10 +699,12 @@ final class Oyiso_WC_Post_Product_Cards
                 'sku' => (string) ($active->get_sku() ?: $product->get_sku()),
                 'priceText' => html_entity_decode(wp_strip_all_tags($active->get_price_html()), ENT_QUOTES, 'UTF-8'),
                 'inStock' => $active->is_in_stock(),
+                'stockStatus' => (string) $active->get_stock_status(),
                 'thumb' => $thumb,
                 'parentSku' => (string) $product->get_sku(),
                 'parentPriceText' => $parentPriceText,
                 'parentInStock' => $product->is_in_stock(),
+                'parentStockStatus' => (string) $product->get_stock_status(),
                 'parentThumb' => $parentThumb,
                 'permalink' => (string) $active->get_permalink(),
                 'variations' => $variations,
@@ -859,6 +862,7 @@ final class Oyiso_WC_Post_Product_Cards
                 'sku' => (string) $product->get_sku(),
                 'priceText' => html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8'),
                 'inStock' => $product->is_in_stock(),
+                'stockStatus' => (string) $product->get_stock_status(),
                 'thumb' => $thumb,
                 'permalink' => (string) $product->get_permalink(),
                 'variationCount' => count($variations),
