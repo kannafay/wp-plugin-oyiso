@@ -264,9 +264,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: none !important;
 }
 
-/* Override WP common.css global `a { transition-property: border, background, color }` and sticky mouse-click `a:focus` rings */
-.oyiso-settings a,
-.oyiso-settings-drawer a {
+/* Override WP common.css global `a { transition-property: border, background, color }` without clobbering component link transitions */
+:where(.oyiso-settings, .oyiso-settings-drawer) a {
     transition-property: color, border-color;
 }
 
@@ -2301,9 +2300,10 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     gap: 9px;
     padding: 6px 8px;
     border-radius: var(--oyiso-radius-md);
+    background-color: transparent;
     color: var(--oyiso-fg);
     text-decoration: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 150ms ease, color 150ms ease;
 }
 
 .oyiso-views-ranking-link:hover {
@@ -2371,6 +2371,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     font-size: 12.5px;
     font-weight: 500;
     line-height: 18px;
+    transition: color 150ms ease;
 }
 
 .oyiso-views-ranking-link:hover .oyiso-views-ranking-title {

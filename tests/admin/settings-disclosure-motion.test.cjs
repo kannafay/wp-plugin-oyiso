@@ -5044,6 +5044,8 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     assert.match(settingsCss, /\.oyiso-views-ranking-rank\[data-top="1"\]\s*\{[^}]*var\(--oyiso-color-primary/);
     assert.match(settingsCss, /\.oyiso-views-ranking-bar-fill\s*\{[^}]*var\(--oyiso-color-primary/);
     assert.doesNotMatch(settingsCss, /\.oyiso-views-ranking-bar-fill\s*\{[^}]*#3858e9/);
+    assert.match(settingsCss, /:where\(\.oyiso-settings,\s*\.oyiso-settings-drawer\)\s+a\s*\{\s*transition-property:\s*color,\s*border-color;\s*\}/);
+    assert.match(settingsCss, /\.oyiso-views-ranking-title\s*\{[^}]*transition:\s*color\s+150ms\s+ease;/);
     assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
     assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*760px\)[\s\S]*?\.oyiso-dependent-disclosure-panel \.oyiso-settings-nested-panel > \.oyiso-setting/);
