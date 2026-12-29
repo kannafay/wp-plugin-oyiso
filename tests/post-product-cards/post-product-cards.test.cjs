@@ -97,11 +97,13 @@ test('Post Product Cards metabox searches products, selects specific variations,
 
     assert.ok(document.querySelector('[data-oyiso-ppc-metabox="ready"]'), 'metabox mounts cleanly');
 
-    // Focus search box -> loads products
-    const searchInput = document.querySelector('input[aria-label="搜索商品"]');
-    searchInput.focus();
-    searchInput.dispatchEvent(new Event('focus', { bubbles: true }));
+    // Click picker trigger -> opens product picker modal and loads products
+    const openPickerBtn = document.querySelector('button[aria-label="选择商品"]');
+    assert.ok(openPickerBtn, 'renders product picker modal trigger');
+    openPickerBtn.click();
     await new Promise(r => setTimeout(r, 80));
+
+    assert.ok(document.querySelector('[data-oyiso-ppc-modal="1"]'), 'opens spacious product picker modal');
 
     // Expand variations for Hifancy Dream 45K and add variation 21917 + simple product 30001
     const pickVarBtn = Array.from(document.querySelectorAll('.oyiso-ppc-mb-mini-btn')).find(b => b.textContent.includes('选变体'));
@@ -118,6 +120,12 @@ test('Post Product Cards metabox searches products, selects specific variations,
         .find(b => b.textContent.trim() === '添加');
     assert.ok(simpleAddBtn, 'simple product shows 添加 button');
     simpleAddBtn.click();
+    await new Promise(r => setTimeout(r, 40));
+
+    // Close modal via 完成 button
+    const doneBtn = document.querySelector('.oyiso-ppc-modal-done-btn');
+    assert.ok(doneBtn, 'modal footer exposes 完成 button');
+    doneBtn.click();
     await new Promise(r => setTimeout(r, 40));
 
     // Set custom badge on first item
@@ -205,7 +213,7 @@ test('Post Product Cards metabox searches products, selects specific variations,
     assert.match(frontendCss, /data-theme="dark"/);
 });
 
-test('Post Product Cards metabox paginates via scroll and load-more button, caches reopened query, and avoids empty-state flash', async t => {
+test('Post Product Cards picker modal paginates via scroll, filters by stock, toggles selection, caches reopened query, and avoids empty-state flash', async t => {
     const dom = new JSDOM(`<!doctype html><html><body>
         <form id="post">
             <input type="hidden" id="oyiso-ppc-payload" name="oyiso_post_product_cards_payload" value="{}" />
@@ -228,9 +236,31 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
         const parsed = new URL(String(url));
         const page = Number(parsed.searchParams.get('page') || '1');
         const q = parsed.searchParams.get('q') || '';
-        fetchRequests.push({ page, q });
+        const stock = parsed.searchParams.get('stock') || '';
+        fetchRequests.push({ page, q, stock });
         if (fetchRequests.length === 1) {
             await new Promise(resolve => { releaseFirstFetch = resolve; });
+        }
+        if (stock === 'instock') {
+            return {
+                ok: true,
+                async json() {
+                    return {
+                        success: true,
+                        data: {
+                            page: 1,
+                            perPage: 20,
+                            total: 2,
+                            totalPages: 1,
+                            hasMore: false,
+                            products: [
+                                { id: 101, type: 'simple', title: 'Gum Alpha', sku: 'GUM-A', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', categories: ['Chewing Gum'], thumb: '', permalink: '', variationCount: 0, variations: [] },
+                                { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', categories: ['Chewing Gum'], thumb: '', permalink: '', variationCount: 0, variations: [] },
+                            ],
+                        },
+                    };
+                },
+            };
         }
         if (q === '' && page === 1) {
             return {
@@ -245,8 +275,8 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
                             totalPages: 2,
                             hasMore: true,
                             products: [
-                                { id: 101, type: 'simple', title: 'Gum Alpha', sku: 'GUM-A', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
-                                { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, thumb: '', permalink: '', variationCount: 0, variations: [] },
+                                { id: 101, type: 'simple', title: 'Gum Alpha', sku: 'GUM-A', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', categories: ['Chewing Gum'], thumb: '', permalink: '', variationCount: 0, variations: [] },
+                                { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', categories: ['Chewing Gum'], thumb: '', permalink: '', variationCount: 0, variations: [] },
                             ],
                         },
                     };
@@ -266,8 +296,8 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
                         hasMore: false,
                         products: [
                             // Intentional overlap id 102 must deduplicate cleanly
-                            { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', thumb: '', permalink: '', variationCount: 0, variations: [] },
-                            { id: 103, type: 'variable', title: 'Airmez Lux 60K', sku: 'AIR-60', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', thumb: '', permalink: '', variationCount: 1, variations: [{ id: 1031, label: 'Mint', sku: 'AIR-60-M', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', thumb: '' }] },
+                            { id: 102, type: 'simple', title: 'Gum Beta', sku: 'GUM-B', priceText: '4,99 zł', inStock: true, stockStatus: 'instock', categories: ['Chewing Gum'], thumb: '', permalink: '', variationCount: 0, variations: [] },
+                            { id: 103, type: 'variable', title: 'Airmez Lux 60K', sku: 'AIR-60', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', categories: ['Vapes'], thumb: '', permalink: '', variationCount: 1, variations: [{ id: 1031, label: 'Mint', sku: 'AIR-60-M', priceText: '89,00 zł', inStock: false, stockStatus: 'outofstock', thumb: '' }] },
                         ],
                     },
                 };
@@ -285,6 +315,8 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
         globalPlacement: 'smart_inline',
         globalPlacementLabel: '智能穿插',
         items: [],
+        categories: [{ id: 189, name: 'Chewing Gum', count: 2, depth: 0 }],
+        brands: [{ id: 160, name: 'HIFANCY', count: 1 }],
         shortcode: '[oyiso_product_cards]',
         settingsUrl: '',
     };
@@ -293,10 +325,9 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
     window.eval(metaboxBundle);
     await new Promise(r => setTimeout(r, 40));
 
-    // Focus search box: immediately shows loading state (never flashes 未找到匹配的商品 before response)
-    const searchInput = document.querySelector('input[aria-label="搜索商品"]');
-    searchInput.focus();
-    searchInput.dispatchEvent(new Event('focus', { bubbles: true }));
+    // Open picker modal: immediately shows loading state (never flashes 未找到匹配的商品 before response)
+    const openPickerBtn = document.querySelector('button[aria-label="选择商品"]');
+    openPickerBtn.click();
     await new Promise(r => setTimeout(r, 10));
     const emptyBox = document.querySelector('.oyiso-ppc-mb-dropdown-empty');
     assert.ok(emptyBox && emptyBox.textContent.includes('正在搜索商品'), 'shows loading text immediately on first open without flashing empty state');
@@ -333,12 +364,31 @@ test('Post Product Cards metabox paginates via scroll and load-more button, cach
     assert.equal(document.querySelector('.oyiso-ppc-mb-load-more'), null, 'removes load-more button after last page');
     assert.ok(document.querySelector('.oyiso-ppc-mb-results-status')?.textContent.includes('已显示全部 3 个商品'), 'shows total end-of-list status');
 
-    // Closing with Escape and clicking the still-focused input reopens dropdown without redundant fetch
-    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await new Promise(r => setTimeout(r, 20));
-    assert.equal(document.querySelector('.oyiso-ppc-mb-dropdown'), null);
-    searchInput.click();
-    await new Promise(r => setTimeout(r, 260));
-    assert.equal(fetchRequests.length, 2, 'reopening dropdown for same query does not reset or re-fetch list');
-    assert.equal(document.querySelectorAll('.oyiso-ppc-mb-result-row').length, 3, 'reopened dropdown preserves all loaded pages');
+    // Toggle-add then toggle-remove directly inside modal
+    const firstRowBtn = document.querySelector('.oyiso-ppc-mb-result-row .oyiso-ppc-mb-mini-btn');
+    firstRowBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.ok(firstRowBtn.classList.contains('is-added'), 'clicking 添加 marks item as selected');
+    firstRowBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(firstRowBtn.classList.contains('is-added'), false, 'clicking 已选 toggles selection off cleanly');
+
+    // Closing and reopening modal with unchanged filters reuses loaded list without redundant fetch
+    document.querySelector('.oyiso-ppc-modal-done-btn').click();
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(document.querySelector('[data-oyiso-ppc-modal="1"]'), null);
+    openPickerBtn.click();
+    await new Promise(r => setTimeout(r, 80));
+    assert.equal(fetchRequests.length, 2, 'reopening modal with unchanged filters does not reset or re-fetch list');
+    assert.equal(document.querySelectorAll('.oyiso-ppc-mb-result-row').length, 3, 'reopened modal preserves all loaded pages');
+
+    // Stock segmented filter ("仅有货") triggers immediate filtered request & shows 重置 button
+    const inStockSegBtn = Array.from(document.querySelectorAll('.oyiso-ppc-modal-seg-btn')).find(b => b.textContent.trim() === '仅有货');
+    assert.ok(inStockSegBtn, 'renders 仅有货 stock filter button');
+    inStockSegBtn.click();
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(fetchRequests.length, 3);
+    assert.equal(fetchRequests[2].stock, 'instock');
+    assert.equal(document.querySelectorAll('.oyiso-ppc-mb-result-row').length, 2);
+    assert.ok(document.querySelector('.oyiso-ppc-modal-reset-btn'), 'shows 重置 button when filter is active');
 });

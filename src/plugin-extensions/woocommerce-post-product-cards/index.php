@@ -528,6 +528,7 @@ final class Oyiso_WC_Post_Product_Cards
         $meta = self::getPostMeta($postId);
         $hydrated = self::hydrateItemsForAdmin($meta['items']);
         $settings = self::getSettings();
+        $taxonomies = self::getFilterTaxonomiesForAdmin();
 
         wp_localize_script(self::METABOX_ASSET_HANDLE, 'oyisoPostProductCards', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
@@ -539,11 +540,95 @@ final class Oyiso_WC_Post_Product_Cards
             'globalPlacement' => $settings['placement'],
             'globalPlacementLabel' => self::getPlacementLabels()[$settings['placement']] ?? '智能穿插',
             'items' => $hydrated,
+            'categories' => $taxonomies['categories'],
+            'brands' => $taxonomies['brands'],
             'shortcode' => '[' . self::SHORTCODE . ']',
             'settingsUrl' => function_exists('oyiso_get_settings_page_url')
                 ? oyiso_get_settings_page_url() . '#tab=shop/storefront-display'
                 : admin_url('plugins.php?page=oyiso#tab=shop/storefront-display'),
         ]);
+    }
+
+    /**
+     * Build compact category & brand filter lists for the product picker modal.
+     *
+     * @return array{
+     *   categories: list<array{id: int, name: string, count: int, depth: int}>,
+     *   brands: list<array{id: int, name: string, count: int}>
+     * }
+     */
+    public static function getFilterTaxonomiesForAdmin(): array
+    {
+        $categories = [];
+        if (taxonomy_exists('product_cat')) {
+            $rawCats = get_terms([
+                'taxonomy' => 'product_cat',
+                'hide_empty' => true,
+                'orderby' => 'name',
+                'order' => 'ASC',
+            ]);
+            if (is_array($rawCats) && $rawCats !== []) {
+                $byParent = [];
+                $existingIds = [];
+                foreach ($rawCats as $term) {
+                    if ($term instanceof WP_Term) {
+                        $existingIds[(int) $term->term_id] = true;
+                    }
+                }
+                foreach ($rawCats as $term) {
+                    if (!$term instanceof WP_Term) {
+                        continue;
+                    }
+                    $parentId = (int) $term->parent;
+                    if ($parentId > 0 && !isset($existingIds[$parentId])) {
+                        $parentId = 0;
+                    }
+                    $byParent[$parentId][] = $term;
+                }
+                $walk = static function (int $parentId, int $depth) use (&$walk, &$byParent, &$categories): void {
+                    if (empty($byParent[$parentId]) || $depth > 4) {
+                        return;
+                    }
+                    foreach ($byParent[$parentId] as $term) {
+                        $categories[] = [
+                            'id' => (int) $term->term_id,
+                            'name' => html_entity_decode((string) $term->name, ENT_QUOTES, 'UTF-8'),
+                            'count' => (int) $term->count,
+                            'depth' => $depth,
+                        ];
+                        $walk((int) $term->term_id, $depth + 1);
+                    }
+                };
+                $walk(0, 0);
+            }
+        }
+
+        $brands = [];
+        if (taxonomy_exists('product_brand')) {
+            $rawBrands = get_terms([
+                'taxonomy' => 'product_brand',
+                'hide_empty' => true,
+                'orderby' => 'name',
+                'order' => 'ASC',
+            ]);
+            if (is_array($rawBrands)) {
+                foreach ($rawBrands as $term) {
+                    if (!$term instanceof WP_Term) {
+                        continue;
+                    }
+                    $brands[] = [
+                        'id' => (int) $term->term_id,
+                        'name' => html_entity_decode((string) $term->name, ENT_QUOTES, 'UTF-8'),
+                        'count' => (int) $term->count,
+                    ];
+                }
+            }
+        }
+
+        return [
+            'categories' => $categories,
+            'brands' => $brands,
+        ];
     }
 
     /**
@@ -714,8 +799,9 @@ final class Oyiso_WC_Post_Product_Cards
     }
 
     /**
-     * Search & paginate WooCommerce products by title, content, SKU (including partial & variation SKU), or ID.
+     * Search, filter & paginate WooCommerce products by title, content, SKU (including partial & variation SKU), or ID.
      *
+     * @param array{stock?: string, type?: string, category?: int, brand?: int, sort?: string} $filters
      * @return array{
      *   products: list<array<string, mixed>>,
      *   page: int,
@@ -725,7 +811,7 @@ final class Oyiso_WC_Post_Product_Cards
      *   hasMore: bool
      * }
      */
-    public static function searchProducts(string $query = '', int $page = 1, int $perPage = 15): array
+    public static function searchProducts(string $query = '', int $page = 1, int $perPage = 20, array $filters = []): array
     {
         global $wpdb;
 
@@ -734,6 +820,21 @@ final class Oyiso_WC_Post_Product_Cards
         $perPage = max(1, min(50, $perPage));
         $offset = ($page - 1) * $perPage;
         $searchStatuses = current_user_can('read_private_products') ? ['publish', 'private'] : ['publish'];
+
+        $stockFilter = is_string($filters['stock'] ?? null) ? trim($filters['stock']) : '';
+        if (!in_array($stockFilter, ['instock', 'outofstock'], true)) {
+            $stockFilter = '';
+        }
+        $typeFilter = is_string($filters['type'] ?? null) ? trim($filters['type']) : '';
+        if (!in_array($typeFilter, ['simple', 'variable'], true)) {
+            $typeFilter = '';
+        }
+        $categoryId = max(0, (int) ($filters['category'] ?? 0));
+        $brandId = max(0, (int) ($filters['brand'] ?? 0));
+        $sort = is_string($filters['sort'] ?? null) ? trim($filters['sort']) : 'alpha_asc';
+        if (!in_array($sort, ['alpha_asc', 'alpha_desc', 'date_desc', 'price_asc', 'price_desc'], true)) {
+            $sort = 'alpha_asc';
+        }
 
         $whereParts = ["p.post_type = 'product'"];
         $whereParams = [];
@@ -747,6 +848,49 @@ final class Oyiso_WC_Post_Product_Cards
         if (!current_user_can('edit_others_products') && !current_user_can('manage_woocommerce')) {
             $whereParts[] = "(p.post_password = '' OR p.post_author = %d)";
             $whereParams[] = get_current_user_id();
+        }
+
+        if ($stockFilter === 'instock') {
+            $whereParts[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pms_f WHERE pms_f.post_id = p.ID AND pms_f.meta_key = '_stock_status' AND pms_f.meta_value = 'outofstock')";
+        } elseif ($stockFilter === 'outofstock') {
+            $whereParts[] = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} pms_f WHERE pms_f.post_id = p.ID AND pms_f.meta_key = '_stock_status' AND pms_f.meta_value = 'outofstock')";
+        }
+
+        if ($typeFilter !== '') {
+            $whereParts[] = "EXISTS (SELECT 1 FROM {$wpdb->term_relationships} tr_t INNER JOIN {$wpdb->term_taxonomy} tt_t ON tt_t.term_taxonomy_id = tr_t.term_taxonomy_id INNER JOIN {$wpdb->terms} tm_t ON tm_t.term_id = tt_t.term_id WHERE tr_t.object_id = p.ID AND tt_t.taxonomy = 'product_type' AND tm_t.slug = %s)";
+            $whereParams[] = $typeFilter;
+        }
+
+        if ($categoryId > 0 && taxonomy_exists('product_cat')) {
+            $catIds = [$categoryId];
+            $children = get_term_children($categoryId, 'product_cat');
+            if (is_array($children)) {
+                foreach ($children as $cid) {
+                    $catIds[] = (int) $cid;
+                }
+            }
+            $catIds = array_values(array_unique(array_filter($catIds, static fn(int $id): bool => $id > 0)));
+            $catPlaceholders = implode(', ', array_fill(0, count($catIds), '%d'));
+            $whereParts[] = "EXISTS (SELECT 1 FROM {$wpdb->term_relationships} tr_c INNER JOIN {$wpdb->term_taxonomy} tt_c ON tt_c.term_taxonomy_id = tr_c.term_taxonomy_id WHERE tr_c.object_id = p.ID AND tt_c.taxonomy = 'product_cat' AND tt_c.term_id IN ({$catPlaceholders}))";
+            foreach ($catIds as $cid) {
+                $whereParams[] = $cid;
+            }
+        }
+
+        if ($brandId > 0 && taxonomy_exists('product_brand')) {
+            $brandIds = [$brandId];
+            $children = get_term_children($brandId, 'product_brand');
+            if (is_array($children)) {
+                foreach ($children as $bid) {
+                    $brandIds[] = (int) $bid;
+                }
+            }
+            $brandIds = array_values(array_unique(array_filter($brandIds, static fn(int $id): bool => $id > 0)));
+            $brandPlaceholders = implode(', ', array_fill(0, count($brandIds), '%d'));
+            $whereParts[] = "EXISTS (SELECT 1 FROM {$wpdb->term_relationships} tr_b INNER JOIN {$wpdb->term_taxonomy} tt_b ON tt_b.term_taxonomy_id = tr_b.term_taxonomy_id WHERE tr_b.object_id = p.ID AND tt_b.taxonomy = 'product_brand' AND tt_b.term_id IN ({$brandPlaceholders}))";
+            foreach ($brandIds as $bid) {
+                $whereParams[] = $bid;
+            }
         }
 
         $orderPrefixSql = '';
@@ -786,13 +930,15 @@ final class Oyiso_WC_Post_Product_Cards
             $whereParts[] = '(' . implode(' OR ', $orBranches) . ')';
             $whereParams = array_merge($whereParams, $orParams);
 
-            $orderPrefixSql = "CASE
-                WHEN EXISTS (SELECT 1 FROM {$wpdb->postmeta} pme WHERE pme.post_id = p.ID AND pme.meta_key = '_sku' AND pme.meta_value = %s) THEN 0
-                WHEN p.post_title LIKE %s THEN 1
-                ELSE 2
-            END ASC, ";
-            $orderParams[] = $query;
-            $orderParams[] = $wpdb->esc_like($query) . '%';
+            if ($sort === 'alpha_asc') {
+                $orderPrefixSql = "CASE
+                    WHEN EXISTS (SELECT 1 FROM {$wpdb->postmeta} pme WHERE pme.post_id = p.ID AND pme.meta_key = '_sku' AND pme.meta_value = %s) THEN 0
+                    WHEN p.post_title LIKE %s THEN 1
+                    ELSE 2
+                END ASC, ";
+                $orderParams[] = $query;
+                $orderParams[] = $wpdb->esc_like($query) . '%';
+            }
         }
 
         $whereSql = implode(' AND ', $whereParts);
@@ -809,16 +955,29 @@ final class Oyiso_WC_Post_Product_Cards
             ELSE 0
         END ASC, ";
 
+        $priceExpr = "(SELECT MIN(CAST(pmp.meta_value AS DECIMAL(18,4))) FROM {$wpdb->postmeta} pmp WHERE pmp.post_id = p.ID AND pmp.meta_key = '_price' AND pmp.meta_value != '')";
+        $sortOrderSql = match ($sort) {
+            'alpha_desc' => 'LOWER(p.post_title) DESC, p.ID DESC',
+            'date_desc' => 'p.post_date DESC, p.ID DESC',
+            'price_asc' => "CASE WHEN {$priceExpr} IS NULL THEN 1 ELSE 0 END ASC, {$priceExpr} ASC, LOWER(p.post_title) ASC, p.ID ASC",
+            'price_desc' => "CASE WHEN {$priceExpr} IS NULL THEN 1 ELSE 0 END ASC, {$priceExpr} DESC, LOWER(p.post_title) ASC, p.ID ASC",
+            default => 'LOWER(p.post_title) ASC, p.ID ASC',
+        };
+
         $found = [];
+        $matchedIds = [];
         if ($total > 0 && $offset < $total) {
             $idsSql = $wpdb->prepare(
-                "SELECT p.ID FROM {$wpdb->posts} p WHERE {$whereSql} ORDER BY {$stockOrderSql}{$orderPrefixSql}LOWER(p.post_title) ASC, p.ID ASC LIMIT %d OFFSET %d",
+                "SELECT p.ID FROM {$wpdb->posts} p WHERE {$whereSql} ORDER BY {$stockOrderSql}{$orderPrefixSql}{$sortOrderSql} LIMIT %d OFFSET %d",
                 array_merge($whereParams, $orderParams, [$perPage, $offset])
             );
             $matchedIds = is_string($idsSql) ? array_map('intval', (array) $wpdb->get_col($idsSql)) : [];
             if ($matchedIds !== []) {
                 if (function_exists('_prime_post_caches')) {
                     _prime_post_caches($matchedIds, false, true);
+                }
+                if (function_exists('update_object_term_cache')) {
+                    update_object_term_cache($matchedIds, 'product');
                 }
                 foreach ($matchedIds as $pid) {
                     $prod = wc_get_product($pid);
@@ -848,6 +1007,7 @@ final class Oyiso_WC_Post_Product_Cards
 
         $results = [];
         foreach ($found as $product) {
+            $pid = (int) $product->get_id();
             $imgId = (int) $product->get_image_id();
             $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
             if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
@@ -855,14 +1015,33 @@ final class Oyiso_WC_Post_Product_Cards
             }
             $variations = $product->is_type('variable') ? self::getProductVariationsSummary($product) : [];
 
+            $catNames = [];
+            $prodCats = get_the_terms($pid, 'product_cat');
+            if (is_array($prodCats)) {
+                $nonDefault = [];
+                $allNames = [];
+                foreach ($prodCats as $ct) {
+                    if (!$ct instanceof WP_Term) {
+                        continue;
+                    }
+                    $decoded = html_entity_decode((string) $ct->name, ENT_QUOTES, 'UTF-8');
+                    $allNames[] = $decoded;
+                    if ($ct->slug !== 'uncategorized') {
+                        $nonDefault[] = $decoded;
+                    }
+                }
+                $catNames = array_slice($nonDefault !== [] ? $nonDefault : $allNames, 0, 2);
+            }
+
             $results[] = [
-                'id' => (int) $product->get_id(),
+                'id' => $pid,
                 'type' => $product->get_type(),
                 'title' => $product->get_name(),
                 'sku' => (string) $product->get_sku(),
                 'priceText' => html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8'),
                 'inStock' => $product->is_in_stock(),
                 'stockStatus' => (string) $product->get_stock_status(),
+                'categories' => $catNames,
                 'thumb' => $thumb,
                 'permalink' => (string) $product->get_permalink(),
                 'variationCount' => count($variations),
@@ -893,9 +1072,16 @@ final class Oyiso_WC_Post_Product_Cards
 
         $query = isset($_REQUEST['q']) && is_string($_REQUEST['q']) ? trim(wp_unslash($_REQUEST['q'])) : '';
         $page = isset($_REQUEST['page']) && is_numeric($_REQUEST['page']) ? (int) $_REQUEST['page'] : 1;
-        $perPage = isset($_REQUEST['per_page']) && is_numeric($_REQUEST['per_page']) ? (int) $_REQUEST['per_page'] : 15;
+        $perPage = isset($_REQUEST['per_page']) && is_numeric($_REQUEST['per_page']) ? (int) $_REQUEST['per_page'] : 20;
+        $filters = [
+            'stock' => isset($_REQUEST['stock']) && is_string($_REQUEST['stock']) ? trim(wp_unslash($_REQUEST['stock'])) : '',
+            'type' => isset($_REQUEST['type']) && is_string($_REQUEST['type']) ? trim(wp_unslash($_REQUEST['type'])) : '',
+            'category' => isset($_REQUEST['category']) && is_numeric($_REQUEST['category']) ? (int) $_REQUEST['category'] : 0,
+            'brand' => isset($_REQUEST['brand']) && is_numeric($_REQUEST['brand']) ? (int) $_REQUEST['brand'] : 0,
+            'sort' => isset($_REQUEST['sort']) && is_string($_REQUEST['sort']) ? trim(wp_unslash($_REQUEST['sort'])) : 'alpha_asc',
+        ];
 
-        wp_send_json_success(self::searchProducts($query, $page, $perPage));
+        wp_send_json_success(self::searchProducts($query, $page, $perPage, $filters));
     }
 
     /**

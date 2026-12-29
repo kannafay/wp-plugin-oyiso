@@ -392,4 +392,33 @@ if (!empty($page1['products'][0]['sku'])) {
     }
 }
 
+// 10. Picker modal filters (stock, type, category, sort) & taxonomy filter lists
+$inStockOnly = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50, ['stock' => 'instock']);
+$outOfStockOnly = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50, ['stock' => 'outofstock']);
+$check(
+    array_reduce($inStockOnly['products'], static fn(bool $ok, array $p): bool => $ok && !empty($p['inStock']), true),
+    'stock=instock filter returns only in-stock products.'
+);
+$check(
+    array_reduce($outOfStockOnly['products'], static fn(bool $ok, array $p): bool => $ok && empty($p['inStock']), true),
+    'stock=outofstock filter returns only out-of-stock products.'
+);
+$variableOnly = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50, ['type' => 'variable']);
+$check(
+    array_reduce($variableOnly['products'], static fn(bool $ok, array $p): bool => $ok && ($p['type'] ?? '') === 'variable', true),
+    'type=variable filter returns only variable products.'
+);
+$taxonomies = Oyiso_WC_Post_Product_Cards::getFilterTaxonomiesForAdmin();
+$check(
+    isset($taxonomies['categories'], $taxonomies['brands']) && is_array($taxonomies['categories']),
+    'getFilterTaxonomiesForAdmin returns categories and brands arrays.'
+);
+if (!empty($taxonomies['categories'][0]['id'])) {
+    $catId = (int) $taxonomies['categories'][0]['id'];
+    $catRes = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50, ['category' => $catId]);
+    $check($catRes['total'] >= 1, 'category filter matches products in selected category.');
+}
+$priceDesc = Oyiso_WC_Post_Product_Cards::searchProducts('', 1, 50, ['sort' => 'price_desc']);
+$check($priceDesc['total'] === $allRes['total'], 'sort=price_desc preserves full product count.');
+
 echo "Post Product Cards PHP checks passed ({$checks} assertions).\n";

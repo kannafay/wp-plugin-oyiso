@@ -1,4 +1,5 @@
 import { createRoot, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Dialog } from '@base-ui/react/dialog';
 import {
     ArrowDown,
     ArrowUp,
@@ -10,12 +11,12 @@ import {
     LoaderCircle,
     Package,
     Plus,
+    RotateCcw,
     Search,
     Trash2,
     X,
 } from 'lucide-react';
 import {
-    SettingsButton,
     SettingsInput,
     SettingsSelect,
     SettingsTooltip,
@@ -29,6 +30,26 @@ const PLACEMENT_OPTIONS = [
     { value: 'before_content', label: '文章开头' },
     { value: 'after_first_p', label: '首段之后' },
     { value: 'manual_only', label: '仅短代码' },
+];
+
+const SORT_OPTIONS = [
+    { value: 'alpha_asc', label: '名称 A → Z' },
+    { value: 'alpha_desc', label: '名称 Z → A' },
+    { value: 'date_desc', label: '最新发布' },
+    { value: 'price_asc', label: '价格从低到高' },
+    { value: 'price_desc', label: '价格从高到低' },
+];
+
+const STOCK_FILTER_OPTIONS = [
+    { value: '', label: '全部' },
+    { value: 'instock', label: '仅有货' },
+    { value: 'outofstock', label: '仅缺货' },
+];
+
+const TYPE_FILTER_OPTIONS = [
+    { value: '', label: '全部类型' },
+    { value: 'simple', label: '简单商品' },
+    { value: 'variable', label: '可变商品' },
 ];
 
 function serializePayload(placement, sectionTitle, items) {
@@ -194,8 +215,14 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     const [items, setItems] = useState(() => (Array.isArray(config.items) ? config.items : []));
     const [placement, setPlacement] = useState(() => String(config.placement || 'default'));
     const [sectionTitle, setSectionTitle] = useState(() => String(config.sectionTitle || ''));
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const [popupEl, setPopupEl] = useState(null);
     const [query, setQuery] = useState('');
-    const [dropdownOpen, setDropdownOpen] = useState(false);
+    const [stockFilter, setStockFilter] = useState('');
+    const [typeFilter, setTypeFilter] = useState('');
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const [brandFilter, setBrandFilter] = useState('');
+    const [sortBy, setSortBy] = useState('alpha_asc');
     const [loading, setLoading] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [searchError, setSearchError] = useState('');
@@ -204,17 +231,18 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     const [page, setPage] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
     const [hasMore, setHasMore] = useState(false);
-    const [loadedQuery, setLoadedQuery] = useState(null);
+    const [loadedFilterKey, setLoadedFilterKey] = useState(null);
     const [expandedProductIds, setExpandedProductIds] = useState(() => new Set());
     const [copiedCode, setCopiedCode] = useState(false);
     const [insertedKey, setInsertedKey] = useState('');
 
-    const searchWrapRef = useRef(null);
+    const searchInputRef = useRef(null);
     const resultsViewportRef = useRef(null);
     const requestSeqRef = useRef(0);
     const abortRef = useRef(null);
-    const inFlightQueryRef = useRef(null);
-    const errorQueryRef = useRef(null);
+    const inFlightKeyRef = useRef(null);
+    const errorKeyRef = useRef(null);
+    const prevQueryRef = useRef('');
     const debounceRef = useRef(0);
     const insertFlashRef = useRef(0);
     const loadingMoreRef = useRef(false);
@@ -223,6 +251,31 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
         { value: 'default', label: `跟随全局（${config.globalPlacementLabel || '智能穿插'}）` },
         ...PLACEMENT_OPTIONS,
     ], [config.globalPlacementLabel]);
+
+    const categorySelectItems = useMemo(() => {
+        const raw = Array.isArray(config.categories) ? config.categories : [];
+        if (raw.length === 0) return [];
+        return [
+            { value: '', label: '全部分类' },
+            ...raw.map(c => {
+                const indent = c.depth > 0 ? `${'— '.repeat(Math.min(3, Number(c.depth) || 0))}` : '';
+                const countSuffix = typeof c.count === 'number' ? ` (${c.count})` : '';
+                return { value: String(c.id), label: `${indent}${c.name}${countSuffix}` };
+            }),
+        ];
+    }, [config.categories]);
+
+    const brandSelectItems = useMemo(() => {
+        const raw = Array.isArray(config.brands) ? config.brands : [];
+        if (raw.length === 0) return [];
+        return [
+            { value: '', label: '全部品牌' },
+            ...raw.map(b => ({
+                value: String(b.id),
+                label: typeof b.count === 'number' ? `${b.name} (${b.count})` : b.name,
+            })),
+        ];
+    }, [config.brands]);
 
     const selectedKeys = useMemo(() => {
         const set = new Set();
@@ -250,17 +303,36 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
         abortRef.current?.abort?.();
     }, []);
 
-    const fetchProducts = useCallback(async (term, targetPage = 1, { append = false } = {}) => {
+    const normalizedQuery = query.trim();
+    const activeFilters = useMemo(() => ({
+        q: normalizedQuery,
+        stock: stockFilter,
+        type: typeFilter,
+        category: categoryFilter,
+        brand: brandFilter,
+        sort: sortBy,
+    }), [normalizedQuery, stockFilter, typeFilter, categoryFilter, brandFilter, sortBy]);
+    const activeFilterKey = useMemo(() => JSON.stringify(activeFilters), [activeFilters]);
+
+    const fetchProducts = useCallback(async (params, targetPage = 1, { append = false } = {}) => {
         if (!config.ajaxUrl || !config.searchAction || !config.searchNonce) return;
-        const normalizedTerm = String(term || '').trim();
+        const reqParams = {
+            q: String(params?.q || '').trim(),
+            stock: String(params?.stock || ''),
+            type: String(params?.type || ''),
+            category: String(params?.category || ''),
+            brand: String(params?.brand || ''),
+            sort: String(params?.sort || 'alpha_asc'),
+        };
+        const reqKey = JSON.stringify(reqParams);
         const nextPage = Math.max(1, Number(targetPage) || 1);
 
         if (append && loadingMoreRef.current) return;
 
         if (!append) {
             abortRef.current?.abort?.();
-            inFlightQueryRef.current = normalizedTerm;
-            errorQueryRef.current = null;
+            inFlightKeyRef.current = reqKey;
+            errorKeyRef.current = null;
             loadingMoreRef.current = false;
             setLoadingMore(false);
             setLoadMoreError('');
@@ -283,8 +355,13 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
             url.searchParams.set('action', config.searchAction);
             url.searchParams.set('nonce', config.searchNonce);
             url.searchParams.set('page', String(nextPage));
-            url.searchParams.set('per_page', '15');
-            if (normalizedTerm) url.searchParams.set('q', normalizedTerm);
+            url.searchParams.set('per_page', '20');
+            if (reqParams.q) url.searchParams.set('q', reqParams.q);
+            if (reqParams.stock) url.searchParams.set('stock', reqParams.stock);
+            if (reqParams.type) url.searchParams.set('type', reqParams.type);
+            if (reqParams.category) url.searchParams.set('category', reqParams.category);
+            if (reqParams.brand) url.searchParams.set('brand', reqParams.brand);
+            if (reqParams.sort && reqParams.sort !== 'alpha_asc') url.searchParams.set('sort', reqParams.sort);
 
             const fetchOpts = { credentials: 'same-origin', cache: 'no-store' };
             if (controller) fetchOpts.signal = controller.signal;
@@ -323,11 +400,11 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                 setPage(serverPage);
                 setHasMore(serverHasMore);
                 if (serverTotal !== null) setTotalCount(serverTotal);
-                setLoadedQuery(normalizedTerm);
+                setLoadedFilterKey(reqKey);
             } else if (append) {
                 setLoadMoreError(json?.data?.message || '加载更多失败，请重试。');
             } else {
-                errorQueryRef.current = normalizedTerm;
+                errorKeyRef.current = reqKey;
                 setSearchError(json?.data?.message || '商品搜索失败，请重试。');
             }
         } catch (err) {
@@ -336,7 +413,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                 if (append) {
                     setLoadMoreError('网络异常，加载更多失败。');
                 } else {
-                    errorQueryRef.current = normalizedTerm;
+                    errorKeyRef.current = reqKey;
                     setSearchError('网络异常，商品搜索失败。');
                 }
             }
@@ -346,69 +423,53 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                     loadingMoreRef.current = false;
                     setLoadingMore(false);
                 } else {
-                    inFlightQueryRef.current = null;
+                    inFlightKeyRef.current = null;
                     setLoading(false);
                 }
             }
         }
     }, [config.ajaxUrl, config.searchAction, config.searchNonce]);
 
-    const normalizedQuery = query.trim();
-
     useEffect(() => {
-        if (!dropdownOpen) {
-            errorQueryRef.current = null;
+        if (!pickerOpen) {
+            errorKeyRef.current = null;
             return undefined;
         }
-        if (loadedQuery === normalizedQuery || inFlightQueryRef.current === normalizedQuery) return undefined;
-        if (searchError && errorQueryRef.current === normalizedQuery) return undefined;
+        if (loadedFilterKey === activeFilterKey || inFlightKeyRef.current === activeFilterKey) return undefined;
+        if (searchError && errorKeyRef.current === activeFilterKey) return undefined;
         if (debounceRef.current) window.clearTimeout(debounceRef.current);
-        const delay = loadedQuery === null && normalizedQuery === '' ? 0 : 220;
+
+        const queryChanged = prevQueryRef.current !== normalizedQuery;
+        prevQueryRef.current = normalizedQuery;
+        const delay = loadedFilterKey === null || !queryChanged ? 0 : 220;
+
         debounceRef.current = window.setTimeout(() => {
-            fetchProducts(normalizedQuery, 1, { append: false });
+            fetchProducts(activeFilters, 1, { append: false });
         }, delay);
         return () => {
             if (debounceRef.current) window.clearTimeout(debounceRef.current);
         };
-    }, [dropdownOpen, normalizedQuery, loadedQuery, searchError, fetchProducts]);
+    }, [pickerOpen, activeFilters, activeFilterKey, normalizedQuery, loadedFilterKey, searchError, fetchProducts]);
 
     const handleLoadMore = useCallback(() => {
         if (!hasMore || loading || loadingMoreRef.current) return;
-        fetchProducts(normalizedQuery, page + 1, { append: true });
-    }, [hasMore, loading, normalizedQuery, page, fetchProducts]);
+        fetchProducts(activeFilters, page + 1, { append: true });
+    }, [hasMore, loading, activeFilters, page, fetchProducts]);
 
     useEffect(() => {
         const vp = resultsViewportRef.current;
-        if (!dropdownOpen || !vp || !hasMore || loading || loadingMore || loadMoreError) return undefined;
+        if (!pickerOpen || !vp || !hasMore || loading || loadingMore || loadMoreError) return undefined;
         const onScroll = () => {
             if (!hasMore || loadingMoreRef.current) return;
             if (vp.clientHeight <= 0 || vp.scrollHeight <= vp.clientHeight) return;
             const remaining = vp.scrollHeight - vp.scrollTop - vp.clientHeight;
-            if (remaining <= 72) {
+            if (remaining <= 80) {
                 handleLoadMore();
             }
         };
         vp.addEventListener('scroll', onScroll, { passive: true });
         return () => vp.removeEventListener('scroll', onScroll);
-    }, [dropdownOpen, hasMore, loading, loadingMore, loadMoreError, results.length, handleLoadMore]);
-
-    useEffect(() => {
-        const onOutsideDown = event => {
-            if (!searchWrapRef.current) return;
-            if (!searchWrapRef.current.contains(event.target)) {
-                setDropdownOpen(false);
-            }
-        };
-        const onKeyDown = event => {
-            if (event.key === 'Escape') setDropdownOpen(false);
-        };
-        document.addEventListener('mousedown', onOutsideDown, true);
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.removeEventListener('mousedown', onOutsideDown, true);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, []);
+    }, [pickerOpen, hasMore, loading, loadingMore, loadMoreError, results.length, handleLoadMore]);
 
     function addSelection(product, variation = null) {
         if (items.length >= maxItems) return;
@@ -438,6 +499,27 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
             variations: Array.isArray(product.variations) ? product.variations : [],
         };
         setItems(prev => [...prev, nextItem]);
+    }
+
+    function toggleSelection(product, variation = null) {
+        const pid = Number(product.id) || 0;
+        const vid = variation ? Number(variation.id) || 0 : 0;
+        const key = `${pid}:${vid}`;
+        if (selectedKeys.has(key)) {
+            setItems(prev => prev.filter(it => `${Number(it.product_id) || 0}:${Number(it.variation_id) || 0}` !== key));
+        } else {
+            addSelection(product, variation);
+        }
+    }
+
+    function resetFilters() {
+        prevQueryRef.current = '';
+        setQuery('');
+        setStockFilter('');
+        setTypeFilter('');
+        setCategoryFilter('');
+        setBrandFilter('');
+        setSortBy('alpha_asc');
     }
 
     function removeItem(index) {
@@ -536,189 +618,336 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     }
 
     const reachedLimit = items.length >= maxItems;
-    const isQueryPending = dropdownOpen && (loading || (loadedQuery !== normalizedQuery && !(searchError && errorQueryRef.current === normalizedQuery)));
+    const isQueryPending = pickerOpen && (loading || (loadedFilterKey !== activeFilterKey && !(searchError && errorKeyRef.current === activeFilterKey)));
+    const hasActiveFilters = Boolean(normalizedQuery || stockFilter || typeFilter || categoryFilter || brandFilter || sortBy !== 'alpha_asc');
 
     return (
         <SettingsTooltipProvider delay={260}>
             <div className="oyiso-ppc-mb" data-oyiso-ppc-metabox="ready">
-                {/* Search & Picker Bar */}
-                <div className="oyiso-ppc-mb-search-row" ref={searchWrapRef}>
-                    <div className="oyiso-ppc-mb-search-box">
-                        <Search size={14} strokeWidth={2} className="oyiso-ppc-mb-search-icon" aria-hidden="true" />
-                        <SettingsInput
-                            type="text"
-                            className="oyiso-ppc-mb-search-input"
-                            placeholder={reachedLimit ? `已达上限（${maxItems} 个）` : '搜索商品名称或 SKU…'}
-                            value={query}
-                            disabled={reachedLimit}
-                            aria-label="搜索商品"
-                            onFocus={() => setDropdownOpen(true)}
-                            onClick={() => setDropdownOpen(true)}
-                            onChange={e => {
-                                setQuery(e.target.value);
-                                setDropdownOpen(true);
-                            }}
-                        />
-                        {loading ? (
-                            <LoaderCircle size={14} className="oyiso-ppc-mb-spin oyiso-ppc-mb-search-status" aria-hidden="true" />
-                        ) : query ? (
-                            <button
-                                type="button"
-                                className="oyiso-ppc-mb-search-clear"
-                                aria-label="清除搜索"
-                                onClick={() => setQuery('')}
-                            >
-                                <X size={13} aria-hidden="true" />
-                            </button>
-                        ) : null}
-                    </div>
+                {/* Picker Trigger Bar */}
+                <div className="oyiso-ppc-mb-picker-bar">
+                    <button
+                        type="button"
+                        className="oyiso-ppc-mb-picker-btn"
+                        aria-label="选择商品"
+                        onClick={() => setPickerOpen(true)}
+                    >
+                        <Search size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>{reachedLimit ? `管理商品（已满 ${maxItems} 个）` : '搜索并选择商品…'}</span>
+                    </button>
                     <span className="oyiso-ppc-mb-counter" aria-live="polite">
                         已选 <strong>{items.length}</strong> / {maxItems}
                     </span>
+                </div>
 
-                    {dropdownOpen && !reachedLimit ? (
-                        <div className="oyiso-ppc-mb-dropdown" role="region" aria-label="商品搜索结果">
-                            {searchError ? (
-                                <div className="oyiso-ppc-mb-dropdown-empty is-error">
-                                    <span>{searchError}</span>
-                                    <button
-                                        type="button"
-                                        className="oyiso-ppc-mb-retry-btn"
-                                        onClick={() => fetchProducts(normalizedQuery, 1, { append: false })}
+                {/* Spacious Product Picker Modal */}
+                <Dialog.Root open={pickerOpen} onOpenChange={setPickerOpen} modal={true}>
+                    <Dialog.Portal>
+                        <Dialog.Backdrop className="oyiso-ppc-modal-backdrop" />
+                        <Dialog.Popup
+                            ref={setPopupEl}
+                            initialFocus={searchInputRef}
+                            className="oyiso-ppc-modal-popup"
+                            data-oyiso-ppc-modal="1"
+                        >
+                            <div className="oyiso-ppc-modal-header">
+                                <div className="oyiso-ppc-modal-title-wrap">
+                                    <Dialog.Title className="oyiso-ppc-modal-title">选择商品</Dialog.Title>
+                                    <span className={`oyiso-ppc-modal-count-pill${reachedLimit ? ' is-full' : ''}`} aria-live="polite">
+                                        已选 {items.length} / {maxItems}
+                                    </span>
+                                </div>
+                                <Dialog.Close className="oyiso-ppc-modal-close" aria-label="关闭">
+                                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                                </Dialog.Close>
+                            </div>
+
+                            <div className="oyiso-ppc-modal-toolbar">
+                                <div className="oyiso-ppc-modal-search-row">
+                                    <div className="oyiso-ppc-mb-search-box">
+                                        <Search size={14} strokeWidth={2} className="oyiso-ppc-mb-search-icon" aria-hidden="true" />
+                                        <SettingsInput
+                                            ref={searchInputRef}
+                                            type="text"
+                                            className="oyiso-ppc-mb-search-input"
+                                            placeholder="搜索商品名称、SKU 或商品 ID…"
+                                            value={query}
+                                            aria-label="搜索商品"
+                                            onChange={e => setQuery(e.target.value)}
+                                        />
+                                        {loading ? (
+                                            <LoaderCircle size={14} className="oyiso-ppc-mb-spin oyiso-ppc-mb-search-status" aria-hidden="true" />
+                                        ) : query ? (
+                                            <button
+                                                type="button"
+                                                className="oyiso-ppc-mb-search-clear"
+                                                aria-label="清除搜索"
+                                                onClick={() => setQuery('')}
+                                            >
+                                                <X size={13} aria-hidden="true" />
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                    <SettingsSelect
+                                        className="oyiso-ppc-modal-sort-select"
+                                        items={SORT_OPTIONS}
+                                        value={sortBy}
+                                        container={popupEl}
+                                        aria-label="排序方式"
+                                        onValueChange={setSortBy}
+                                    />
+                                </div>
+
+                                <div className="oyiso-ppc-modal-filters">
+                                    <div className="oyiso-ppc-modal-seg" role="group" aria-label="按库存筛选">
+                                        {STOCK_FILTER_OPTIONS.map(opt => (
+                                            <button
+                                                key={opt.value || 'all'}
+                                                type="button"
+                                                className="oyiso-ppc-modal-seg-btn"
+                                                data-active={stockFilter === opt.value ? 'true' : undefined}
+                                                aria-pressed={stockFilter === opt.value ? 'true' : 'false'}
+                                                onClick={() => setStockFilter(opt.value)}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <SettingsSelect
+                                        className="oyiso-ppc-modal-filter-select"
+                                        items={TYPE_FILTER_OPTIONS}
+                                        value={typeFilter}
+                                        container={popupEl}
+                                        aria-label="按商品类型筛选"
+                                        onValueChange={setTypeFilter}
+                                    />
+
+                                    {categorySelectItems.length > 0 ? (
+                                        <SettingsSelect
+                                            className="oyiso-ppc-modal-filter-select"
+                                            items={categorySelectItems}
+                                            value={categoryFilter}
+                                            container={popupEl}
+                                            searchable={categorySelectItems.length > 9}
+                                            searchPlaceholder="搜索分类…"
+                                            aria-label="按分类筛选"
+                                            onValueChange={setCategoryFilter}
+                                        />
+                                    ) : null}
+
+                                    {brandSelectItems.length > 0 ? (
+                                        <SettingsSelect
+                                            className="oyiso-ppc-modal-filter-select"
+                                            items={brandSelectItems}
+                                            value={brandFilter}
+                                            container={popupEl}
+                                            searchable={brandSelectItems.length > 9}
+                                            searchPlaceholder="搜索品牌…"
+                                            aria-label="按品牌筛选"
+                                            onValueChange={setBrandFilter}
+                                        />
+                                    ) : null}
+
+                                    <div className="oyiso-ppc-modal-filter-meta">
+                                        {loadedFilterKey !== null && !searchError ? (
+                                            <span className="oyiso-ppc-modal-total">共 {totalCount} 件</span>
+                                        ) : null}
+                                        {hasActiveFilters ? (
+                                            <button
+                                                type="button"
+                                                className="oyiso-ppc-modal-reset-btn"
+                                                onClick={resetFilters}
+                                            >
+                                                <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                                <span>重置</span>
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="oyiso-ppc-modal-body" role="region" aria-label="商品搜索结果">
+                                {searchError ? (
+                                    <div className="oyiso-ppc-mb-dropdown-empty is-error">
+                                        <span>{searchError}</span>
+                                        <button
+                                            type="button"
+                                            className="oyiso-ppc-mb-retry-btn"
+                                            onClick={() => fetchProducts(activeFilters, 1, { append: false })}
+                                        >
+                                            重试
+                                        </button>
+                                    </div>
+                                ) : isQueryPending && results.length === 0 ? (
+                                    <div className="oyiso-ppc-mb-dropdown-empty">
+                                        <LoaderCircle size={15} className="oyiso-ppc-mb-spin" aria-hidden="true" />
+                                        <span>正在搜索商品…</span>
+                                    </div>
+                                ) : results.length === 0 ? (
+                                    <div className="oyiso-ppc-mb-dropdown-empty">
+                                        <span>未找到匹配的商品</span>
+                                        {hasActiveFilters ? (
+                                            <button
+                                                type="button"
+                                                className="oyiso-ppc-mb-retry-btn"
+                                                onClick={resetFilters}
+                                            >
+                                                重置筛选
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                ) : (
+                                    <OverlayScrollBox
+                                        className={`oyiso-ppc-modal-scroll${isQueryPending ? ' is-reloading' : ''}`}
+                                        viewportClassName="oyiso-ppc-mb-results-viewport oyiso-ppc-modal-viewport"
+                                        contentClassName="oyiso-ppc-mb-results-content oyiso-ppc-modal-content"
+                                        viewportRef={resultsViewportRef}
                                     >
-                                        重试
-                                    </button>
-                                </div>
-                            ) : isQueryPending && results.length === 0 ? (
-                                <div className="oyiso-ppc-mb-dropdown-empty">
-                                    <LoaderCircle size={14} className="oyiso-ppc-mb-spin" aria-hidden="true" />
-                                    <span>正在搜索商品…</span>
-                                </div>
-                            ) : results.length === 0 ? (
-                                <div className="oyiso-ppc-mb-dropdown-empty">未找到匹配的商品</div>
-                            ) : (
-                                <OverlayScrollBox
-                                    className={`oyiso-ppc-mb-results-scroll${isQueryPending ? ' is-reloading' : ''}`}
-                                    viewportClassName="oyiso-ppc-mb-results-viewport"
-                                    contentClassName="oyiso-ppc-mb-results-content"
-                                    viewportRef={resultsViewportRef}
-                                >
-                                    {results.map(prod => {
-                                        const isVariable = prod.type === 'variable' && Array.isArray(prod.variations) && prod.variations.length > 0;
-                                        const parentAdded = selectedKeys.has(`${prod.id}:0`);
-                                        const isExpanded = expandedProductIds.has(prod.id);
-                                        return (
-                                            <div key={prod.id} className="oyiso-ppc-mb-result-group">
-                                                <div className={`oyiso-ppc-mb-result-row${isVariable ? ' has-variations' : ''}${!prod.inStock ? ' is-oos' : ''}`}>
-                                                    <div className="oyiso-ppc-mb-thumb">
-                                                        {prod.thumb ? <img src={prod.thumb} alt="" /> : <Package size={16} aria-hidden="true" />}
-                                                    </div>
-                                                    <div className="oyiso-ppc-mb-result-info">
-                                                        <div className="oyiso-ppc-mb-result-title">{prod.title}</div>
-                                                        <div className="oyiso-ppc-mb-result-meta">
-                                                            {prod.priceText ? <span>{prod.priceText}</span> : null}
-                                                            <StockStatusBadge inStock={prod.inStock} stockStatus={prod.stockStatus} compact />
-                                                            {isVariable ? (
-                                                                <span className="oyiso-ppc-mb-tag">可变 · {prod.variationCount} 变体</span>
-                                                            ) : null}
-                                                            {prod.sku ? <span className="oyiso-ppc-mb-sku">SKU: {prod.sku}</span> : null}
+                                        {results.map(prod => {
+                                            const isVariable = prod.type === 'variable' && Array.isArray(prod.variations) && prod.variations.length > 0;
+                                            const parentAdded = selectedKeys.has(`${prod.id}:0`);
+                                            const isExpanded = expandedProductIds.has(prod.id);
+                                            const selectedVarCount = isVariable
+                                                ? prod.variations.filter(v => selectedKeys.has(`${prod.id}:${v.id}`)).length
+                                                : 0;
+                                            return (
+                                                <div key={prod.id} className="oyiso-ppc-mb-result-group">
+                                                    <div className={`oyiso-ppc-mb-result-row${isVariable ? ' has-variations' : ''}${!prod.inStock ? ' is-oos' : ''}${parentAdded || selectedVarCount > 0 ? ' is-picked' : ''}`}>
+                                                        <div className="oyiso-ppc-mb-thumb is-lg">
+                                                            {prod.thumb ? <img src={prod.thumb} alt="" /> : <Package size={18} aria-hidden="true" />}
                                                         </div>
-                                                    </div>
-                                                    <div className="oyiso-ppc-mb-result-actions">
-                                                        {isVariable ? (
+                                                        <div className="oyiso-ppc-mb-result-info">
+                                                            <div className="oyiso-ppc-mb-result-head">
+                                                                <span className="oyiso-ppc-mb-result-title">{prod.title}</span>
+                                                                <StockStatusBadge inStock={prod.inStock} stockStatus={prod.stockStatus} compact />
+                                                                {isVariable ? (
+                                                                    <span className="oyiso-ppc-mb-tag">可变 · {prod.variationCount} 变体</span>
+                                                                ) : null}
+                                                            </div>
+                                                            <div className="oyiso-ppc-mb-result-meta">
+                                                                {prod.priceText ? <span className="oyiso-ppc-mb-price">{prod.priceText}</span> : null}
+                                                                {prod.sku ? <span className="oyiso-ppc-mb-sku">SKU: {prod.sku}</span> : null}
+                                                                {Array.isArray(prod.categories) && prod.categories.length > 0 ? (
+                                                                    <span className="oyiso-ppc-mb-cats">{prod.categories.join(' / ')}</span>
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+                                                        <div className="oyiso-ppc-mb-result-actions">
+                                                            {isVariable ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className={`oyiso-ppc-mb-mini-btn ${isExpanded ? 'is-active' : ''}`}
+                                                                    onClick={() => toggleExpandVariations(prod.id)}
+                                                                >
+                                                                    {selectedVarCount > 0 ? `选变体 (${selectedVarCount})` : '选变体'}
+                                                                    <ChevronDown size={12} className={`oyiso-ppc-mb-chev ${isExpanded ? 'is-open' : ''}`} aria-hidden="true" />
+                                                                </button>
+                                                            ) : null}
                                                             <button
                                                                 type="button"
-                                                                className={`oyiso-ppc-mb-mini-btn ${isExpanded ? 'is-active' : ''}`}
-                                                                onClick={() => toggleExpandVariations(prod.id)}
+                                                                className={`oyiso-ppc-mb-mini-btn ${parentAdded ? 'is-added' : 'is-primary'}`}
+                                                                disabled={!parentAdded && reachedLimit}
+                                                                onClick={() => toggleSelection(prod, null)}
                                                             >
-                                                                选变体
-                                                                <ChevronDown size={12} className={`oyiso-ppc-mb-chev ${isExpanded ? 'is-open' : ''}`} aria-hidden="true" />
+                                                                {parentAdded ? <><Check size={12} aria-hidden="true" /> 已选</> : <><Plus size={12} aria-hidden="true" /> {isVariable ? '整品' : '添加'}</>}
                                                             </button>
-                                                        ) : null}
-                                                        <button
-                                                            type="button"
-                                                            className={`oyiso-ppc-mb-mini-btn ${parentAdded ? 'is-added' : 'is-primary'}`}
-                                                            disabled={parentAdded || reachedLimit}
-                                                            onClick={() => addSelection(prod, null)}
-                                                        >
-                                                            {parentAdded ? <><Check size={12} aria-hidden="true" /> 已选</> : <><Plus size={12} aria-hidden="true" /> {isVariable ? '整品' : '添加'}</>}
-                                                        </button>
+                                                        </div>
                                                     </div>
+
+                                                    {isVariable && isExpanded ? (
+                                                        <div className="oyiso-ppc-mb-var-list">
+                                                            {prod.variations.map(v => {
+                                                                const varAdded = selectedKeys.has(`${prod.id}:${v.id}`);
+                                                                return (
+                                                                    <div key={v.id} className={`oyiso-ppc-mb-var-row${!v.inStock ? ' is-oos' : ''}${varAdded ? ' is-picked' : ''}`}>
+                                                                        <div className="oyiso-ppc-mb-thumb is-sm">
+                                                                            {v.thumb ? <img src={v.thumb} alt="" /> : <Package size={13} aria-hidden="true" />}
+                                                                        </div>
+                                                                        <div className="oyiso-ppc-mb-var-info">
+                                                                            <span className="oyiso-ppc-mb-var-label">{v.label}</span>
+                                                                            <span className="oyiso-ppc-mb-var-meta">
+                                                                                {v.priceText ? <span>{v.priceText}</span> : null}
+                                                                                <StockStatusBadge inStock={v.inStock} stockStatus={v.stockStatus} compact />
+                                                                                {v.sku && v.sku !== prod.sku ? <span className="oyiso-ppc-mb-sku">SKU: {v.sku}</span> : null}
+                                                                            </span>
+                                                                        </div>
+                                                                        <button
+                                                                            type="button"
+                                                                            className={`oyiso-ppc-mb-mini-btn ${varAdded ? 'is-added' : 'is-primary'}`}
+                                                                            disabled={!varAdded && reachedLimit}
+                                                                            onClick={() => toggleSelection(prod, v)}
+                                                                        >
+                                                                            {varAdded ? <><Check size={12} aria-hidden="true" /> 已选</> : <><Plus size={12} aria-hidden="true" /> 添加</>}
+                                                                        </button>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    ) : null}
                                                 </div>
+                                            );
+                                        })}
 
-                                                {isVariable && isExpanded ? (
-                                                    <div className="oyiso-ppc-mb-var-list">
-                                                        {prod.variations.map(v => {
-                                                            const varAdded = selectedKeys.has(`${prod.id}:${v.id}`);
-                                                            return (
-                                                                <div key={v.id} className="oyiso-ppc-mb-var-row">
-                                                                    <div className="oyiso-ppc-mb-thumb is-sm">
-                                                                        {v.thumb ? <img src={v.thumb} alt="" /> : <Package size={13} aria-hidden="true" />}
-                                                                    </div>
-                                                                    <div className="oyiso-ppc-mb-var-info">
-                                                                        <span className="oyiso-ppc-mb-var-label">{v.label}</span>
-                                                                        <span className="oyiso-ppc-mb-var-meta">
-                                                                            {v.priceText ? <span>{v.priceText}</span> : null}
-                                                                            <StockStatusBadge inStock={v.inStock} stockStatus={v.stockStatus} compact />
-                                                                        </span>
-                                                                    </div>
-                                                                    <button
-                                                                        type="button"
-                                                                        className={`oyiso-ppc-mb-mini-btn ${varAdded ? 'is-added' : 'is-primary'}`}
-                                                                        disabled={varAdded || reachedLimit}
-                                                                        onClick={() => addSelection(prod, v)}
-                                                                    >
-                                                                        {varAdded ? <><Check size={12} aria-hidden="true" /> 已选</> : <><Plus size={12} aria-hidden="true" /> 添加</>}
-                                                                    </button>
-                                                                </div>
-                                                            );
-                                                        })}
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        );
-                                    })}
-
-                                    {(loadingMore || loadMoreError || hasMore || totalCount > results.length || (totalCount > 0 && page > 1)) ? (
-                                        <div className="oyiso-ppc-mb-results-footer">
-                                            {loadingMore ? (
-                                                <span className="oyiso-ppc-mb-results-status">
-                                                    <LoaderCircle size={13} className="oyiso-ppc-mb-spin" aria-hidden="true" />
-                                                    正在加载更多…
-                                                </span>
-                                            ) : loadMoreError ? (
-                                                <span className="oyiso-ppc-mb-results-status is-error">
-                                                    <span>{loadMoreError}</span>
-                                                    <button type="button" className="oyiso-ppc-mb-retry-btn" onClick={handleLoadMore}>
-                                                        重试
+                                        {(loadingMore || loadMoreError || hasMore || totalCount > results.length || (totalCount > 0 && page > 1)) ? (
+                                            <div className="oyiso-ppc-mb-results-footer">
+                                                {loadingMore ? (
+                                                    <span className="oyiso-ppc-mb-results-status">
+                                                        <LoaderCircle size={13} className="oyiso-ppc-mb-spin" aria-hidden="true" />
+                                                        正在加载更多…
+                                                    </span>
+                                                ) : loadMoreError ? (
+                                                    <span className="oyiso-ppc-mb-results-status is-error">
+                                                        <span>{loadMoreError}</span>
+                                                        <button type="button" className="oyiso-ppc-mb-retry-btn" onClick={handleLoadMore}>
+                                                            重试
+                                                        </button>
+                                                    </span>
+                                                ) : hasMore ? (
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-ppc-mb-load-more"
+                                                        onClick={handleLoadMore}
+                                                    >
+                                                        加载更多（{results.length} / {totalCount > 0 ? totalCount : `${results.length}+`}）
                                                     </button>
-                                                </span>
-                                            ) : hasMore ? (
-                                                <button
-                                                    type="button"
-                                                    className="oyiso-ppc-mb-load-more"
-                                                    onClick={handleLoadMore}
-                                                >
-                                                    加载更多（{results.length} / {totalCount > 0 ? totalCount : `${results.length}+`}）
-                                                </button>
-                                            ) : (
-                                                <span className="oyiso-ppc-mb-results-status">
-                                                    已显示全部 {totalCount || results.length} 个商品
-                                                </span>
-                                            )}
-                                        </div>
+                                                ) : (
+                                                    <span className="oyiso-ppc-mb-results-status">
+                                                        已显示全部 {totalCount || results.length} 个商品
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : null}
+                                    </OverlayScrollBox>
+                                )}
+                            </div>
+
+                            <div className="oyiso-ppc-modal-footer">
+                                <div className="oyiso-ppc-modal-footer-left">
+                                    <span className="oyiso-ppc-mb-counter">
+                                        已选 <strong>{items.length}</strong> / {maxItems}
+                                    </span>
+                                    {items.length > 0 ? (
+                                        <button
+                                            type="button"
+                                            className="oyiso-ppc-modal-clear-btn"
+                                            onClick={() => setItems([])}
+                                        >
+                                            清空已选
+                                        </button>
                                     ) : null}
-                                </OverlayScrollBox>
-                            )}
-                        </div>
-                    ) : null}
-                </div>
+                                </div>
+                                <Dialog.Close className="oyiso-ppc-modal-done-btn">完成</Dialog.Close>
+                            </div>
+                        </Dialog.Popup>
+                    </Dialog.Portal>
+                </Dialog.Root>
 
                 {/* Selected Cards List */}
                 {items.length === 0 ? (
                     <div className="oyiso-ppc-mb-empty">
                         <Package size={18} strokeWidth={1.7} aria-hidden="true" />
-                        <span>在上方搜索并添加商品，支持为可变商品指定具体变体。</span>
+                        <span>点击「搜索并选择商品」挑选关联商品，支持筛选与指定变体。</span>
                     </div>
                 ) : (
                     <div className="oyiso-ppc-mb-list" data-oyiso-ppc-list="">
