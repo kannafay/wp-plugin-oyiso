@@ -269,15 +269,6 @@
     color: var(--oyiso-fg, #141926);
 }
 
-.oyiso-update-ver--latest strong {
-    font-weight: 600;
-    color: var(--oyiso-muted-fg, #76829a);
-}
-
-.oyiso-update-overview[data-state="current"] .oyiso-update-ver--latest strong {
-    color: #047857;
-}
-
 .oyiso-update-overview.has-update .oyiso-update-ver--current strong {
     font-weight: 600;
     color: var(--oyiso-muted-fg, #76829a);
