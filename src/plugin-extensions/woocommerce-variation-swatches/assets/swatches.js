@@ -293,10 +293,14 @@
         return target && typeof target.closest === 'function' ? target.closest(selector) : null;
     }
 
-    function syncSwatchTooltip(btn, available) {
+    function syncSwatchTooltip(btn, available, unavailable = false) {
         if (!btn || !btn.hasAttribute('data-oyiso-tooltip')) return;
         const baseLabel = btn.getAttribute('data-label') || btn.getAttribute('aria-label') || btn.getAttribute('data-value') || '';
         if (!baseLabel) return;
+        if (unavailable) {
+            btn.setAttribute('data-oyiso-tooltip', `${baseLabel} (${i18n.unavailable || 'Unavailable'})`);
+            return;
+        }
         const isOos = !available || btn.classList.contains('is-oos');
         const nextTip = isOos ? `${baseLabel} (${i18n.outOfStock || 'Out of stock'})` : baseLabel;
         btn.setAttribute('data-oyiso-tooltip', nextTip);
@@ -906,22 +910,32 @@
         return null;
     }
 
-    function isTermAvailable(variations, attrKey, termSlug, currentSelection) {
+    function isVariationReady(v) {
+        return Boolean(v && v.in_stock !== false && v.is_purchasable !== false && v.purchasable !== false);
+    }
+
+    function getTermStatus(variations, attrKey, termSlug, currentSelection) {
         const probe = Object.assign({}, currentSelection, { [attrKey]: termSlug });
+        let hasAnyMatch = false;
         for (let i = 0; i < variations.length; i++) {
             const v = variations[i];
             const attrs = v.attributes || v.attrs || {};
-            const ok = (v.in_stock !== false) && (v.is_purchasable !== false) && (v.purchasable !== false);
             if (!variationMatches(attrs, probe)) continue;
+            hasAnyMatch = true;
+            const ok = isVariationReady(v);
             const attrKeys = Object.keys(attrs);
             if (attrKeys.length > 0 && attrKeys.every(k => Boolean(probe[k]))) {
-                return ok;
+                return ok ? 'available' : 'oos';
             }
             if (ok) {
-                return true;
+                return 'available';
             }
         }
-        return false;
+        return hasAnyMatch ? 'oos' : 'unavailable';
+    }
+
+    function isTermAvailable(variations, attrKey, termSlug, currentSelection) {
+        return getTermStatus(variations, attrKey, termSlug, currentSelection) === 'available';
     }
 
     // -------------------------------------------------------------------------
@@ -1237,12 +1251,16 @@
             row.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
                 const val = btn.getAttribute('data-value') || '';
                 const isSelected = curVal !== '' && val === curVal;
-                const avail = isTermAvailable(st.variations, attrKey, val, st.selected);
+                const status = getTermStatus(st.variations, attrKey, val, st.selected);
+                const isOos = status === 'oos';
+                const isUnavailable = status === 'unavailable';
+                const isHiddenOos = isOos && settings.oosBehavior === 'hide';
                 btn.classList.toggle('is-selected', isSelected);
-                btn.classList.toggle('is-unavailable', !avail);
+                btn.classList.toggle('is-oos', isOos);
+                btn.classList.toggle('is-unavailable', isUnavailable);
                 btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
-                btn.disabled = !avail;
-                syncSwatchTooltip(btn, avail);
+                btn.disabled = isUnavailable || isHiddenOos;
+                syncSwatchTooltip(btn, status === 'available', isUnavailable);
                 if (isSelected) label = btn.getAttribute('data-label') || val;
             });
 
@@ -1251,11 +1269,11 @@
         });
 
         const matched = findExactVariation(st.variations, st.attributes, st.selected);
-        st.matched = matched && matched.in_stock !== false && matched.purchasable !== false ? matched : null;
+        st.matched = matched && isVariationReady(matched) ? matched : null;
 
-        if (st.matched) {
-            if (st.matched.image) swapCardImage(card, st.matched.image, st.matched.srcset, st.matched.sizes);
-            swapCardPrice(card, st.matched.price_html || '');
+        if (matched) {
+            if (matched.image) swapCardImage(card, matched.image, matched.srcset, matched.sizes);
+            swapCardPrice(card, matched.price_html || '');
         } else if (card) {
             const priceEl = findCardPrice(card);
             if (priceEl && ('oyisoOrigHtml' in priceEl.dataset)) {
@@ -2702,13 +2720,14 @@
                 if (priceEl.innerHTML !== nextPrice) priceEl.innerHTML = nextPrice;
             }
 
-            const ready = Boolean(matched && matched.in_stock && matched.is_purchasable);
+            const ready = Boolean(matched && isVariationReady(matched));
+            const isMatchedOos = Boolean(matched && !ready);
             const stockEl = dialog.querySelector('[data-oyiso-modal-stock]');
             if (stockEl) {
                 stockEl.textContent = matched
                     ? (matched.availability_html || (ready ? (i18n.inStock || 'In stock') : (i18n.outOfStock || 'Out of stock')))
                     : '';
-                stockEl.classList.toggle('is-oos', Boolean(matched && !ready));
+                stockEl.classList.toggle('is-oos', isMatchedOos);
             }
 
             const skuEl = dialog.querySelector('[data-oyiso-modal-sku]');
@@ -2736,12 +2755,22 @@
                 group.querySelectorAll('[data-oyiso-modal-swatch]').forEach(btn => {
                     const slug = btn.getAttribute('data-value') || '';
                     const isSel = chosenSlug !== '' && slug === chosenSlug;
-                    const avail = isTermAvailable(p.variations || [], attr.key, slug, modalState.selected);
+                    const status = getTermStatus(p.variations || [], attr.key, slug, modalState.selected);
+                    const isOos = status === 'oos';
+                    const isUnavailable = status === 'unavailable';
+                    const isHiddenOos = isOos && settings.oosBehavior === 'hide';
                     btn.classList.toggle('is-selected', isSel);
-                    btn.classList.toggle('is-unavailable', !avail);
+                    btn.classList.toggle('is-oos', isOos);
+                    btn.classList.toggle('is-unavailable', isUnavailable);
                     btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
-                    btn.disabled = !avail;
-                    syncSwatchTooltip(btn, avail);
+                    btn.disabled = isUnavailable || isHiddenOos;
+                    syncSwatchTooltip(btn, status === 'available', isUnavailable);
+                    const rowOosEl = btn.querySelector('.oyiso-swatch__row-oos');
+                    if (rowOosEl) {
+                        rowOosEl.textContent = isUnavailable
+                            ? (i18n.unavailable || 'Unavailable')
+                            : (i18n.outOfStock || 'Out of stock');
+                    }
                 });
             });
 
@@ -2750,18 +2779,21 @@
             if (modalState.qty < minQty) modalState.qty = minQty;
             if (modalState.qty > maxQty) modalState.qty = maxQty;
 
+            const qtyWrap = dialog.querySelector('.oyiso-swatch-qty');
+            if (qtyWrap) qtyWrap.classList.toggle('is-disabled', isMatchedOos);
             const qtyValEl = dialog.querySelector('[data-oyiso-modal-qty-val]');
             if (qtyValEl) {
                 qtyValEl.dataset.min = String(minQty);
                 qtyValEl.dataset.max = String(maxQty);
+                qtyValEl.disabled = isMatchedOos;
                 if (document.activeElement !== qtyValEl) {
                     qtyValEl.value = String(modalState.qty);
                 }
             }
             const decBtn = dialog.querySelector('[data-oyiso-modal-qty="-1"]');
-            if (decBtn) decBtn.disabled = modalState.qty <= minQty;
+            if (decBtn) decBtn.disabled = isMatchedOos || modalState.qty <= minQty;
             const incBtn = dialog.querySelector('[data-oyiso-modal-qty="1"]');
-            if (incBtn) incBtn.disabled = modalState.qty >= maxQty;
+            if (incBtn) incBtn.disabled = isMatchedOos || modalState.qty >= maxQty;
 
             const submitEl = dialog.querySelector('[data-oyiso-modal-submit]');
             if (submitEl) {
@@ -2771,6 +2803,8 @@
                     submitEl.innerHTML = `${SPINNER_ICON_SVG}<span>${escHtml(i18n.adding || 'Adding…')}</span>`;
                 } else if (ready) {
                     submitEl.innerHTML = `${CART_ICON_SVG}<span>${escHtml(i18n.addToCart || 'Add to cart')}</span>`;
+                } else if (isMatchedOos) {
+                    submitEl.innerHTML = `<span>${escHtml(i18n.outOfStock || 'Out of stock')}</span>`;
                 } else {
                     submitEl.innerHTML = `<span>${escHtml(i18n.chooseOptions || 'Please select options')}</span>`;
                 }
@@ -2907,7 +2941,8 @@
         const initial = {};
         const variations = product.variations || [];
         if (preselect && preselect.attr && preselect.val) {
-            if (isTermAvailable(variations, preselect.attr, preselect.val, initial)) {
+            const status = getTermStatus(variations, preselect.attr, preselect.val, initial);
+            if (status === 'available' || (status === 'oos' && settings.oosBehavior !== 'hide')) {
                 initial[preselect.attr] = preselect.val;
             }
         }
@@ -3012,10 +3047,10 @@
             modalState.error = '';
             modalState.selected[attrKey] = modalState.selected[attrKey] === val ? '' : val;
 
-            // Clear any conflicting sibling selection
+            // Clear any conflicting sibling selection (only when combination does not exist at all)
             (modalState.product.attributes || []).forEach(attr => {
                 if (attr.key === attrKey || !modalState.selected[attr.key]) return;
-                if (!isTermAvailable(modalState.product.variations || [], attr.key, modalState.selected[attr.key], modalState.selected)) {
+                if (getTermStatus(modalState.product.variations || [], attr.key, modalState.selected[attr.key], modalState.selected) === 'unavailable') {
                     modalState.selected[attr.key] = '';
                 }
             });
@@ -3039,7 +3074,7 @@
         if (submitBtn && !submitBtn.disabled && modalState.product && !modalState.submitting) {
             e.preventDefault();
             const matched = findExactVariation(modalState.product.variations || [], modalState.product.attributes || [], modalState.selected);
-            if (!matched) return;
+            if (!matched || !isVariationReady(matched)) return;
 
             const submitToken = modalRequestSeq;
             modalState.submitting = true;

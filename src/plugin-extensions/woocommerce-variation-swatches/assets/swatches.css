@@ -613,6 +613,22 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     border-color: var(--oyiso-swatch-oos-border) !important;
 }
 
+.oyiso-swatches .oyiso-swatch.is-oos:hover:not(.is-selected):not(:disabled) {
+    border-color: var(--oyiso-swatch-hover-border) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 50%, var(--oyiso-swatch-oos-border)) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px var(--oyiso-swatch-hover-halo) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 10%, transparent) !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch.is-oos.is-selected,
+.oyiso-swatches .oyiso-swatch.is-oos.is-selected:hover,
+.oyiso-swatches .oyiso-swatch.is-oos.is-selected:focus {
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px var(--oyiso-swatch-ring-halo) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
+}
+
 .oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__media,
 .oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__media,
 .oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__thumb,
@@ -1791,7 +1807,7 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     display: inline-flex;
 }
 
-.oyiso-swatch--row.is-oos .oyiso-swatch__radio,
+.oyiso-swatch--row.is-oos:not(.is-selected) .oyiso-swatch__radio,
 .oyiso-swatch--row.is-unavailable .oyiso-swatch__radio {
     display: none;
 }
@@ -1836,7 +1852,12 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     border-radius: 6px;
     background: var(--oyiso-swatch-bg);
     flex-shrink: 0;
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.oyiso-swatch-qty.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .oyiso-swatch-qty:focus-within {
@@ -1921,6 +1942,10 @@ a.oyiso-swatch-modal__thumb:focus-visible {
     color: var(--oyiso-swatch-text) !important;
     -moz-appearance: textfield;
     appearance: textfield;
+}
+
+.oyiso-swatch-modal .oyiso-swatch-qty__val:disabled {
+    cursor: not-allowed;
 }
 
 .oyiso-swatch-modal .oyiso-swatch-qty__val::-webkit-outer-spin-button,

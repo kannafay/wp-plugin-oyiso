@@ -41,6 +41,7 @@ function bootDom(html, overrides = {}) {
             viewCart: 'View cart',
             outOfStock: 'Out of stock',
             inStock: 'In stock',
+            unavailable: 'Unavailable',
             chooseOptions: 'Please select options',
             loading: 'Loading options…',
             close: 'Close',
@@ -241,10 +242,20 @@ test('inline card matches variation, switches CTA to Add to cart, expands collap
     const peachBtn = document.querySelector('[data-value="peach"]');
     const expandBtn = document.querySelector('[data-oyiso-inline-expand]');
 
-    assert.equal(peachBtn.disabled, true);
+    assert.equal(peachBtn.disabled, false);
+    assert.ok(peachBtn.classList.contains('is-oos'));
+    assert.equal(peachBtn.classList.contains('is-unavailable'), false);
     assert.ok(peachBtn.classList.contains('is-collapsed'));
     expandBtn.click();
     assert.equal(peachBtn.classList.contains('is-collapsed'), false);
+
+    // Selecting OOS swatch on inline card previews its image & price while keeping CTA as Select options
+    peachBtn.click();
+    assert.ok(peachBtn.classList.contains('is-selected'));
+    assert.equal(document.querySelector('.wp-post-image').getAttribute('src'), 'http://vape.local/peach.jpg');
+    assert.equal(document.querySelector('.price').innerHTML, '$25.00');
+    assert.equal(cta.textContent, 'Select options');
+    assert.equal(cta.dataset.oyisoReady, '0');
 
     mintBtn.click();
     assert.equal(cta.textContent, 'Add to cart');
@@ -1004,11 +1015,25 @@ test('modal swatch tooltip updates with Out of stock status when combination bec
     assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red');
 
     largeBtn.click();
-    assert.equal(redBtn.disabled, true);
+    assert.equal(redBtn.disabled, false);
+    assert.ok(redBtn.classList.contains('is-oos'));
+    assert.equal(redBtn.classList.contains('is-unavailable'), false);
     assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red (Out of stock)');
 
+    // Clicking OOS combination Red + L previews it while keeping submit disabled as Out of stock
+    redBtn.click();
+    assert.ok(redBtn.classList.contains('is-selected'));
+    assert.ok(largeBtn.classList.contains('is-selected'));
+    assert.equal(modal.querySelector('[data-oyiso-modal-sku]').textContent, 'SKU: R-L');
+    assert.equal(modal.querySelector('[data-oyiso-modal-stock]').textContent, 'Out of stock');
+    assert.ok(modal.querySelector('[data-oyiso-modal-stock]').classList.contains('is-oos'));
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').disabled, true);
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').textContent, 'Out of stock');
+
+    // Deselecting L restores Red back to available state
     largeBtn.click();
     assert.equal(redBtn.disabled, false);
+    assert.equal(redBtn.classList.contains('is-oos'), false);
     assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red');
 });
 
@@ -1199,7 +1224,9 @@ test('hybrid card image swap never overwrites a swatch thumbnail and OOS presele
     assert.ok(modal.classList.contains('is-open'));
     assert.ok(modal.querySelector('.oyiso-swatch-modal__title a .oyiso-swatch-modal__title-arrow svg'), 'modal title link must display an inline product-link arrow indicator');
     assert.equal(modal.querySelector('.oyiso-swatch-modal__title a').textContent, 'Test Pod');
-    assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="mint"]').classList.contains('is-selected'), false, 'OOS preselect must be ignored');
+    const modalMint = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="mint"]');
+    assert.equal(modalMint.classList.contains('is-selected'), true, 'OOS preselect carries into modal for preview');
+    assert.equal(modalMint.classList.contains('is-oos'), true, 'OOS preselect stays marked is-oos');
     assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_nic"][data-value="2"]').disabled, false, 'sibling attribute stays selectable');
 
     // Closing modal restores focus to opener without popping a stray tooltip
@@ -1993,7 +2020,7 @@ test('modal view switcher toggles between small grid (default), large grid, and 
     const selectedRow = modal.querySelector('.oyiso-swatch--row[data-value="fresh-mint"]');
     const oosRow = modal.querySelector('.oyiso-swatch--row[data-value="berry-ice"]');
     assert.ok(selectedRow && selectedRow.classList.contains('is-selected'), 'selected row preserves is-selected state');
-    assert.ok(oosRow && oosRow.classList.contains('is-unavailable') && oosRow.disabled, 'unavailable variation stays disabled in list view');
+    assert.ok(oosRow && oosRow.classList.contains('is-oos') && !oosRow.classList.contains('is-unavailable') && !oosRow.disabled, 'OOS variation stays selectable in list view');
     assert.ok(oosRow.querySelector('.oyiso-swatch__row-oos'), 'list rows render OOS status label');
 
     // Scroll fade overlays on non-scrolling body-wrap toggle data-fade-top / data-fade-bottom (Safari-safe, no masked scroll layers)
@@ -2162,4 +2189,131 @@ test('iOS Safari touchmove guard prevents background scroll bleed on non-scrolla
     const evAfterClose = new window.Event('touchmove', { bubbles: true, cancelable: true });
     footerEl.dispatchEvent(evAfterClose);
     assert.equal(evAfterClose.defaultPrevented, false, 'closing modal must unbind touchmove guard');
+});
+
+test('modal allows selecting OOS variations to preview image/price/SKU across all views while disabling truly missing combos and oosBehavior=hide', async () => {
+    const preloaded = {
+        '9951': {
+            product_id: 9951,
+            title: 'Fumot Tornado 9000',
+            permalink: 'http://vape.local/product/fumot-9000/',
+            price_html: '75,00 zł',
+            sku: '9K',
+            image: 'http://vape.local/parent.jpg',
+            attributes: [{
+                key: 'attribute_pa_flavors',
+                label: 'Flavors',
+                style: 'auto_image',
+                terms: [
+                    { slug: 'blue-razz', label: 'Blue Razz', image: 'http://vape.local/blue-150.jpg', catalog_image: 'http://vape.local/blue-600.jpg' },
+                    { slug: 'straw-mango', label: 'Straw Mango', image: 'http://vape.local/mango-150.jpg', catalog_image: 'http://vape.local/mango-600.jpg' },
+                    { slug: 'ghost-flavor', label: 'Ghost Flavor', image: 'http://vape.local/ghost-150.jpg', catalog_image: 'http://vape.local/ghost-600.jpg' },
+                ],
+            }],
+            variations: [
+                { variation_id: 99511, attributes: { attribute_pa_flavors: 'blue-razz' }, price_html: '75,00 zł', sku: '9K-BR', image: 'http://vape.local/blue-600.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 20 },
+                { variation_id: 99512, attributes: { attribute_pa_flavors: 'straw-mango' }, price_html: '79,00 zł', sku: '9K-SM', image: 'http://vape.local/mango-600.jpg', in_stock: false, is_purchasable: true, availability_html: 'Out of stock', min_qty: 1, max_qty: 20 },
+            ],
+        },
+    };
+
+    const { document, fetchCalls } = bootDom(`
+        <a href="#" data-oyiso-swatch-trigger="9951" data-oyiso-swatch-mode="modal">Open</a>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    document.querySelector('[data-oyiso-swatch-trigger="9951"]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+
+    const inStockBtn = modal.querySelector('[data-value="blue-razz"]');
+    const oosBtn = modal.querySelector('[data-value="straw-mango"]');
+    const missingBtn = modal.querySelector('[data-value="ghost-flavor"]');
+
+    // Existing OOS swatch is selectable; non-existent variation remains disabled & unavailable
+    assert.equal(oosBtn.disabled, false);
+    assert.ok(oosBtn.classList.contains('is-oos'));
+    assert.equal(oosBtn.classList.contains('is-unavailable'), false);
+    assert.equal(oosBtn.getAttribute('data-oyiso-tooltip'), 'Straw Mango (Out of stock)');
+
+    assert.equal(missingBtn.disabled, true);
+    assert.ok(missingBtn.classList.contains('is-unavailable'));
+    assert.equal(missingBtn.classList.contains('is-oos'), false);
+    assert.equal(missingBtn.getAttribute('data-oyiso-tooltip'), 'Ghost Flavor (Unavailable)');
+
+    // Clicking OOS swatch selects it and previews image, price, SKU, stock badge while disabling qty & submit
+    oosBtn.click();
+    assert.ok(oosBtn.classList.contains('is-selected'));
+    assert.equal(oosBtn.getAttribute('aria-checked'), 'true');
+    assert.equal(modal.querySelector('[data-oyiso-modal-group-val]').textContent, 'Straw Mango');
+    assert.equal(modal.querySelector('[data-oyiso-modal-img]').getAttribute('src'), 'http://vape.local/mango-600.jpg');
+    assert.equal(modal.querySelector('[data-oyiso-modal-price]').innerHTML, '79,00 zł');
+    assert.equal(modal.querySelector('[data-oyiso-modal-sku]').textContent, 'SKU: 9K-SM');
+    assert.equal(modal.querySelector('[data-oyiso-modal-stock]').textContent, 'Out of stock');
+    assert.ok(modal.querySelector('[data-oyiso-modal-stock]').classList.contains('is-oos'));
+    assert.ok(modal.querySelector('.oyiso-swatch-qty').classList.contains('is-disabled'));
+    assert.equal(modal.querySelector('[data-oyiso-modal-qty-val]').disabled, true);
+    assert.equal(modal.querySelector('[data-oyiso-modal-qty="-1"]').disabled, true);
+    assert.equal(modal.querySelector('[data-oyiso-modal-qty="1"]').disabled, true);
+    const submitBtn = modal.querySelector('[data-oyiso-modal-submit]');
+    assert.equal(submitBtn.disabled, true);
+    assert.equal(submitBtn.textContent, 'Out of stock');
+
+    // Defense-in-depth: even clicking submit after force-enabling never posts an OOS variation
+    submitBtn.disabled = false;
+    submitBtn.click();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(fetchCalls.length, 0);
+
+    // Switching to Large grid and List view preserves OOS selection
+    modal.querySelector('[data-oyiso-modal-view="large"]').click();
+    const lgOos = modal.querySelector('.oyiso-swatch--card-lg[data-value="straw-mango"]');
+    assert.ok(lgOos && lgOos.classList.contains('is-oos') && lgOos.classList.contains('is-selected') && !lgOos.disabled);
+
+    modal.querySelector('[data-oyiso-modal-view="list"]').click();
+    const rowOos = modal.querySelector('.oyiso-swatch--row[data-value="straw-mango"]');
+    const rowMissing = modal.querySelector('.oyiso-swatch--row[data-value="ghost-flavor"]');
+    assert.ok(rowOos && rowOos.classList.contains('is-oos') && rowOos.classList.contains('is-selected') && !rowOos.disabled);
+    assert.equal(rowOos.querySelector('.oyiso-swatch__row-oos').textContent, 'Out of stock');
+    assert.ok(rowMissing && rowMissing.classList.contains('is-unavailable') && rowMissing.disabled);
+    assert.equal(rowMissing.querySelector('.oyiso-swatch__row-oos').textContent, 'Unavailable');
+
+    // Clicking selected OOS swatch again deselects it and restores parent defaults & Choose options label
+    rowOos.click();
+    assert.equal(modal.querySelector('[data-value="straw-mango"]').classList.contains('is-selected'), false);
+    assert.equal(modal.querySelector('[data-oyiso-modal-img]').getAttribute('src'), 'http://vape.local/parent.jpg');
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').textContent, 'Please select options');
+
+    // Clicking in-stock swatch re-enables qty & Add to cart
+    modal.querySelector('[data-value="blue-razz"]').click();
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').disabled, false);
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').textContent, 'Add to cart');
+    assert.equal(modal.querySelector('[data-oyiso-modal-qty-val]').disabled, false);
+
+    // When oosBehavior is 'hide', OOS swatches remain disabled and OOS preselect is ignored
+    const hiddenDom = bootDom(`
+        <li class="product">
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="9951" data-oyiso-mode="hybrid">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavors">
+                    <button type="button" class="oyiso-swatch is-oos" data-value="straw-mango">Straw Mango</button>
+                </div>
+            </div>
+            <a href="#" data-oyiso-swatch-trigger="9951" data-oyiso-swatch-mode="modal">Open</a>
+        </li>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `, { settings: { oosBehavior: 'hide' } });
+
+    hiddenDom.document.querySelector('[data-value="straw-mango"]').click();
+    hiddenDom.document.querySelector('[data-oyiso-swatch-trigger="9951"]').click();
+    const hiddenModal = hiddenDom.document.getElementById('oyiso-swatch-modal');
+    const hiddenOos = hiddenModal.querySelector('[data-value="straw-mango"]');
+    assert.equal(hiddenOos.disabled, true);
+    assert.equal(hiddenOos.classList.contains('is-selected'), false);
+
+    // Verify CSS grants selected OOS swatches the accent ring and preserves list-view radio when selected
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\.oyiso-swatches \.oyiso-swatch\.is-oos\.is-selected[\s\S]*?border-color:\s*var\(--oyiso-swatch-accent\)\s*!important;/);
+    assert.match(css, /\.oyiso-swatch--row\.is-oos:not\(\.is-selected\)\s+\.oyiso-swatch__radio/);
 });
